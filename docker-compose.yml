@@ -14,10 +14,9 @@ services:
       retries: 20
 
   app:
+    # Compose pulls this image first and builds from source if it is not found.
     image: ghcr.io/vedant-achh/daymark:latest
     build: .
-    # Pull the published image; if it is not public yet, Compose builds from source.
-    pull_policy: missing
     ports:
       - "3000:3000"
     environment:
