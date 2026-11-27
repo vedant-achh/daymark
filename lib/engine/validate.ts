@@ -51,6 +51,8 @@ const isAbsent = (raw: Record<string, unknown>, key: string) => {
   const value = raw[key];
   return isNil(value) || (BLANK_IS_ABSENT.has(key) && typeof value === "string" && value.trim() === "");
 };
+// Text Postgres can store in a text or jsonb column, which takes neither U+0000 nor an unpaired surrogate.
+const isStorable = (text: string) => text.isWellFormed() && !text.includes("\u0000");
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isBaseKind = (value: unknown): value is BaseBody["kind"] => BASE_KINDS.has(value);
@@ -109,8 +111,12 @@ export function validate(input: unknown, view: RecordView, now: Date):
       problems.push({ code, item: i, ...(field === undefined ? {} : { field }), ...(seq === undefined ? {} : { seq }) });
       return null;
     };
+    // A key the kind doesn't have is refused on its own field when present. A key whose name Postgres can't store is
+    // refused whatever its value, once for the item and on no field, so the problem doesn't carry the name either.
     const refuseForeign = (raw: Record<string, unknown>, kind: EntryKind) => {
-      for (const key of Object.keys(raw)) if (!FIELDS[kind].includes(key) && !isAbsent(raw, key)) fail("bad_input", key);
+      const keys = Object.keys(raw);
+      if (!keys.every(isStorable)) fail("bad_input");
+      for (const key of keys.filter(isStorable)) if (!FIELDS[kind].includes(key) && !isAbsent(raw, key)) fail("bad_input", key);
     };
     const readDate = (value: unknown, field: string): string | null => {
       if (typeof value !== "string") return fail(isNil(value) ? "date_invalid" : "bad_input", field);
@@ -124,17 +130,19 @@ export function validate(input: unknown, view: RecordView, now: Date):
       if (paise >= min * 100 && paise <= max * 100) return paise;
       return fail(field === "rate" ? "rate_out_of_range" : "amount_out_of_range", field);
     };
-    // Text the worker gave, trimmed. `code` is the problem when its length is outside 1 to `max`, or when it holds
-    // U+0000 or an unpaired surrogate, neither of which Postgres stores in text or jsonb.
+    // Text the worker gave, trimmed. `code` is the problem when its length is outside 1 to `max`, or when Postgres
+    // can't store it.
     const readText = (value: unknown, field: string, max: number, code: ProblemCode): string | null => {
       if (typeof value !== "string") return fail("bad_input", field);
       const text = value.trim();
-      const storable = text.isWellFormed() && !text.includes("\u0000");
-      return storable && text.length >= 1 && text.length <= max ? text : fail(code, field);
+      return isStorable(text) && text.length >= 1 && text.length <= max ? text : fail(code, field);
     };
-    // An employer by id, or by name. A name that matches an existing name or alias is that employer.
+    // An employer by id, or by name. A name that matches an existing name or alias is that employer. As in an item, any
+    // other key is refused when present, and a key whose name Postgres can't store is refused whatever its value.
     const readEmployer = (ref: unknown): string | null => {
       if (!isRecord(ref)) return fail("bad_input", "employer");
+      if (Object.keys(ref).some((key) => !isStorable(key) || (key !== "id" && key !== "newName" && !isAbsent(ref, key))))
+        return fail("bad_input", "employer");
       const { id, newName } = ref;
       if (typeof id === "string" && isNil(newName))
         return view.employers.some((e) => e.id === id) ? id : fail("employer_unknown", "employer");

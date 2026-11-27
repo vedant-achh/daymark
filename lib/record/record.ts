@@ -53,24 +53,25 @@ const savedOf = ({ seq, hash, lateByDays }: { seq: number; hash: string; lateByD
 const undoUntil = (decidedAt: Date) => new Date(decidedAt.getTime() + UNDO_MS).toISOString();
 
 type Appended = { body: EntryBody; lateByDays: number };
-type Provenance = { cardId: string; source: Source; conversationId: string | null; transcript: string | null;
-  receivedAt: Date; confirmedAt: Date };
 
-// Appends entries after `last`, each one's prevHash the hash of the entry before it, and returns their receipts.
-async function append(tx: Db, workerId: string, last: Entry | undefined, items: Appended[], from: Provenance): Promise<Saved[]> {
+// Appends the card's entries after `last`, each one's prevHash the hash of the entry before it, and returns their
+// receipts. The worker id comes from the card's row, as Postgres stores it, so the hash can't depend on how a caller
+// spelled the id.
+async function append(tx: Db, card: typeof cards.$inferSelect, last: Entry | undefined, items: Appended[],
+  receivedAt: Date, confirmedAt: Date): Promise<Saved[]> {
   let seq = last?.seq ?? 0;
   let prevHash = last?.hash ?? FIRST_PREV_HASH;
   const rows: Array<typeof entries.$inferInsert> = [];
   for (const item of items) {
     seq += 1;
     const body = nfc(item.body);
-    const entry = { seq, body, cardId: from.cardId, source: from.source, conversationId: from.conversationId,
-      transcript: from.transcript, receivedAt: from.receivedAt.toISOString(), confirmedAt: from.confirmedAt.toISOString(),
+    const entry = { seq, body, cardId: card.id, source: card.source, conversationId: card.conversationId,
+      transcript: card.transcript, receivedAt: receivedAt.toISOString(), confirmedAt: confirmedAt.toISOString(),
       lateByDays: item.lateByDays, prevHash };
-    const text = entryCanonical(workerId, entry);
+    const text = entryCanonical(card.workerId, entry);
     const hash = sha256Hex(text);
-    rows.push({ ...entry, workerId, kind: body.kind, workDate: carried(body)?.date ?? null, receivedAt: from.receivedAt,
-      confirmedAt: from.confirmedAt, hash, canonical: text });
+    rows.push({ ...entry, workerId: card.workerId, kind: body.kind, workDate: carried(body)?.date ?? null, receivedAt,
+      confirmedAt, hash, canonical: text });
     prevHash = hash;
   }
   if (rows.length > 0) await tx.insert(entries).values(rows); // an undo may have nothing left to reverse
@@ -130,9 +131,8 @@ export async function confirm(db: Db, workerId: string, req: { cardId: string; h
       const date = carried(body)?.date;
       return date === undefined ? 0 : Math.max(0, daysBetween(date, today));
     };
-    const saved = await append(tx, workerId, view.entries.at(-1), bodies.map((body) => ({ body, lateByDays: late(body) })),
-      { cardId: card.id, source: card.source, conversationId: card.conversationId, transcript: card.transcript,
-        receivedAt: card.createdAt, confirmedAt: opts.now });
+    const saved = await append(tx, card, view.entries.at(-1), bodies.map((body) => ({ body, lateByDays: late(body) })),
+      card.createdAt, opts.now);
     await tx.update(cards).set({ status: "saved", decidedAt: opts.now }).where(eq(cards.id, card.id));
     return { ok: true, saved, undoUntil: undoUntil(opts.now) };
   });
@@ -161,16 +161,14 @@ export async function undo(db: Db, workerId: string, cardId: string, opts: { now
     // A base entry or fix that a later card has fixed or removed is left as it is.
     // ponytail: undo doesn't run validate, so if a second entry for a removed day is saved inside those 15 seconds,
     // undoing the removal leaves two. Add a duplicate check here if that ever happens.
-    const undone = view.entries.filter((e) => e.cardId === card.id && (e.body.kind === "removal" || live.has(e.seq)));
-    const saved = await append(tx, workerId, view.entries.at(-1), undone.map(reversal),
-      { cardId: card.id, source: card.source, conversationId: card.conversationId, transcript: card.transcript,
-        receivedAt: opts.now, confirmedAt: opts.now });
+    const toReverse = view.entries.filter((e) => e.cardId === card.id && (e.body.kind === "removal" || live.has(e.seq)));
+    const reversals = await append(tx, card, view.entries.at(-1), toReverse.map(reversal), opts.now, opts.now);
     await tx.update(cards).set({ status: "undone", decidedAt: opts.now }).where(eq(cards.id, card.id));
-    const reversed = undone.map((e) => e.seq);
+    const reversed = toReverse.map((e) => e.seq);
     // An undone card goes back to waiting: the same input makes a new open card against the record as it now stands,
     // so a wrong undo costs one more tick. Input the record now refuses makes no card. A fix is alone on its card,
     // and the entry it named is no longer in effect, so the card made again names the fix this undo appended.
-    const [restoring] = saved;
+    const [restoring] = reversals;
     const input = { items: card.draft.input.items.map((item) => (item.kind === "fix" && restoring ? { ...item, of: restoring.seq } : item)) };
     const again = await prepare(tx, workerId, input, { now: opts.now, source: card.source, lang: card.lang,
       conversationId: card.conversationId ?? undefined, transcript: card.transcript ?? undefined });

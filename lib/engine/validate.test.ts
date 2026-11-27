@@ -267,12 +267,17 @@ test("a person or new name is 1 to 60 characters, a note or reason at most 200",
   refused({ kind: "removal", of: 1, reason: "क".repeat(201) }, "bad_input", "reason");
 });
 
-test("a note holding U+0000 or an unpaired surrogate → bad_input on note, and a person holding U+0000 → name_invalid on person", () => {
+test("a note holding U+0000 or an unpaired surrogate → bad_input on note; a person holding U+0000 → name_invalid on person; a key the employer ref doesn't have, or a key whose name holds U+0000 even with a null value → bad_input", () => {
   const day = { kind: "work", employer: { id: "e1" }, date: "2026-11-28" };
   for (const note of ["a\u0000b", "a\uD800b", "\uDC00"])
     assert.deepEqual(problemsOf({ items: [{ ...day, note }] }), [{ code: "bad_input", item: 0, field: "note" }], JSON.stringify(note));
   assert.deepEqual(problemsOf({ items: [{ ...day, person: "सु\u0000नीता" }] }), [{ code: "name_invalid", item: 0, field: "person" }]);
   assert.ok(draftOf([{ ...day, note: "ठीक 👍" }])); // a surrogate pair is well formed
+  // The card keeps its input as given, so the employer ref refuses a key it doesn't have, as an item does.
+  assert.deepEqual(problemsOf({ items: [{ ...day, employer: { id: "e1", x: "a\u0000b" } }] }), [{ code: "bad_input", item: 0, field: "employer" }]);
+  // A key whose name Postgres can't store is refused even when it is null, on no field, so the problem doesn't carry the name.
+  assert.deepEqual(problemsOf({ items: [{ ...day, "a\u0000b": null }] }), [{ code: "bad_input", item: 0 }]);
+  assert.deepEqual(problemsOf({ items: [{ ...day, employer: { id: "e1", "a\u0000b": null } }] }), [{ code: "bad_input", item: 0, field: "employer" }]);
 });
 
 test("a card names at most one new employer; items naming the same one share it", () => {

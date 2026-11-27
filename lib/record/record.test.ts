@@ -7,7 +7,7 @@ import type { Db } from "../db/client.ts";
 import { entries } from "../db/schema.ts";
 import { freshDb } from "../db/testing.ts";
 import { balances, boardDays, filterLog } from "../engine/projections.ts";
-import type { RecordView } from "../engine/types.ts";
+import type { Entry, RecordView } from "../engine/types.ts";
 import type { ItemInput } from "../engine/validate.ts";
 import { confirm, cross, prepare, preview, reopen, undo } from "./record.ts";
 import { readRecord, verifyChain } from "./read.ts";
@@ -232,7 +232,7 @@ test("a day saved 12 days after its date has lateByDays 12", async (t) => {
   assert.equal(entry?.lateByDays, 12);
 });
 
-// Seq 1 is start's day. Then a range (2–4), a fix of 2 (5), a removal of 3 (6), a payment (7), a day at a new
+// Seq 1 is start's day. Then a range (2 to 4), a fix of 2 (5), a removal of 3 (6), a payment (7), a day at a new
 // employer (8), and the fix's undo (9).
 async function runOfSaves(db: Db, workerId: string, e1: string) {
   await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-25", to: "2026-11-27", rate: 700 });
@@ -251,6 +251,14 @@ test("verifyChain is ok after a run of saves", async (t) => {
 
 // Drizzle wraps the driver's error; the database's own message is its cause.
 const appendOnly = (err: unknown) => err instanceof Error && err.cause instanceof Error && err.cause.message === "entries are append-only";
+
+test("a save through the worker id in upper case leaves a chain that verifies under either spelling", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const upper = workerId.toUpperCase();
+  await save(db, upper, { kind: "work", employer: { id: e1 }, date: "2026-11-28", rate: 700 });
+  assert.deepEqual(await verifyChain(db, workerId), { ok: true, count: 2 });
+  assert.deepEqual(await verifyChain(db, upper), { ok: true, count: 2 });
+});
 
 test("the database refuses `UPDATE entries` (the trigger)", async (t) => {
   const { db, workerId } = await start(t);
@@ -305,4 +313,46 @@ test("a body's text is saved in NFC", async (t) => {
   const body = (await readRecord(db, workerId)).entries.find((e) => e.cardId === card.id)?.body;
   assert.ok(body?.kind === "payment");
   assert.equal(body.note, "ऩ"); // न and nukta, composed
+});
+
+// What an entry takes from its card, and when it was received and confirmed.
+const provenanceOf = ({ cardId, source, conversationId, transcript, receivedAt, confirmedAt }: Entry) =>
+  ({ cardId, source, conversationId, transcript, receivedAt, confirmedAt });
+
+// A card the agent made a minute before `now`, from what it heard, for 26 and 27 Nov at e1, confirmed at `now`.
+const heard = "परसों और कल शर्मा जी के यहाँ पूरा दिन";
+const madeAt = new Date(now.getTime() - 60_000);
+async function agentRange(db: Db, workerId: string, e1: string) {
+  const made = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-26", to: "2026-11-27", rate: 700 }] },
+    { now: madeAt, source: "agent", lang: "hi", conversationId: "conv-1", transcript: heard });
+  assert.ok(made.ok);
+  const done = await confirm(db, workerId, { cardId: made.card.id, hash: made.card.hash }, { now });
+  assert.ok(done.ok);
+  return { card: made.card, saved: done.saved };
+}
+
+test("a confirm's entries carry the card's id, source, conversation id and transcript, received at the card's createdAt and confirmed at the confirm's time", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const { card } = await agentRange(db, workerId, e1);
+  const own = (await readRecord(db, workerId)).entries.filter((e) => e.cardId === card.id);
+  const expected = { cardId: card.id, source: "agent", conversationId: "conv-1", transcript: heard,
+    receivedAt: madeAt.toISOString(), confirmedAt: now.toISOString() };
+  assert.deepEqual(own.map(provenanceOf), [expected, expected]);
+});
+
+test("undo leaves a day a later card fixed, and makes no card when the range would duplicate that fix; the one entry it appends carries the card's id, source, conversation id and transcript, received and confirmed at the undo's time", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const range = await agentRange(db, workerId, e1);
+  const [first, second] = range.saved;
+  assert.ok(first && second);
+  const fixAt = new Date(now.getTime() + 3_000);
+  await save(db, workerId, { kind: "fix", of: first.seq, item: { kind: "work", employer: { id: e1 }, date: "2026-11-26", part: "half" } }, fixAt);
+  const before = (await readRecord(db, workerId)).entries.length;
+  const undoAt = new Date(now.getTime() + 6_000);
+  assert.deepEqual(await undo(db, workerId, range.card.id, { now: undoAt }), { ok: true, reversed: [second.seq] });
+  assert.deepEqual(await confirm(db, workerId, { cardId: range.card.id, hash: range.card.hash }, { now: undoAt }), { ok: false, reason: "undone" });
+  const appended = (await readRecord(db, workerId)).entries.slice(before);
+  assert.deepEqual(appended.map((e) => ({ body: e.body, ...provenanceOf(e) })), [{ body: { kind: "removal", of: second.seq, reason: "undone" },
+    cardId: range.card.id, source: "agent", conversationId: "conv-1", transcript: heard,
+    receivedAt: undoAt.toISOString(), confirmedAt: undoAt.toISOString() }]);
 });

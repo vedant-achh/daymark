@@ -54,7 +54,7 @@ export async function verifyChain(db: Db, workerId: string): Promise<{ ok: true;
   let prevHash = FIRST_PREV_HASH;
   for (const row of rows) {
     const { hash, ...entry } = entryOf(row);
-    const rebuilt = entryCanonical(workerId, entry);
+    const rebuilt = entryCanonical(row.workerId, entry); // the id as stored, however the caller spelled it
     if (row.prevHash !== prevHash || rebuilt !== row.canonical || sha256Hex(rebuilt) !== hash) return { ok: false, seq: row.seq };
     prevHash = hash;
   }
