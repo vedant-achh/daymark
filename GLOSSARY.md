@@ -62,6 +62,9 @@ The worker's agreement to a card: a tap on the tick, or an answer said or typed 
 **Open card**:
 The one card that may take an answer in words right now, because its read-back was just said word for word.
 
+**Answer**:
+The worker's reply to an open card, said or typed in their own words.
+
 **Verdict**:
 The agent's reading of the worker's answer to an open card: yes, change, no, unclear, or other when the worker has moved on.
 

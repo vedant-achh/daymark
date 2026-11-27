@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { entries } from "../db/schema.ts";
 import { freshDb } from "../db/testing.ts";
-import type { AnswerCall, Heard } from "../engine/answer.ts";
+import type { Answer } from "../engine/answer.ts";
 import { balances, boardDays, filterLog } from "../engine/projections.ts";
 import type { Entry, RecordView } from "../engine/types.ts";
 import type { ItemInput } from "../engine/validate.ts";
@@ -79,7 +79,7 @@ test("a wrong hash → stale, and nothing is saved", async (t) => {
 });
 
 // The agent's report of the worker's yes to a card: its quote and numbers, and what the worker said once the card opened.
-const yesTo = (cardId: string, quote: string, said: string, numbers: number[] = []): { call: AnswerCall; heard: Heard[] } =>
+const yesTo = (cardId: string, quote: string, said: string, numbers: number[] = []): Answer =>
   ({ call: { cardId, verdict: "yes", quote, numbers }, heard: [{ text: said, at: now.getTime() }] });
 
 test("confirm with an answer whose quote wasn't heard → unclear, and nothing is saved", async (t) => {
@@ -105,6 +105,24 @@ test("confirm with a good answer → saved", async (t) => {
   const view = await readRecord(db, workerId);
   assert.equal(view.entries.length, 2);
   assert.deepEqual(view.openCards, []);
+});
+
+test("confirm with an answer that only repeats the card's read-back → unclear, an echo", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const made = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-28", rate: 700 }] }, { now, ...hand });
+  assert.ok(made.ok);
+  // The read-back writes "लिख दूँ" with a candrabindu, and the worker's words come back with an anusvara.
+  const answer = yesTo(made.card.id, "लिख दूँ", "लिख दू\u0902");
+  assert.deepEqual(await confirm(db, workerId, { cardId: made.card.id, hash: made.card.hash, answer }, { now }),
+    { ok: false, reason: "unclear", why: "echo" });
+});
+
+test("a wrong hash with an answer that fails the check → stale, as without one", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const made = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-28", rate: 700 }] }, { now, ...hand });
+  assert.ok(made.ok);
+  const answer = yesTo(made.card.id, "हाँ जी", "ठीक है");
+  assert.deepEqual(await confirm(db, workerId, { cardId: made.card.id, hash: "0".repeat(64), answer }, { now }), { ok: false, reason: "stale" });
 });
 
 test("two cards for one day: both prepared, the first confirmed, the second → invalid with a duplicate problem", async (t) => {

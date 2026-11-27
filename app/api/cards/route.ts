@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getDb } from "@/lib/db/client";
-import { isRecord, isStorable } from "@/lib/engine/validate";
+import { isPlainObject, isStorable } from "@/lib/engine/validate";
 import { getWorker } from "@/lib/record/read";
 import { prepare, preview } from "@/lib/record/record";
 
@@ -11,7 +11,7 @@ const isOptionalText = (value: unknown): value is string | undefined =>
 export async function POST(request: NextRequest) {
   const now = new Date();
   const body: unknown = await request.json().catch(() => undefined);
-  if (!isRecord(body)) return Response.json({ reason: "bad_request" }, { status: 400 });
+  if (!isPlainObject(body)) return Response.json({ reason: "bad_request" }, { status: 400 });
   const { items, source = "hand", conversationId, transcript } = body;
   if ((source !== "hand" && source !== "agent") || !isOptionalText(conversationId) || !isOptionalText(transcript)) {
     return Response.json({ reason: "bad_request" }, { status: 400 });

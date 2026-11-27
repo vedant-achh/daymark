@@ -123,8 +123,8 @@ test("say puts the app's own figures in words, both are NFC, and numbers hold ev
     const agreed = text.replace(/ध्यान दें, आमतौर पर [^।]+।/u, "");
     assert.deepEqual(digitsIn(agreed).filter((n) => !numbers.includes(n)), [], text);
   }
-  // Paise are two figures, as digitsIn reads them. A date said as "2 days ago" still gives its day of the month.
-  assert.ok(cards[5]!.numbers.includes(362) && cards[5]!.numbers.includes(50), JSON.stringify(cards[5]!.numbers));
+  // An amount with paise is one figure, as digitsIn reads it. A date said as "2 days ago" still gives its day of the month.
+  assert.ok(cards[5]!.numbers.includes(362.5), JSON.stringify(cards[5]!.numbers));
   assert.ok(cards[13]!.numbers.includes(26), JSON.stringify(cards[13]!.numbers));
 });
 
@@ -179,7 +179,7 @@ test("a day with a person names that person", () => {
     "From 23 to 28 November, Sunita's 6 full days at Sharma ji's, ₹600 a day. Shall I write it down?");
 });
 
-test("hours are in text and say whenever set, a day each for a range, and their digits go into numbers", () => {
+test("hours are in text and say whenever set, a day each for a range, and go into numbers as one figure", () => {
   const day = { kind: "work", employer: { id: "e1" }, date: "2026-11-28", rate: 700, hours: 4 };
   const card = back([day]);
   assert.equal(card.text, "आज शर्मा जी के यहाँ आधा दिन, 4 घंटे, ₹700। लिख दूँ?");
@@ -187,7 +187,7 @@ test("hours are in text and say whenever set, a day each for a range, and their 
   assert.equal(back([{ ...day, hours: 1 }]).text, "आज शर्मा जी के यहाँ आधा दिन, 1 घंटा, ₹700। लिख दूँ?");
   const decimal = back([{ ...day, hours: 4.5 }]);
   assert.equal(decimal.say, "आज शर्मा जी के यहाँ आधा दिन, चार दशमलव पाँच घंटे, सात सौ रुपये। लिख दूँ?");
-  assert.ok(decimal.numbers.includes(4) && decimal.numbers.includes(5), JSON.stringify(decimal.numbers));
+  assert.ok(decimal.numbers.includes(4.5), JSON.stringify(decimal.numbers));
   assert.equal(back([{ ...day, date: "2026-11-23", to: "2026-11-28", hours: 9 }]).text,
     "23 से 28 नवंबर तक शर्मा जी के यहाँ 6 पूरे दिन, 9 घंटे रोज़, ₹700 रोज़। लिख दूँ?");
   const en = back([{ ...day, hours: 4.25 }], inEnglish, "en");

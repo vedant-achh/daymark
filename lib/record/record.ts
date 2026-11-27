@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { cards, employers, entries, workers } from "../db/schema.ts";
 import { checkAnswer } from "../engine/answer.ts";
-import type { AnswerCall, AnswerWhy, Heard } from "../engine/answer.ts";
+import type { Answer, AnswerWhy } from "../engine/answer.ts";
 import { daysBetween, todayIST } from "../engine/dates.ts";
 import { sha256Hex } from "../engine/hash.ts";
 import { carried, inEffect } from "../engine/projections.ts";
@@ -100,7 +100,7 @@ export async function prepare(db: Db, workerId: string, input: unknown,
 }
 
 export async function confirm(db: Db, workerId: string,
-  req: { cardId: string; hash: string; answer?: { call: AnswerCall; heard: Heard[] } }, opts: { now: Date }):
+  req: { cardId: string; hash: string; answer?: Answer }, opts: { now: Date }):
   Promise<{ ok: true; saved: Saved[]; undoUntil: string }
     | { ok: false; reason: "not_found" | "stale" | "crossed" | "undone" | "invalid"; problems?: Problem[] }
     | { ok: false; reason: "unclear"; why: AnswerWhy }> {

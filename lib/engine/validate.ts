@@ -53,7 +53,8 @@ const isAbsent = (raw: Record<string, unknown>, key: string) => {
 };
 // Text Postgres can store in a text or jsonb column, which takes neither U+0000 nor an unpaired surrogate.
 export const isStorable = (text: string) => text.isWellFormed() && !text.includes("\u0000");
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
+// An object such as JSON.parse returns: not null, and not an array.
+export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isBaseKind = (value: unknown): value is BaseBody["kind"] => BASE_KINDS.has(value);
 // A real YYYY-MM-DD date. Date.parse rolls 30 Feb over to 2 Mar, so the date must also survive the round trip.
@@ -88,12 +89,12 @@ function rememberedRate(live: InEffect[], employerId: string, date: string, pers
 
 export function validate(input: unknown, view: RecordView, now: Date):
   { ok: true; draft: Draft } | { ok: false; problems: Problem[] } {
-  if (!isRecord(input)) return { ok: false, problems: [{ code: "bad_input" }] };
+  if (!isPlainObject(input)) return { ok: false, problems: [{ code: "bad_input" }] };
   const { items } = input;
   if (!Array.isArray(items) || items.length === 0) return { ok: false, problems: [{ code: "bad_input", field: "items" }] };
   if (items.length > MAX_ITEMS) return { ok: false, problems: [{ code: "too_many_items" }] };
   // A fix or a removal is alone on its card.
-  if (items.length > 1 && items.some((it) => isRecord(it) && (it.kind === "fix" || it.kind === "removal")))
+  if (items.length > 1 && items.some((it) => isPlainObject(it) && (it.kind === "fix" || it.kind === "removal")))
     return { ok: false, problems: [{ code: "mixed_fix" }] };
   const today = todayIST(now);
   const pack = packs[view.worker.pack];
@@ -140,7 +141,7 @@ export function validate(input: unknown, view: RecordView, now: Date):
     // An employer by id, or by name. A name that matches an existing name or alias is that employer. As in an item, any
     // other key is refused when present, and a key whose name Postgres can't store is refused whatever its value.
     const readEmployer = (ref: unknown): string | null => {
-      if (!isRecord(ref)) return fail("bad_input", "employer");
+      if (!isPlainObject(ref)) return fail("bad_input", "employer");
       if (Object.keys(ref).some((key) => !isStorable(key) || (key !== "id" && key !== "newName" && !isAbsent(ref, key))))
         return fail("bad_input", "employer");
       const { id, newName } = ref;
@@ -232,7 +233,7 @@ export function validate(input: unknown, view: RecordView, now: Date):
         ...(overtimePaise === undefined ? {} : { overtimePaise }), ...(person === undefined ? {} : { person }), ...noted }));
     };
 
-    if (!isRecord(raw)) return fail("bad_input");
+    if (!isPlainObject(raw)) return fail("bad_input");
     if (raw.kind !== "fix" && raw.kind !== "removal") {
       bodies.push(...(readBase(raw) ?? []));
       return;
@@ -247,7 +248,7 @@ export function validate(input: unknown, view: RecordView, now: Date):
       if (replaced !== null && reason !== null) bodies.push({ kind: "removal", of: replaced.seq, reason });
       return;
     }
-    if (!isRecord(raw.item)) return fail("bad_input", "item");
+    if (!isPlainObject(raw.item)) return fail("bad_input", "item");
     // The fix's item is checked against the entry it replaces, so with no such entry it is left unchecked.
     if (replaced === null) return;
     const [body] = readBase(raw.item, replaced) ?? [];

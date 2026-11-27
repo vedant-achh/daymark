@@ -11,16 +11,21 @@ export function asciiDigits(text: string): string {
   });
 }
 
+// Spellings that differ by a candrabindu or an anusvara, a nukta, or a zero-width joiner normalise alike. The joiners
+// are deleted, not spaced, so a word they sit in stays whole. The candrabindu and nukta folds are Devanagari's; other
+// scripts get their own with Phase 3's languages, and Malayalam's U+0D3C, for one, is a virama, not a nukta.
 export function normalize(text: string): string {
-  return asciiDigits(text.normalize("NFC"))
+  const folded = text.normalize("NFD").replaceAll("\u0901", "\u0902").replace(/[\u093C\u200C\u200D]/gu, "").normalize("NFC");
+  return asciiDigits(folded)
     .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}‌‍]+/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .trim();
 }
 
-// A comma between digits is grouping ("1,500"); a comma then a space is a separator.
+// A comma between digits is grouping ("1,500"); a comma then a space is a separator. A point followed by a digit
+// starts a decimal, read as one figure ("4.5"), and any other point ends the number ("700.").
 export function digitsIn(text: string): number[] {
-  return (asciiDigits(text).match(/\d+(?:,\d+)*/g) ?? []).map((n) => Number(n.replaceAll(",", "")));
+  return (asciiDigits(text).match(/\d+(?:,\d+)*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replaceAll(",", "")));
 }
 
 export function canonical(value: unknown): string {
