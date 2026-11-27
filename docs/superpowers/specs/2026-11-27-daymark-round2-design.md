@@ -1091,13 +1091,13 @@ Tamil is the third checked language because it's one of the three that are safe 
 
 ### 8.5 Starting with no keys
 
-- `docker compose up` starts `db` (Postgres 17) and `app` (the Next.js standalone build). The app's entrypoint runs migrations, seeds the two demo workers if the database is empty, then starts.
+- `docker compose up` starts `db` (Postgres 17) and `app` (the Next.js standalone build). When the server starts, `instrumentation.ts` runs the migrations and seeds the two demo workers if they're missing.
 - No environment variable is read when a module loads. Provider clients are created inside handlers, and the build needs no keys.
 - `GET /api/status` reports whether the ElevenLabs key is set, and the settings screen shows the same.
 - The record is all in Postgres, so nothing needs a storage token. The same code runs on Neon for the live link.
 - Compose pulls a prebuilt image that CI publishes to GitHub's container registry for amd64 and arm64, so a judge's first start doesn't wait for a Next.js build. GitHub's docs say a new package starts private and doesn't take the repo's visibility, and that a package made public can't be made private again. So the owner makes it public once in the package's settings (§15). The service keeps its `build:` section, the README gives `docker compose up --build` for building from source, and CI pulls the image without logging in and also builds it from source. The owner said yes to the public repo on 27 Nov (§15).
 - Nothing runs on a timer, because the build has no cron job. At start, and on requests at most once a minute, the server deletes every account whose 7-day wait has ended, along with its ElevenLabs conversations. The live link's 24-hour copies go through the same function. So an account goes at the first start after its wait ends, or within a minute of the first request.
-- CI: `.github/workflows/compose-smoke.yml` builds and starts the stack on a clean runner, waits for health, then fetches `/` and `/api/status`. It checks that the seeded worker's name is on the main screen.
+- CI: the `compose` job in `.github/workflows/ci.yml` builds and starts the stack on a clean runner, waits for health, then fetches `/` and `/api/status`. It checks that the seeded worker's name is on the main screen.
 - The image copies `public` and `.next/static` next to the standalone server, sets `HOSTNAME=0.0.0.0` and `PORT=3000`, runs as `USER node` and starts with `node server.js`.
 - `db` has a `pg_isready` healthcheck, and `app` waits for it with `depends_on: condition: service_healthy`. `DATABASE_URL` uses the service name `db` as its host.
 - The database credentials are written in the Compose file, so a clean clone needs no `.env`. Next.js copies `.env` files into the standalone build, so any `.env` in the repo holds only defaults that aren't secret.

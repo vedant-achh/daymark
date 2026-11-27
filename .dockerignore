@@ -1,0 +1,10 @@
+node_modules
+.next
+.data
+.env*
+.git
+.superpowers
+docs
+e2e
+daymark-phone-test
+.playwright-mcp
