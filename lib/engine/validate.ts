@@ -58,16 +58,30 @@ const isBaseKind = (value: unknown): value is BaseBody["kind"] => BASE_KINDS.has
 const isDate = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && addDays(value, 0) === value;
 
+// The dates a work or platform item covers, read from its date and its `to` as given: the date alone when `to` is
+// absent, else every date from one to the other. validate expands a range with it and readBack groups the draft's
+// bodies with it, so the two can't disagree about a blank `to`.
+export function datesOf(item: { date: string; to?: unknown }): string[] {
+  return isAbsent(item, "to") ? [item.date] : datesFrom(item.date, String(item.to));
+}
+
 // A day of work is one employer, date and person; no person is the worker's own day.
 const dayKey = (employerId: string, date: string, person: string | undefined) =>
   JSON.stringify([employerId, date, person === undefined ? null : normalize(person)]);
 
+// Whether two days are the same person's. No person matches no person.
+const samePerson = (a: string | undefined, b: string | undefined) =>
+  a === undefined || b === undefined ? a === b : normalize(a) === normalize(b);
+
 // The rate on the employer's work entry in effect with the latest date on or before `date`, failing that the latest
-// overall. `live` is in seq order, so a tie on date goes to the higher seq.
-function rememberedRate(live: InEffect[], employerId: string, date: string): number | null {
+// overall. `live` is in seq order, so a tie on date goes to the higher seq. The person's own days there come first,
+// and only a person with none there gets the rate from everyone's.
+function rememberedRate(live: InEffect[], employerId: string, date: string, person: string | undefined): number | null {
   const work = live.flatMap(({ body }) => (body.kind === "work" && body.employerId === employerId ? [body] : []));
-  const latest = (days: Work[]) => days.reduce<Work | null>((a, b) => (a === null || b.date >= a.date ? b : a), null);
-  return (latest(work.filter((w) => w.date <= date)) ?? latest(work))?.ratePaise ?? null;
+  const own = work.filter((w) => samePerson(w.person, person));
+  const days = own.length > 0 ? own : work;
+  const latest = (list: Work[]) => list.reduce<Work | null>((a, b) => (a === null || b.date >= a.date ? b : a), null);
+  return (latest(days.filter((w) => w.date <= date)) ?? latest(days))?.ratePaise ?? null;
 }
 
 export function validate(input: unknown, view: RecordView, now: Date):
@@ -159,7 +173,7 @@ export function validate(input: unknown, view: RecordView, now: Date):
       if (date !== null && to !== null) {
         if (to < date) fail("range_reversed", "to");
         else if (daysBetween(date, to) + 1 > MAX_RANGE_DAYS) fail("range_too_long", "to");
-        else days = datesFrom(date, to);
+        else days = datesOf({ date, to: raw.to });
       }
       const person = kind === "work" && !isNil(raw.person) ? readText(raw.person, "person", 60, "name_invalid") : undefined;
       // A duplicate is a day in effect, which carries its seq, or an earlier day on this card, which carries none.
@@ -191,7 +205,7 @@ export function validate(input: unknown, view: RecordView, now: Date):
       let ratePaise = rate;
       if (employerId !== null && date !== null && rate !== null) {
         const kept = replaced?.body.kind === "work" ? replaced.body.ratePaise : null;
-        const usual = kept ?? rememberedRate(live, employerId, date);
+        const usual = kept ?? rememberedRate(live, employerId, date, person ?? undefined);
         if (rate !== undefined) {
           if (usual !== null && rate >= 10 * usual) warnings.push({ code: "unusual_amount", item: i, usualPaise: usual });
         } else if (usual === null) fail("rate_required", "rate");

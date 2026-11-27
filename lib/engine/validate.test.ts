@@ -1,27 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NEW_EMPLOYER, validate } from "./validate.ts";
+import { NEW_EMPLOYER, datesOf, validate } from "./validate.ts";
 import type { Draft, Problem } from "./validate.ts";
-import type { Employer, Entry, EntryBody, RecordView } from "./types.ts";
-
-// Ramesh, with शर्मा जी (e1, the seed's aliases) and गुप्ता जी (e2), and one saved day at शर्मा जी on 21 Nov at ₹700.
-const e1: Employer = { id: "e1", name: "शर्मा जी", aliases: ["sharma ji", "sharma"], phone: null, site: null, kind: "construction" };
-const e2: Employer = { id: "e2", name: "गुप्ता जी", aliases: [], phone: null, site: null, kind: "construction" };
-const entry = (seq: number, body: EntryBody): Entry => ({
-  seq, body, cardId: null, source: "seed", conversationId: null, transcript: null, receivedAt: "", confirmedAt: "",
-  lateByDays: 0, prevHash: "", hash: "",
-});
-const ramesh: RecordView = {
-  worker: { id: "w1", slug: null, name: "रमेश", lang: "hi", pack: "construction", state: "DL", city: "दिल्ली", dob: null, demo: false },
-  employers: [e1, e2],
-  entries: [entry(1, { kind: "work", employerId: "e1", date: "2026-11-21", part: "full", ratePaise: 70000 })],
-};
-const selvi: RecordView = {
-  worker: { id: "w2", slug: null, name: "செல்வி", lang: "ta", pack: "gig", state: "TN", city: "சென்னை", dob: null, demo: false },
-  employers: [{ id: "p1", name: "Swiggy", aliases: [], phone: null, site: null, kind: "platform" }],
-  entries: [],
-};
-const now = new Date("2026-11-28T13:00:00Z"); // Saturday 28 Nov, 18:30 IST
+import { e1, e2, entry, now, ramesh, selvi } from "./fixture.ts";
 
 function draftOf(items: unknown[], view = ramesh): Draft {
   const result = validate({ items }, view, now);
@@ -330,4 +311,23 @@ test("a fix's item meets the pack's kinds and the other entries' days; a fix or 
   const two = { ...ramesh, entries: [...ramesh.entries, entry(2, { kind: "work", employerId: "e1", date: "2026-11-24", part: "full", ratePaise: 70000 })] };
   assert.deepEqual(problemsOf({ items: [{ kind: "fix", of: 1, item: { kind: "work", employer: { id: "e1" }, date: "2026-11-24" } }] }, two),
     [{ code: "duplicate", item: 0, field: "date", seq: 2 }]);
+});
+
+test("a missing rate comes first from the same person's days at that employer, else from everyone's", () => {
+  const withSunita = { ...ramesh, entries: [...ramesh.entries,
+    entry(2, { kind: "work", employerId: "e1", date: "2026-11-25", part: "full", ratePaise: 40000, person: "सुनीता" })] };
+  assert.deepEqual(draftOf([{ kind: "work", employer: { id: "e1" }, date: "2026-11-28" }], withSunita).bodies[0],
+    { kind: "work", employerId: "e1", date: "2026-11-28", part: "full", ratePaise: 70000 });
+  assert.deepEqual(draftOf([{ kind: "work", employer: { id: "e1" }, date: "2026-11-23", person: "सुनीता" }], withSunita).bodies[0],
+    { kind: "work", employerId: "e1", date: "2026-11-23", part: "full", ratePaise: 40000, person: "सुनीता" });
+  // Someone with no day of their own there gets the latest day of anyone's.
+  assert.deepEqual(draftOf([{ kind: "work", employer: { id: "e1" }, date: "2026-11-28", person: "राजू" }], withSunita).bodies[0],
+    { kind: "work", employerId: "e1", date: "2026-11-28", part: "full", ratePaise: 40000, person: "राजू" });
+});
+
+test("an item's dates are its date alone when to is absent or blank, else every date from date to to", () => {
+  assert.deepEqual(datesOf({ date: "2026-11-23" }), ["2026-11-23"]);
+  assert.deepEqual(datesOf({ date: "2026-11-23", to: null }), ["2026-11-23"]);
+  assert.deepEqual(datesOf({ date: "2026-11-23", to: "  " }), ["2026-11-23"]);
+  assert.deepEqual(datesOf({ date: "2026-11-23", to: "2026-11-25" }), ["2026-11-23", "2026-11-24", "2026-11-25"]);
 });

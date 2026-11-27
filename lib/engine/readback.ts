@@ -1,8 +1,8 @@
 import type { BaseBody, Lang, RecordView } from "./types.ts";
 import type { Draft } from "./validate.ts";
-import { NEW_EMPLOYER } from "./validate.ts";
+import { NEW_EMPLOYER, datesOf } from "./validate.ts";
 import { packs } from "../packs.ts";
-import { daysBetween, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
+import { dayOfMonth, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
 import { numberWords, rupees, spokenRupees } from "./money.ts";
 import { inEffect } from "./projections.ts";
 import { digitsIn } from "./text.ts";
@@ -26,7 +26,7 @@ type Line =
   | { kind: "reason"; reason: string }
   | { kind: "new_employer"; name: string; noun: { hi: string; en: string }; platform: boolean }
   | { kind: "unusual"; usualPaise: number }
-  | { kind: "late"; days: number };
+  | { kind: "late"; days: number; change: boolean };
 
 function hindi(line: Line, s: Style): string {
   switch (line.kind) {
@@ -39,7 +39,7 @@ function hindi(line: Line, s: Style): string {
     case "unusual":
       return `ध्यान दें, आमतौर पर ${s.money(line.usualPaise)} होता है`;
     case "late":
-      return `यह ${s.count(line.days)} दिन बाद लिखा जा रहा है`;
+      return `यह ${s.count(line.days)} दिन बाद ${line.change ? "बदला" : "लिखा"} जा रहा है`;
     case "phrase": {
       const said = hindiPhrase(line.phrase, s);
       return line.label === "before" ? `पहले: ${said}` : line.label === "now" ? `अब: ${said}` : said;
@@ -83,7 +83,7 @@ function english(line: Line, s: Style): string {
     case "unusual":
       return `Please check, it's usually ${s.money(line.usualPaise)}`;
     case "late":
-      return `You're adding this ${s.count(line.days)} days later`;
+      return `You're ${line.change ? "changing" : "adding"} this ${s.count(line.days)} days later`;
     case "phrase": {
       const said = englishPhrase(line.phrase, s);
       return line.label === "before" ? `Before: ${said}` : line.label === "now" ? `Now: ${said}` : capitalized(said);
@@ -157,8 +157,8 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
   let at = 0;
   let announced = false;
   draft.input.items.forEach((item, i) => {
-    // A base item has one body for each date of its range. A fix or a removal has one.
-    const span = "to" in item && typeof item.to === "string" && item.to.trim() !== "" ? daysBetween(item.date, item.to) + 1 : 1;
+    // A base item has one body for each of its dates, as validate expanded them. A fix or a removal has one.
+    const span = item.kind === "fix" || item.kind === "removal" ? 1 : datesOf(item).length;
     const bodies = draft.bodies.slice(at, at + span);
     at += span;
     const first = bodies[0]!;
@@ -170,6 +170,8 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
     }
     const before = first.kind === "fix" ? inForce(first.of) : undefined;
     if (before) add(phrase(before, [before.date]), "before");
+    // The replaced entry's note goes with it, so the worker hears it go.
+    if (before?.note !== undefined) lines.push({ kind: "note", note: before.note });
     const body = first.kind === "fix" ? first.body : first;
     const dates = first.kind === "fix" ? [body.date] : (bodies as BaseBody[]).map((b) => b.date);
     add(phrase(body, dates, draft.remembered.some((r) => r.item === i)), before ? "now" : undefined);
@@ -181,9 +183,9 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
     }
     for (const w of draft.warnings) if (w.code === "unusual_amount" && w.item === i) lines.push({ kind: "unusual", usualPaise: w.usualPaise });
   });
-  for (const warning of draft.warnings) if (warning.code === "late") lines.push({ kind: "late", days: warning.days });
-  const words = wordsFor(lang);
   const verb: Verb = draft.bodies[0]?.kind === "fix" ? "change" : draft.bodies[0]?.kind === "removal" ? "remove" : "write";
+  for (const w of draft.warnings) if (w.code === "late") lines.push({ kind: "late", days: w.days, change: verb === "change" });
+  const words = wordsFor(lang);
   const render = (s: Style, shown = lines) => (words === "hi"
     ? [...shown.map((line) => `${hindi(line, s)}।`), HINDI_VERBS[verb]]
     : [...shown.map((line) => `${english(line, s)}.`), ENGLISH_VERBS[verb]]).join(" ");
@@ -192,7 +194,7 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
   // of every date, which "आज" or "2 days ago" doesn't show. The unusual warning's line is left out of the scan. It
   // stands in for a question of its own, and a reply that repeats the usual rate is answering that question. On a card
   // with that warning, a fix's "before" line is left out as well, so a reply that repeats the old rate isn't a yes.
-  const days = lines.flatMap((line) => (line.kind === "phrase" ? line.phrase.dates.map((date) => Number(date.slice(8))) : []));
+  const days = lines.flatMap((line) => (line.kind === "phrase" ? line.phrase.dates.map(dayOfMonth) : []));
   const warned = draft.warnings.some((w) => w.code === "unusual_amount");
   const agreed = (line: Line) => line.kind !== "unusual" && !(warned && line.kind === "phrase" && line.label === "before");
   const scanned = render(written, lines.filter(agreed));

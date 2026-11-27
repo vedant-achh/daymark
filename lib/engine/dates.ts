@@ -21,6 +21,10 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((toMs(b) - toMs(a)) / DAY_MS);
 }
 
+export function dayOfMonth(date: string): number {
+  return Number(date.slice(8, 10));
+}
+
 export function datesFrom(from: string, to: string): string[] {
   return Array.from({ length: Math.max(0, daysBetween(from, to) + 1) }, (_, i) => addDays(from, i));
 }

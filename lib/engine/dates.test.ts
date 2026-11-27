@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, datesFrom, dateLabel, daysBetween, fyOf, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
+import { addDays, datesFrom, dateLabel, dayOfMonth, daysBetween, fyOf, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
 
 test("todayIST is the date in India", () => {
   assert.equal(todayIST(new Date("2026-11-29T19:00:00Z")), "2026-11-30"); // 00:30 IST
@@ -16,6 +16,11 @@ test("date arithmetic", () => {
   assert.equal(datesFrom("2026-11-23", "2026-11-28").length, 6);
   assert.deepEqual(datesFrom("2026-11-29", "2026-12-01"), ["2026-11-29", "2026-11-30", "2026-12-01"]);
   assert.deepEqual(datesFrom("2026-11-30", "2026-11-29"), []);
+});
+
+test("the day of the month of a date", () => {
+  assert.equal(dayOfMonth("2026-11-28"), 28);
+  assert.equal(dayOfMonth("2026-12-01"), 1);
 });
 
 test("financial year", () => {

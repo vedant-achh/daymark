@@ -3,21 +3,8 @@ import assert from "node:assert/strict";
 import { readBack, sentence } from "./readback.ts";
 import { validate } from "./validate.ts";
 import { digitsIn } from "./text.ts";
-import type { BaseBody, Employer, Entry, EntryBody, Lang, RecordView } from "./types.ts";
-
-// The validate tests' fixture: Ramesh, with शर्मा जी (e1) and गुप्ता जी (e2), one saved day at शर्मा जी on 21 Nov at ₹700.
-const e1: Employer = { id: "e1", name: "शर्मा जी", aliases: ["sharma ji", "sharma"], phone: null, site: null, kind: "construction" };
-const e2: Employer = { id: "e2", name: "गुप्ता जी", aliases: [], phone: null, site: null, kind: "construction" };
-const entry = (seq: number, body: EntryBody): Entry => ({
-  seq, body, cardId: null, source: "seed", conversationId: null, transcript: null, receivedAt: "", confirmedAt: "",
-  lateByDays: 0, prevHash: "", hash: "",
-});
-const ramesh: RecordView = {
-  worker: { id: "w1", slug: null, name: "रमेश", lang: "hi", pack: "construction", state: "DL", city: "दिल्ली", dob: null, demo: false },
-  employers: [e1, e2],
-  entries: [entry(1, { kind: "work", employerId: "e1", date: "2026-11-21", part: "full", ratePaise: 70000 })],
-};
-const now = new Date("2026-11-28T13:00:00Z"); // Saturday 28 Nov, 18:30 IST
+import type { BaseBody, Lang, RecordView } from "./types.ts";
+import { e1, e2, entry, now, ramesh, selvi } from "./fixture.ts";
 
 // A card's read-back, from the draft validate makes of its items.
 function back(items: unknown[], view = ramesh, lang: Lang = "hi") {
@@ -91,12 +78,6 @@ test("English", () => {
   assert.equal(card.text, "Today, full day at Sharma ji's, ₹700. Shall I write it down?");
   assert.equal(card.say, "Today, full day at Sharma ji's, seven hundred rupees. Shall I write it down?");
 });
-
-const selvi: RecordView = {
-  worker: { id: "w2", slug: null, name: "செல்வி", lang: "ta", pack: "gig", state: "TN", city: "சென்னை", dob: null, demo: false },
-  employers: [{ id: "p1", name: "Swiggy", aliases: [], phone: null, site: null, kind: "platform" }],
-  entries: [],
-};
 
 test("Selvi, a platform day (Hindi, then English)", () => {
   const day = [{ kind: "platform_day", employer: { id: "p1" }, date: "2026-11-28", earned: 840 }];
@@ -295,9 +276,40 @@ test("on a card with an unusual warning, the rate a fix replaces stays out of nu
   assert.equal(card.numbers.includes(400), false, JSON.stringify(card.numbers));
 });
 
-// readBack counts a range's days from the item's own `to`, so it relies on validate passing only a `to` that is
-// blank or a real date.
+// readBack groups the draft's bodies with validate's datesOf, which reads the item's `to` as given, so it relies on
+// validate passing only a `to` that is blank or a real date.
 test("a to with spaces round it is refused as date_invalid, so readBack never counts days from it", () => {
   const item = { kind: "work", employer: { id: "e1" }, date: "2026-11-23", to: " 2026-11-28 ", rate: 700 };
   assert.deepEqual(validate({ items: [item] }, ramesh, now), { ok: false, problems: [{ code: "date_invalid", item: 0, field: "to" }] });
+});
+
+test("a fix reads the replaced entry's note after its पहले sentence, and the new note after its अब sentence", () => {
+  const noted = (note: string) => [entry(1, { kind: "work", employerId: "e1", date: "2026-11-21", part: "full", ratePaise: 70000, note })];
+  const fix = (note?: string) =>
+    [{ kind: "fix", of: 1, item: { kind: "work", employer: { id: "e1" }, date: "2026-11-21", part: "half", ...(note === undefined ? {} : { note }) } }];
+  assert.equal(back(fix(), { ...ramesh, entries: noted("छत का काम") }).text,
+    "पहले: शनिवार, 21 नवंबर को शर्मा जी के यहाँ पूरा दिन, ₹700। नोट: छत का काम। " +
+    "अब: शनिवार, 21 नवंबर को शर्मा जी के यहाँ आधा दिन, ₹700। बदल दूँ?");
+  assert.equal(back(fix(), { ...inEnglish, entries: noted("roof work") }, "en").text,
+    "Before: on Saturday, 21 November, full day at Sharma ji's, ₹700. Note: roof work. " +
+    "Now: on Saturday, 21 November, half day at Sharma ji's, ₹700. Shall I change it?");
+  assert.equal(back(fix("पूरी छत"), { ...ramesh, entries: noted("छत का काम") }).text,
+    "पहले: शनिवार, 21 नवंबर को शर्मा जी के यहाँ पूरा दिन, ₹700। नोट: छत का काम। " +
+    "अब: शनिवार, 21 नवंबर को शर्मा जी के यहाँ आधा दिन, ₹700। नोट: पूरी छत। बदल दूँ?");
+});
+
+test("the late warning on a fix says the entry is being changed", () => {
+  const old = [...ramesh.entries, entry(2, { kind: "work", employerId: "e1", date: "2026-11-13", part: "full", ratePaise: 70000 })];
+  const fix = [{ kind: "fix", of: 2, item: { kind: "work", employer: { id: "e1" }, date: "2026-11-13", part: "half" } }];
+  const card = back(fix, { ...ramesh, entries: old });
+  assert.equal(card.text, "पहले: शुक्रवार, 13 नवंबर को शर्मा जी के यहाँ पूरा दिन, ₹700। " +
+    "अब: शुक्रवार, 13 नवंबर को शर्मा जी के यहाँ आधा दिन, ₹700। यह 15 दिन बाद बदला जा रहा है। बदल दूँ?");
+  assert.equal(card.say, "पहले: शुक्रवार, तेरह नवंबर को शर्मा जी के यहाँ पूरा दिन, सात सौ रुपये। " +
+    "अब: शुक्रवार, तेरह नवंबर को शर्मा जी के यहाँ आधा दिन, सात सौ रुपये। यह पंद्रह दिन बाद बदला जा रहा है। बदल दूँ?");
+  const en = back(fix, { ...inEnglish, entries: old }, "en");
+  assert.equal(en.text, "Before: on Friday, 13 November, full day at Sharma ji's, ₹700. " +
+    "Now: on Friday, 13 November, half day at Sharma ji's, ₹700. You're changing this 15 days later. Shall I change it?");
+  assert.equal(en.say, "Before: on Friday, thirteenth November, full day at Sharma ji's, seven hundred rupees. " +
+    "Now: on Friday, thirteenth November, half day at Sharma ji's, seven hundred rupees. You're changing this fifteen days later. " +
+    "Shall I change it?");
 });
