@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, datesFrom, dateLabel, daysBetween, fyOf, todayIST, whenPhrase } from "./dates.ts";
+import { addDays, datesFrom, dateLabel, daysBetween, fyOf, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
 
 test("todayIST is the date in India", () => {
   assert.equal(todayIST(new Date("2026-11-29T19:00:00Z")), "2026-11-30"); // 00:30 IST
@@ -50,6 +50,16 @@ test("spoken English says the day of the month as an ordinal word", () => {
     ["2026-10-11", "eleventh"], ["2026-10-12", "twelfth"], ["2026-10-13", "thirteenth"], ["2026-10-20", "twentieth"],
     ["2026-10-22", "twenty-second"], ["2026-10-31", "thirty-first"]];
   for (const [date, word] of cases) assert.match(whenPhrase(date, "2026-12-15", "en", true), new RegExp(` ${word} \\w+$`), date);
+});
+
+test("words for a range of dates name the month once when both dates share it", () => {
+  assert.equal(rangePhrase("2026-11-23", "2026-11-28", "hi", false), "23 से 28 नवंबर तक");
+  assert.equal(rangePhrase("2026-11-23", "2026-11-28", "hi", true), "तेईस से अट्ठाईस नवंबर तक");
+  assert.equal(rangePhrase("2026-11-28", "2026-12-02", "hi", false), "28 नवंबर से 2 दिसंबर तक");
+  assert.equal(rangePhrase("2026-12-28", "2027-01-02", "hi", true), "अट्ठाईस दिसंबर से दो जनवरी तक");
+  assert.equal(rangePhrase("2026-11-23", "2026-11-28", "en", false), "from 23 to 28 November");
+  assert.equal(rangePhrase("2026-11-23", "2026-11-28", "en", true), "from twenty-third to twenty-eighth November");
+  assert.equal(rangePhrase("2026-12-28", "2027-01-02", "en", false), "from 28 December to 2 January");
 });
 
 test("the day never shifts with the machine's time zone", () => {

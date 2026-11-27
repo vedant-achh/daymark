@@ -61,3 +61,15 @@ export function whenPhrase(date: string, today: string, lang: Lang, spoken: bool
     .join("");
   return lang === "hi" ? `${label} को` : lang === "en" ? `on ${label}` : label;
 }
+
+// A range, as "23 से 28 नवंबर तक" or "from 23 to 28 November". The month is said once when both dates share it.
+export function rangePhrase(from: string, to: string, lang: "hi" | "en", spoken: boolean): string {
+  const dayMonth = (date: string, month: boolean) =>
+    new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", ...(month ? { month: "long" as const } : {}), timeZone: "UTC" })
+      .formatToParts(toMs(date))
+      .map((p) => (spoken && p.type === "day" ? spokenDay(Number(p.value), lang) : p.value))
+      .join("");
+  const start = dayMonth(from, from.slice(0, 7) !== to.slice(0, 7));
+  const end = dayMonth(to, true);
+  return lang === "hi" ? `${start} से ${end} तक` : `from ${start} to ${end}`;
+}
