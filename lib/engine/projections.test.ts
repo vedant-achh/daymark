@@ -109,6 +109,16 @@ test("a removal of a removal brings back the entry the first one took out", () =
   assert.deepEqual(inEffect(v.entries).map((x) => x.seq), [1]);
 });
 
+test("inEffect stays in ascending seq when a removal of a removal restores the first entry", () => {
+  const v = view([
+    work("2026-11-23"),
+    work("2026-11-24"),
+    { kind: "removal", of: 1, reason: "गलती" },
+    { kind: "removal", of: 3, reason: "undo" },
+  ]);
+  assert.deepEqual(inEffect(v.entries).map((x) => x.seq), [1, 2]);
+});
+
 test("inEffect returns bodies in ascending seq, carrying a fix's replacement body", () => {
   const v = view([work("2026-11-23"), work("2026-11-24"), { kind: "fix", of: 1, body: work("2026-11-22") }]);
   const eff = inEffect([...v.entries].reverse());

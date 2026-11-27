@@ -27,7 +27,7 @@ export function inEffect(entries: Entry[]): InEffect[] {
       } else live.delete(body.of);
     } else add(entry);
   }
-  return [...live.values()];
+  return [...live.values()].sort((a, b) => a.seq - b.seq);
 }
 
 export type RatePeriod = { ratePaise: number; from: string; to: string; fullDays: number; halfDays: number; paise: number };
