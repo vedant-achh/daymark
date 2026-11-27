@@ -625,7 +625,7 @@ export function confirm(db: Db, workerId: string, req: { cardId: string; hash: s
   Promise<{ ok: true; saved: Saved[]; undoUntil: string }
     | { ok: false; reason: "not_found" | "stale" | "crossed" | "undone" | "invalid"; problems?: Problem[] }>;
 export function undo(db: Db, workerId: string, cardId: string, opts: { now: Date }):
-  Promise<{ ok: true; reversed: number[] } | { ok: false; reason: "not_found" | "not_saved" | "too_late" }>;
+  Promise<{ ok: true; reversed: number[]; card?: Card } | { ok: false; reason: "not_found" | "not_saved" | "too_late" }>;
 export function cross(db: Db, workerId: string, cardId: string, opts: { now: Date }):
   Promise<{ ok: true } | { ok: false; reason: "not_found" | "not_open" }>;
 export function reopen(db: Db, workerId: string, cardId: string, opts: { now: Date; lang: Lang }):
@@ -650,8 +650,10 @@ Rules:
 - **`undo`** needs a `saved` card and `now` no later than `decidedAt + UNDO_MS`. In one transaction that locks the worker row as `confirm` does, it appends one entry for each of the card's entries that reverses it, returns the reversed entries' seqs as `reversed`, and marks the card `undone`:
   - a base entry still in effect gets `{ kind: "removal", of: seq, reason: "undone" }`;
   - a fix still in effect gets `{ kind: "fix", of: seq, body }`, where `body` is what the entry it replaced carried (its body, or a fix's replacement body), so the earlier details come back. This fix takes the `lateByDays` of the entry it restores, so undoing a fix to an old day doesn't label the day late;
-  - a removal gets `{ kind: "removal", of: seq, reason: "undone" }`, which brings the removed entry back (Task 6).
+  - a removal gets `{ kind: "removal", of: seq, reason: "undone" }`, which brings the removed entry back (Task 6);
+  - a base entry or fix that a later card has already fixed or removed gets nothing and is left out of `reversed`.
   - (ponytail: undo doesn't run `validate`, so if a second entry for a removed day is saved inside those 15 seconds, undoing the removal leaves two. Add a duplicate check here if that ever happens.)
+  - Then, in the same transaction, it makes the card again, because the spec puts an undone card back to waiting (line 986) so that a wrong undo costs one more tick (line 822). It runs `prepare`'s steps on the undone card's input, source, lang, conversation id and transcript, against the record with the reversal entries in it, and returns the new open card as `card`. For a fix card, the input's `of` first becomes the seq of the fix the undo just appended, since the entry the card named is no longer in effect. If `validate` refuses the input, undo still succeeds, with no `card`. The undone card stays `undone`, so a late retry of its confirm can't save it a second time.
 - **`cross`** turns an `open` card into `crossed`.
 - **`reopen`** takes an `open` card and runs `validate` and `readBack` again with the new `now`. If the text changed, it updates the card's text, say, hash, numbers and draft in place (cards aren't the record) and returns it.
 - **`verifyChain`** rebuilds each row's canonical string from its columns, checks it against the stored canonical and hash, checks each `prevHash` link, and returns the first bad `seq`.
@@ -684,6 +686,8 @@ cross, then confirm → crossed
 undo 14 s after the save removes the entries and boardDays drops back; undo at 16 s → too_late; undo again → not_saved
 undo of a fix card brings back what it replaced: a full day at e1 saved on its date, fixed to a half day 19 days later, then undone → e1's owed is the full day's again, and filterLog's row in effect for that date is a full day with lateByDays 0
 undo of a removal card brings the entry back: a day removed, then undone → boardDays rises again, and filterLog shows the day in_effect
+the card comes back after an undo: a day saved, then undone → undo returns an open card with the same text; confirming it saves the day again and boardDays rises; confirming the undone card again → undone, and nothing more is saved
+the card that comes back after undoing a fix names the restored entry: confirming it → the half day is in effect again
 a new employer exists only after confirm, and a crossed card leaves none
 reopen after midnight: a card made at 23:50 IST on 28 Nov for that day; reopen at 00:10 IST on 29 Nov → its text starts with "कल" and its hash is new; confirm with the old hash → stale, with the new one → saved
 a day saved 12 days after its date has lateByDays 12
@@ -741,7 +745,7 @@ Rules (§7.2 as the owner set it on 27 Nov; no word lists):
 **Routes.** All of them are POST, with JSON in and out. Each one reads the clock once (`new Date()`) and passes it down. Malformed JSON gets a 400. The routes act on the slugged `ramesh` worker until Task 10 switches them to `currentWorker()`.
 - `/api/cards`: the body is `CardInput & { source?: "hand" | "agent"; conversationId?: string; transcript?: string }`. It returns 200 `{ card }` or 422 `{ problems }`. With `?preview=1` it returns 200 `{ text, say }` or 422.
 - `/api/cards/confirm`: `{ cardId, hash, answer? }` returns 200 `{ saved, undoUntil }` or 409 `{ reason, problems?, why? }`.
-- `/api/cards/undo`: `{ cardId }` returns 200 `{ reversed }` or 409 `{ reason }`.
+- `/api/cards/undo`: `{ cardId }` returns 200 `{ reversed, card? }` or 409 `{ reason }`.
 - `/api/cards/cross`: `{ cardId }` returns 200 or 409.
 - `/api/cards/reopen`: `{ cardId }` returns 200 `{ card }`, 409 or 422.
 
@@ -835,7 +839,7 @@ Talk with no key explains (skipped when /api/status reports a key): "बात �
 - Produces:
   - **`CardFlow({ card, lang, onClosed })`.** A client component that Phase 2's agent also uses.
     - It shows the ReadbackCard sheet: the text, the card's fields, a dashed `ink-3` underline on remembered values with the note "₹700 पिछली बार जैसा", any warnings, the 64 px tick "सही", the cross, and "बदलें", which goes back to the filled form.
-    - The tick POSTs to `confirm` and is disabled while that's in flight. Success shows the toast "सहेज लिया" with "वापस लें" for 8 seconds. Undo POSTs to `undo` and the toast turns into "वापस ले लिया".
+    - The tick POSTs to `confirm` and is disabled while that's in flight. Success shows the toast "सहेज लिया" with "वापस लें" for 8 seconds. Undo POSTs to `undo` and the toast turns into "वापस ले लिया". If `undo` returns a card, it comes back on screen, waiting for its tick (spec line 986). If not, the sheet closes.
     - The cross POSTs to `cross` and goes back to the form under "क्या गलत है?".
     - A 409 `stale` POSTs to `reopen` and shows the new card.
     - Any other failure keeps the card on screen with "सहेजा नहीं गया। फिर से दबाइए।" (§6.6).
@@ -857,7 +861,7 @@ Talk with no key explains (skipped when /api/status reports a key): "बात �
 hand entry saves and Undo takes it back:
   हाथ से जोड़ें → शर्मा जी → today → पूरा दिन → the rate field shows 700 → the preview reads "आज शर्मा जी के यहाँ पूरा दिन, ₹700, पिछली बार जैसा। लिख दूँ?"
   → आगे → the card shows the same text → सही → toast "सहेज लिया" → Home shows "बोर्ड: 85 / 90 दिन, 5 बाकी" and शर्मा जी "₹4,400 बाकी"
-  → वापस लें → "बोर्ड: 84 / 90 दिन, 6 बाकी" and "₹3,700 बाकी"
+  → वापस लें → "वापस ले लिया", and the card is back with its tick → close the sheet → "बोर्ड: 84 / 90 दिन, 6 बाकी", "₹3,700 बाकी", and the waiting-card banner lists the card
 a typed amount is checked in place: हाथ से जोड़ें → मिला → amount "15OO" → the amount field says it isn't clear, and आगे stays disabled
 tomorrow can't be picked: the date input's max is today's IST date
 a double tap on सही saves once: two quick taps, then Home shows 85, not 86
@@ -899,8 +903,8 @@ fixing from the entry sheet: save today's Sharma day as in Task 10, open it from
   → the card reads "पहले: आज शर्मा जी के यहाँ पूरा दिन, ₹700। अब: आज शर्मा जी के यहाँ आधा दिन, ₹700। बदल दूँ?" → सही
   → the old row is struck through, the new row says आधा दिन, and Home shows शर्मा जी "₹4,050 बाकी"
 back closes the entry sheet first: open an entry, go back → still on /log with the sheet closed
-undo after a fix: save today's Sharma day, fix it to आधा दिन as above, then वापस लें on the fix's toast → the Log's row in effect says पूरा दिन, and Home shows शर्मा जी "₹4,400 बाकी"
-undo after a removal: save today's Sharma day, open it → हटाएँ → "दो बार लिखा" → सही → वापस लें → the day is back in the Log, and Home shows "₹4,400 बाकी"
+undo after a fix: save today's Sharma day, fix it to आधा दिन as above, then वापस लें on the fix's toast and close the card that comes back → the Log's row in effect says पूरा दिन, and Home shows शर्मा जी "₹4,400 बाकी"
+undo after a removal: save today's Sharma day, open it → हटाएँ → "दो बार लिखा" → सही → वापस लें → close the card that comes back → the day is back in the Log, and Home shows "₹4,400 बाकी"
 ```
 - [ ] **Step 2: Run `pnpm e2e`.** Expected: FAIL.
 - [ ] **Step 3: Implement the Log and the entry sheet.**
