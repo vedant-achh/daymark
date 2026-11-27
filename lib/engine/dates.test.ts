@@ -36,10 +36,20 @@ test("English and Tamil dates", () => {
   assert.equal(whenPhrase("2026-11-30", "2026-11-30", "en", false), "today");
   assert.equal(whenPhrase("2026-11-29", "2026-11-30", "en", true), "yesterday");
   assert.equal(whenPhrase("2026-11-21", "2026-11-30", "en", false), "on Saturday, 21 November");
-  assert.equal(whenPhrase("2026-11-21", "2026-11-30", "en", true), "on Saturday, 21 November");
+  assert.equal(whenPhrase("2026-11-21", "2026-11-30", "en", true), "on Saturday, twenty-first November");
+  assert.equal(whenPhrase("2026-11-28", "2026-11-30", "en", false), "2 days ago");
+  assert.equal(whenPhrase("2026-11-28", "2026-11-30", "en", true), "two days ago");
+  assert.equal(whenPhrase("2026-11-28", "2026-11-30", "ta", false), "நேற்று முன்தினம்");
   assert.equal(dateLabel("2026-11-28", "en"), "Saturday, 28 November");
   assert.equal(whenPhrase("2026-11-30", "2026-11-30", "ta", false), "இன்று");
   assert.equal(whenPhrase("2026-11-29", "2026-11-30", "ta", false), "நேற்று");
+});
+
+test("spoken English says the day of the month as an ordinal word", () => {
+  const cases: [string, string][] = [["2026-11-01", "first"], ["2026-11-02", "second"], ["2026-11-03", "third"],
+    ["2026-10-11", "eleventh"], ["2026-10-12", "twelfth"], ["2026-10-13", "thirteenth"], ["2026-10-20", "twentieth"],
+    ["2026-10-22", "twenty-second"], ["2026-10-31", "thirty-first"]];
+  for (const [date, word] of cases) assert.match(whenPhrase(date, "2026-12-15", "en", true), new RegExp(` ${word} \\w+$`), date);
 });
 
 test("the day never shifts with the machine's time zone", () => {

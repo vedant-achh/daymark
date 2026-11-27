@@ -40,11 +40,24 @@ export function dateLabel(date: string, lang: Lang): string {
   return dateParts(date, lang).map((p) => p.value).join("");
 }
 
+const IRREGULAR_ORDINALS: Record<string, string> = {
+  one: "first", two: "second", three: "third", five: "fifth", eight: "eighth", nine: "ninth", twelve: "twelfth",
+};
+
+function englishOrdinal(n: number): string {
+  return numberWords(n, "en").replace(/\w+$/, (w) => IRREGULAR_ORDINALS[w] ?? (w.endsWith("y") ? `${w.slice(0, -1)}ieth` : `${w}th`));
+}
+
+function spokenDay(day: number, lang: Lang): string {
+  return lang === "en" ? englishOrdinal(day) : numberWords(day, lang);
+}
+
 export function whenPhrase(date: string, today: string, lang: Lang, spoken: boolean): string {
   const ago = daysBetween(date, today);
+  if (spoken && lang === "en" && ago === 2) return `${numberWords(2, "en")} days ago`;
   if (ago >= 0 && ago <= 2) return new Intl.RelativeTimeFormat(LOCALE[lang], { numeric: "auto" }).format(-ago, "day");
   const label = dateParts(date, lang)
-    .map((p) => (spoken && lang === "hi" && p.type === "day" ? numberWords(Number(p.value), "hi") : p.value))
+    .map((p) => (spoken && lang !== "ta" && p.type === "day" ? spokenDay(Number(p.value), lang) : p.value))
     .join("");
   return lang === "hi" ? `${label} को` : lang === "en" ? `on ${label}` : label;
 }
