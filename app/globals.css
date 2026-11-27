@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./components.css";
+
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+
+  --canvas: #f7f9fc; --surface: #fdfeff; --sunken: #edf0f4; --hairline: #dce0e5;
+  --ink: #121926; --ink-2: #515865; --ink-3: #878c96;
+  --signal: #2f59df; --on-signal: #fafcfe; --signal-soft: #e5efff;
+  --paid: #00736a; --paid-soft: #dff6f2; --gap: #c22826; --gap-soft: #ffeae7;
+  --tint-1-bg: #caf1f0; --tint-1-fg: #005b5c;
+  --tint-2-bg: #f6e6cb; --tint-2-fg: #664600;
+  --tint-3-bg: #f8dff5; --tint-3-fg: #683964;
+  --tint-4-bg: #ddeed4; --tint-4-fg: #375822;
+  --tint-5-bg: #ece2ff; --tint-5-fg: #554077;
+  --tint-6-bg: #ffe0d2; --tint-6-fg: #743b1f;
+  --shadow-sheet: 0 1px 2px rgb(18 25 38 / .06), 0 12px 32px -8px rgb(18 25 38 / .18);
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-16: 64px;
+  --target-min: 48px; --target-primary: 64px; --target-mic: 96px;
+
+  /* shadcn names */
+  --background: var(--canvas); --foreground: var(--ink);
+  --card: var(--surface); --card-foreground: var(--ink);
+  --popover: var(--surface); --popover-foreground: var(--ink);
+  --primary: var(--signal); --primary-foreground: var(--on-signal);
+  --secondary: var(--sunken); --secondary-foreground: var(--ink);
+  --muted: var(--sunken); --muted-foreground: var(--ink-2);
+  --accent: var(--signal-soft); --accent-foreground: var(--ink);
+  --destructive: var(--gap); --border: var(--hairline); --input: var(--hairline); --ring: var(--signal);
+  --radius: 20px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #30363f;
+  --ink: #f1f4f7; --ink-2: #acb1bc; --ink-3: #7b808a;
+  --signal: #729afb; --on-signal: #090f1d; --signal-soft: #222d47;
+  --paid: #5cd5c7; --paid-soft: #122f2b; --gap: #ed756a; --gap-soft: #3f221f;
+  --tint-1-bg: #093b3b; --tint-1-fg: #a0e7e6;
+  --tint-2-bg: #403012; --tint-2-fg: #f0d3a3;
+  --tint-3-bg: #41293f; --tint-3-fg: #f3c7ee;
+  --tint-4-bg: #28391e; --tint-4-fg: #c4e2b4;
+  --tint-5-bg: #372d49; --tint-5-fg: #deceff;
+  --tint-6-bg: #482a1d; --tint-6-fg: #ffcab2;
+  --shadow-sheet: 0 1px 2px rgb(0 0 0 / .3), 0 16px 40px -8px rgb(0 0 0 / .55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+
+    --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #30363f;
+    --ink: #f1f4f7; --ink-2: #acb1bc; --ink-3: #7b808a;
+    --signal: #729afb; --on-signal: #090f1d; --signal-soft: #222d47;
+    --paid: #5cd5c7; --paid-soft: #122f2b; --gap: #ed756a; --gap-soft: #3f221f;
+    --tint-1-bg: #093b3b; --tint-1-fg: #a0e7e6;
+    --tint-2-bg: #403012; --tint-2-fg: #f0d3a3;
+    --tint-3-bg: #41293f; --tint-3-fg: #f3c7ee;
+    --tint-4-bg: #28391e; --tint-4-fg: #c4e2b4;
+    --tint-5-bg: #372d49; --tint-5-fg: #deceff;
+    --tint-6-bg: #482a1d; --tint-6-fg: #ffcab2;
+    --shadow-sheet: 0 1px 2px rgb(0 0 0 / .3), 0 16px 40px -8px rgb(0 0 0 / .55);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-border: var(--border);
+  --color-input: var(--input); --color-ring: var(--ring);
+  --color-canvas: var(--canvas); --color-surface: var(--surface); --color-sunken: var(--sunken);
+  --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-ink-3: var(--ink-3);
+  --color-signal: var(--signal); --color-on-signal: var(--on-signal); --color-signal-soft: var(--signal-soft);
+  --color-paid: var(--paid); --color-paid-soft: var(--paid-soft);
+  --color-gap: var(--gap); --color-gap-soft: var(--gap-soft);
+
+  --font-heading: var(--font-sans);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --shadow-sheet: var(--shadow-sheet);
+}
+
+/* Emitted as real variables, because components.css reads them with var(). */
+@theme static {
+  /* next/font variables: Anek_Latin, Anek_Devanagari and Anek_Tamil with axes: ["wdth"] */
+  --font-sans: var(--font-anek-latin), var(--font-anek-devanagari), var(--font-anek-tamil), system-ui, sans-serif;
+
+  --radius-s: 12px; --radius-l: 20px; --radius-pill: 9999px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { background: var(--background); color: var(--foreground); font-size: 18px; line-height: 1.55; }
+  html { @apply font-sans; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .figure { font-variant-numeric: tabular-nums; font-stretch: 78%; font-weight: 700; line-height: 1; }
+}
