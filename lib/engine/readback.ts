@@ -184,14 +184,19 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
   for (const warning of draft.warnings) if (warning.code === "late") lines.push({ kind: "late", days: warning.days });
   const words = wordsFor(lang);
   const verb: Verb = draft.bodies[0]?.kind === "fix" ? "change" : draft.bodies[0]?.kind === "removal" ? "remove" : "write";
-  const render = (s: Style) => (words === "hi"
-    ? [...lines.map((line) => `${hindi(line, s)}।`), HINDI_VERBS[verb]]
-    : [...lines.map((line) => `${english(line, s)}.`), ENGLISH_VERBS[verb]]).join(" ");
-  const text = render(style(words, today, false));
-  // Every figure a worker might repeat back: each one the text shows, the worker's own words included, and the day
-  // of the month of every date, which "आज" or "2 days ago" doesn't show.
+  const render = (s: Style, shown = lines) => (words === "hi"
+    ? [...shown.map((line) => `${hindi(line, s)}।`), HINDI_VERBS[verb]]
+    : [...shown.map((line) => `${english(line, s)}.`), ENGLISH_VERBS[verb]]).join(" ");
+  const written = style(words, today, false);
+  // The figures a yes may repeat: each one the text shows, the worker's own words included, and the day of the month
+  // of every date, which "आज" or "2 days ago" doesn't show. The unusual warning's line is left out of the scan. It
+  // stands in for a question of its own, and a reply that repeats the usual rate is answering that question. On a card
+  // with that warning, a fix's "before" line is left out as well, so a reply that repeats the old rate isn't a yes.
   const days = lines.flatMap((line) => (line.kind === "phrase" ? line.phrase.dates.map((date) => Number(date.slice(8))) : []));
-  return { text, say: render(style(words, today, true)), verb, numbers: [...new Set([...days, ...digitsIn(text)])] };
+  const warned = draft.warnings.some((w) => w.code === "unusual_amount");
+  const agreed = (line: Line) => line.kind !== "unusual" && !(warned && line.kind === "phrase" && line.label === "before");
+  const scanned = render(written, lines.filter(agreed));
+  return { text: render(written), say: render(style(words, today, true)), verb, numbers: [...new Set([...days, ...digitsIn(scanned)])] };
 }
 
 // One body in the read-back's words, without the remembered note, warnings or the verb. The entry sheet shows it.

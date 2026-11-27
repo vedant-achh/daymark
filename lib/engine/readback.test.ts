@@ -115,7 +115,7 @@ test("sentence of the saved 21 Nov entry", () => {
   assert.equal(sentence(ramesh.entries[0]!.body as BaseBody, ramesh, now, "hi"), "शनिवार, 21 नवंबर को शर्मा जी के यहाँ पूरा दिन, ₹700");
 });
 
-test("say puts the app's own figures in words, both are NFC, and numbers hold every figure in the text of what the card writes", () => {
+test("say puts the app's own figures in words, both are NFC, and numbers hold every figure in the text outside the unusual warning", () => {
   const cards = [
     back([{ kind: "work", employer: { id: "e1" }, date: "2026-11-28", rate: 700 }]),
     back([{ kind: "work", employer: { id: "e1" }, date: "2026-11-23", to: "2026-11-28" }, { kind: "advance", employer: { id: "e1" }, date: "2026-11-28", amount: 500 }]),
@@ -127,7 +127,7 @@ test("say puts the app's own figures in words, both are NFC, and numbers hold ev
     back([{ kind: "work", employer: { id: "e1" }, date: "2026-11-28", rate: 700 }], inEnglish, "en"),
     back([{ kind: "platform_day", employer: { id: "p1" }, date: "2026-11-28", earned: 840 }], selvi, "hi"),
     back([{ kind: "platform_day", employer: { id: "p1" }, date: "2026-11-28", earned: 840 }], selvi, "en"),
-    // The warnings' figures and what a fix replaces are on the card too, and English says "2 days ago".
+    // Cards with a warning or a fix, and an English card that says "2 days ago".
     back([{ kind: "payment", employer: { id: "e2" }, date: "2026-11-20", amount: "1,25,000" }]),
     back([{ kind: "work", employer: { id: "e2" }, date: "2026-11-28", rate: 4000 }], withGupta),
     back([{ kind: "fix", of: 1, item: { kind: "work", employer: { id: "e1" }, date: "2026-11-21", rate: 750 } }]),
@@ -137,7 +137,10 @@ test("say puts the app's own figures in words, both are NFC, and numbers hold ev
     assert.equal(text, text.normalize("NFC"));
     assert.equal(say, say.normalize("NFC"));
     assert.doesNotMatch(say, /[₹\p{Nd}]/u, say);
-    assert.deepEqual(digitsIn(text).filter((n) => !numbers.includes(n)), [], text);
+    // A yes agrees to every line but the unusual warning, which asks a question of its own. None of these cards is a
+    // fix that carries the warning; a test below covers that case.
+    const agreed = text.replace(/ध्यान दें, आमतौर पर [^।]+।/u, "");
+    assert.deepEqual(digitsIn(agreed).filter((n) => !numbers.includes(n)), [], text);
   }
   // Paise are two figures, as digitsIn reads them. A date said as "2 days ago" still gives its day of the month.
   assert.ok(cards[5]!.numbers.includes(362) && cards[5]!.numbers.includes(50), JSON.stringify(cards[5]!.numbers));
@@ -271,4 +274,30 @@ test("figures in a name or a reason, also quoted as typed, go into numbers too",
   assert.ok([7, 2, 600, 28].every((n) => named.numbers.includes(n)), JSON.stringify(named.numbers));
   const removal = back([{ kind: "removal", of: 1, reason: "3 बार लिखा" }]);
   assert.ok(removal.numbers.includes(3), JSON.stringify(removal.numbers));
+});
+
+// A yes agrees to the card as it stands, and the unusual warning asks a question of its own.
+test("the usual rate in an unusual warning stays out of numbers", () => {
+  const card = back([{ kind: "work", employer: { id: "e2" }, date: "2026-11-28", rate: 4000 }], withGupta);
+  assert.ok(card.numbers.includes(4000) && card.numbers.includes(28), JSON.stringify(card.numbers));
+  assert.equal(card.numbers.includes(400), false, JSON.stringify(card.numbers));
+});
+
+test("the usual rate stays in numbers when another line of the card writes it", () => {
+  const card = back([{ kind: "work", employer: { id: "e2" }, date: "2026-11-28", rate: 4000 },
+    { kind: "advance", employer: { id: "e2" }, date: "2026-11-28", amount: 400 }], withGupta);
+  assert.ok(card.numbers.includes(400), JSON.stringify(card.numbers));
+});
+
+test("on a card with an unusual warning, the rate a fix replaces stays out of numbers too", () => {
+  const card = back([{ kind: "fix", of: 2, item: { kind: "work", employer: { id: "e2" }, date: "2026-11-26", rate: 4000 } }], withGupta);
+  assert.ok(card.numbers.includes(4000) && card.numbers.includes(26), JSON.stringify(card.numbers));
+  assert.equal(card.numbers.includes(400), false, JSON.stringify(card.numbers));
+});
+
+// readBack counts a range's days from the item's own `to`, so it relies on validate passing only a `to` that is
+// blank or a real date.
+test("a to with spaces round it is refused as date_invalid, so readBack never counts days from it", () => {
+  const item = { kind: "work", employer: { id: "e1" }, date: "2026-11-23", to: " 2026-11-28 ", rate: 700 };
+  assert.deepEqual(validate({ items: [item] }, ramesh, now), { ok: false, problems: [{ code: "date_invalid", item: 0, field: "to" }] });
 });
