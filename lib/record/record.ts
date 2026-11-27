@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { cards, employers, entries, workers } from "../db/schema.ts";
+import { checkAnswer } from "../engine/answer.ts";
+import type { AnswerCall, AnswerWhy, Heard } from "../engine/answer.ts";
 import { daysBetween, todayIST } from "../engine/dates.ts";
 import { sha256Hex } from "../engine/hash.ts";
 import { carried, inEffect } from "../engine/projections.ts";
@@ -97,9 +99,11 @@ export async function prepare(db: Db, workerId: string, input: unknown,
   return { ok: true, card: cardOf(row) };
 }
 
-export async function confirm(db: Db, workerId: string, req: { cardId: string; hash: string }, opts: { now: Date }):
+export async function confirm(db: Db, workerId: string,
+  req: { cardId: string; hash: string; answer?: { call: AnswerCall; heard: Heard[] } }, opts: { now: Date }):
   Promise<{ ok: true; saved: Saved[]; undoUntil: string }
-    | { ok: false; reason: "not_found" | "stale" | "crossed" | "undone" | "invalid"; problems?: Problem[] }> {
+    | { ok: false; reason: "not_found" | "stale" | "crossed" | "undone" | "invalid"; problems?: Problem[] }
+    | { ok: false; reason: "unclear"; why: AnswerWhy }> {
   return locked(db, workerId, async (tx) => {
     const card = await cardRow(tx, workerId, req.cardId);
     if (!card) return { ok: false, reason: "not_found" };
@@ -111,6 +115,11 @@ export async function confirm(db: Db, workerId: string, req: { cardId: string; h
     }
     if (card.status === "crossed" || card.status === "undone") return { ok: false, reason: card.status };
     if (card.hash !== req.hash) return { ok: false, reason: "stale" };
+    if (req.answer) {
+      // The server can't tell when the card was read out, so every word sent with the answer counts.
+      const checked = checkAnswer({ id: card.id, say: card.say, numbers: card.numbers, openedAt: 0 }, req.answer.call, req.answer.heard);
+      if (!checked.save) return { ok: false, reason: "unclear", why: checked.why };
+    }
     const view = await readRecord(tx, workerId);
     // The record may have changed since the card was made, so the card is read again inside the lock.
     const again = draftCard(view, card.draft.input, opts.now, card.lang);

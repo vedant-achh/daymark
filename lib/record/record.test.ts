@@ -6,6 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { entries } from "../db/schema.ts";
 import { freshDb } from "../db/testing.ts";
+import type { AnswerCall, Heard } from "../engine/answer.ts";
 import { balances, boardDays, filterLog } from "../engine/projections.ts";
 import type { Entry, RecordView } from "../engine/types.ts";
 import type { ItemInput } from "../engine/validate.ts";
@@ -75,6 +76,35 @@ test("a wrong hash → stale, and nothing is saved", async (t) => {
   const view = await readRecord(db, workerId);
   assert.equal(view.entries.length, 1);
   assert.deepEqual(view.openCards.map((c) => c.id), [made.card.id]);
+});
+
+// The agent's report of the worker's yes to a card: its quote and numbers, and what the worker said once the card opened.
+const yesTo = (cardId: string, quote: string, said: string, numbers: number[] = []): { call: AnswerCall; heard: Heard[] } =>
+  ({ call: { cardId, verdict: "yes", quote, numbers }, heard: [{ text: said, at: now.getTime() }] });
+
+test("confirm with an answer whose quote wasn't heard → unclear, and nothing is saved", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const made = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-28", rate: 700 }] }, { now, ...hand });
+  assert.ok(made.ok);
+  const answer = yesTo(made.card.id, "हाँ जी", "ठीक है");
+  assert.deepEqual(await confirm(db, workerId, { cardId: made.card.id, hash: made.card.hash, answer }, { now }),
+    { ok: false, reason: "unclear", why: "quote_not_heard" });
+  const view = await readRecord(db, workerId);
+  assert.equal(view.entries.length, 1);
+  assert.deepEqual(view.openCards.map((c) => c.id), [made.card.id]);
+});
+
+test("confirm with a good answer → saved", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const made = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-28", rate: 700 }] }, { now, ...hand });
+  assert.ok(made.ok);
+  const answer = yesTo(made.card.id, "हाँ जी", "हाँ जी, ७०० लिख दो", [700]);
+  const done = await confirm(db, workerId, { cardId: made.card.id, hash: made.card.hash, answer }, { now });
+  assert.ok(done.ok, JSON.stringify(done));
+  assert.equal(done.saved.length, 1);
+  const view = await readRecord(db, workerId);
+  assert.equal(view.entries.length, 2);
+  assert.deepEqual(view.openCards, []);
 });
 
 test("two cards for one day: both prepared, the first confirmed, the second → invalid with a duplicate problem", async (t) => {

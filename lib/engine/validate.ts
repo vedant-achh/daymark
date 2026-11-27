@@ -52,8 +52,8 @@ const isAbsent = (raw: Record<string, unknown>, key: string) => {
   return isNil(value) || (BLANK_IS_ABSENT.has(key) && typeof value === "string" && value.trim() === "");
 };
 // Text Postgres can store in a text or jsonb column, which takes neither U+0000 nor an unpaired surrogate.
-const isStorable = (text: string) => text.isWellFormed() && !text.includes("\u0000");
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isStorable = (text: string) => text.isWellFormed() && !text.includes("\u0000");
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isBaseKind = (value: unknown): value is BaseBody["kind"] => BASE_KINDS.has(value);
 // A real YYYY-MM-DD date. Date.parse rolls 30 Feb over to 2 Mar, so the date must also survive the round trip.

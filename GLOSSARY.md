@@ -62,6 +62,15 @@ The worker's agreement to a card: a tap on the tick, or an answer said or typed 
 **Open card**:
 The one card that may take an answer in words right now, because its read-back was just said word for word.
 
+**Verdict**:
+The agent's reading of the worker's answer to an open card: yes, change, no, unclear, or other when the worker has moved on.
+
+**Quote**:
+The worker's exact words that carry a verdict, which the agent reports with it.
+
+**Echo**:
+Words that only repeat the read-back, such as the read-back picked up again from the speaker, or the worker saying part of it. An echo never counts as a yes.
+
 **Statement card**:
 A card that needs the worker to say the thing in their own words, not a plain yes: the Self Declaration and deleting the account.
 
