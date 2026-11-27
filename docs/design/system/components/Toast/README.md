@@ -1,4 +1,4 @@
-Short confirmations at the bottom of the screen, built on shadcn `sonner`.
+Short confirmations at the bottom of the screen, built on shadcn's `toast` in the Base UI style.
 
 - Provide the message and, for an error, one action.
 - Toasts use inverse colours: an `ink` ground with `canvas` text, `radius-s` and `shadow-sheet`, with one icon at 24px.

@@ -226,7 +226,7 @@ The app drives these parts from its own state machine. Six of the eight take eve
 - **React Bits `ShinyText` and `TextType`.** ShinyText now draws a text shine on a canvas every frame. TextType needs gsap, which ships under its own no-charge licence rather than MIT. React Bits and animate-ui both add a Commons Clause, which allows use in an app but not resale of the components.
 - **vaul-based drawers:** shadcn's new-york-v4 `drawer` and cult-ui `family-drawer`. vaul was last published in Dec 2024; the Base UI drawer is maintained.
 - **Kibo UI for these surfaces.** The last commit was on 4 May 2026, and it offers nothing beyond a spinner and a status dot here.
-- **Lenis in the app shell, A2UI for now, and aisdkagents.com templates** (paid and tied to the AI SDK). See below for the first two.
+- **A2UI for now, and aisdkagents.com templates** (paid and tied to the AI SDK). See below for A2UI, and for Lenis, which this list once included.
 
 ## A2UI
 
@@ -235,6 +235,8 @@ A2UI is an open protocol, with renderers, for UI that an agent generates. The ag
 ## Lenis
 
 Lenis 1.3.29 (MIT, about 6 KB gzipped) smooths wheel scrolling by taking over the scroll position, and it needs `lenis.raf()` on every animation frame (`autoRaf` is off by default, so the app or the React wrapper runs that loop). Its defaults leave touch scrolling native (`syncTouch: false`), so on the Android phones this app targets it would change nothing a worker can see while still running a per-frame loop. In an app shell, scrolling happens inside containers (the chat thread, the voice sheet, drawers) that already manage their own position, and a page-wide smooth-scroll layer would sit on top of that logic. Leave it out of the app. On a desktop marketing page it is a matter of taste.
+
+Update, 27 Nov: the owner asked for Lenis in the worker app, working with Motion. It now mounts in the app shell only for a mouse or trackpad with reduced motion off, and Motion's frame loop drives it. Phones never mount it, so the per-frame cost above doesn't reach them. Sheets and inner scroll areas carry `data-lenis-prevent`, which keeps it off the containers that manage their own scrolling.
 
 ## Not verified
 

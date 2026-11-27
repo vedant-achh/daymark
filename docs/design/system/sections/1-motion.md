@@ -26,7 +26,7 @@ Implementation:
 
 ## Scroll (Lenis)
 
-Lenis 1.3.28 runs only on the pitch page and Insights. The worker app keeps native scrolling.
+Lenis 1.3.29 runs on the pitch page, on Insights and, since 27 Nov, in the worker app's shell. It mounts only for a mouse or trackpad (`(pointer: fine)`) with reduced motion off, so phones keep native touch scrolling.
 
 - Use `ReactLenis root` with `autoRaf: false` and drive it from Motion's frame loop, the pattern in Motion's own Lenis docs, so `useScroll` keeps working.
 - `syncTouch` stays at its default, `false`, so phones keep native touch scrolling. Forcing touch sync on cheap Android usually makes scrolling worse.

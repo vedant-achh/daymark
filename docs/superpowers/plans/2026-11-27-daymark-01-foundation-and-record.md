@@ -105,6 +105,7 @@ e2e/  smoke.spec.ts  record.spec.ts
 - Task 5 needs Tasks 2 and 4, and Task 6 needs Task 4; they run in parallel. Task 7 needs 2, 5 and 6.
 - Tasks 8 and 9 both need Task 7 and run in parallel, since they touch no file in common.
 - Task 10 needs Tasks 8 and 9. Tasks 11 and 12 follow Task 10 and run in parallel.
+- Task 5b follows Task 5's review and comes before Task 7. Task 13 follows Task 12.
 
 Push to `origin build` three times: after Task 3 (CI's first run), after Task 8, and at the end of the phase.
 
@@ -415,7 +416,7 @@ export function sentence(body: BaseBody, view: RecordView, now: Date, lang: Lang
 `validate` takes `unknown` and checks every field itself. It is the trust boundary for hand entry and for the agent's tool calls. Its rules come from the 25 Nov spec's §5.1 and §17, with my calls marked:
 - **Items.** A card has 1 to 8 items (my call). A `fix` or a `removal` is alone on its card (my call).
 - **Dates.** Every date is a real `YYYY-MM-DD` date, never after `todayIST(now)`. A range has `to >= date` and covers at most 31 days (my call). A range becomes one body per date, all at the same rate.
-- **Rate.** A missing rate is filled with the rate on the employer's work entry in effect with the latest date on or before the item's date, or failing that the latest overall, and noted in `remembered`. A fix keeps the replaced entry's rate and isn't marked as remembered. With no rate to fill, the problem is `rate_required`. Rates run from ₹100 to ₹5,000. A rate ten or more times the remembered one is allowed with an `unusual_amount` warning, which the read-back says (my call, in place of a separate question). Under the ₹5,000 cap that can only happen when the remembered rate is ₹500 or less.
+- **Rate.** A missing rate is filled from the same person's work entries in effect at that employer, where no person matches no person: the one with the latest date on or before the item's date, or failing that the latest overall. A person with no work entry there gets the rate from everyone's entries by the same rule. Either way it's noted in `remembered`. A fix keeps the replaced entry's rate and isn't marked as remembered. With no rate to fill, the problem is `rate_required`. Rates run from ₹100 to ₹5,000. A rate ten or more times the remembered one is allowed with an `unusual_amount` warning, which the read-back says (my call, in place of a separate question). Under the ₹5,000 cap that can only happen when the remembered rate is ₹500 or less.
 - **Amounts.** `amount` (payment, advance, deduction) runs from ₹1 to ₹5,00,000 (my call). `earned` is optional, from ₹1 to ₹20,000 (my call). `overtime` is optional, from ₹1 to ₹5,000 (my call).
 - **Hours.** More than 0 and at most 16. With no `part`, under 5 hours is a half day and anything more is a full day.
 - **Employer.** An `id` must belong to the worker. A `newName` is 1 to 60 characters after trimming. If it matches an existing name or alias under `normalize`, that employer is used. Otherwise the draft carries `newEmployer` with the pack's employer kind, and the body's `employerId` is `NEW_EMPLOYER` until `confirm`.
@@ -496,6 +497,36 @@ sentence of the saved 21 Nov entry:
 - [ ] **Step 3: Implement `validate`, `readBack` and `sentence`.** The templates live in `readback.ts` as one function per language, with the pack's employer noun from `packs.ts`.
 - [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit:** `feat(engine): validate cards and write their read-backs`.
+
+---
+
+### Task 5b: Stricter TypeScript and a linter
+
+On 27 Nov the owner asked for type-safe code and clean React and Next.js. These checks go in before Task 7 and before the first screen, so every later task is written against them.
+
+**Files:**
+- Modify: `tsconfig.json`, `package.json`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`, and each file the new checks flag
+- Create: `eslint.config.mjs`
+
+**Interfaces:**
+- Consumes: the code from Tasks 1 to 6.
+- Produces: `pnpm lint`, which CI runs after the typecheck. Every later task keeps `pnpm typecheck` and `pnpm lint` clean.
+
+The rules:
+- Add `noUncheckedIndexedAccess`, `noFallthroughCasesInSwitch` and `noImplicitOverride` to `tsconfig.json`. Before Task 5 they gave 18 errors: 10 in `lib/engine/projections.test.ts`, 7 in `lib/engine/projections.ts` and 1 in `lib/record/seed.ts`.
+- In source, fix each error with a guard or by narrowing the type, never with `!`. In a test, an assertion is fine.
+- Also replace every non-null `!` already in a source file outside the tests. Each one switches off a null check the compiler would otherwise make.
+- Set ESLint up as Next's bundled doc describes (`node_modules/next/dist/docs/01-app/03-api-reference/05-config/03-eslint.md`):
+  - `eslint` and `eslint-config-next` at exact versions, with `eslint-config-next` at 16.4.6 to match `next`;
+  - a flat `eslint.config.mjs` that extends `core-web-vitals` and `typescript`.
+- Report the linter's first findings before changing any rule. Turning a rule off needs a one-line reason in the report.
+- Behaviour stays the same. Apart from the guards, the diff changes no logic.
+
+- [ ] **Step 1: Turn on the three flags and run `pnpm typecheck`.** Expected: FAIL. List the errors in the report.
+- [ ] **Step 2: Fix each error, then run `pnpm typecheck` and `pnpm test`.** Expected: PASS.
+- [ ] **Step 3: Add ESLint, a `lint` script and the CI step, then run `pnpm lint`.** Expected: a list of findings, which goes in the report.
+- [ ] **Step 4: Fix the findings, then run `pnpm lint`, `pnpm typecheck` and `pnpm test`.** Expected: PASS, with no warnings.
+- [ ] **Step 5: Commit:** `chore: stricter TypeScript checks and ESLint`.
 
 ---
 
@@ -815,7 +846,7 @@ Talk with no key explains (skipped when /api/status reports a key): "बात �
     - Employer chips plus "नया", which opens a name field.
     - `<input type="date">` with `max` set to today, and a "कई दिन" switch that adds a second date.
     - पूरा दिन, आधा दिन or घंटे.
-    - The rate field shows the last rate and sends `rate` only when the worker changes it, so the card can say "पिछली बार जैसा".
+    - The rate field shows the rate the card would remember, from validate's own lookup for that employer and person, and sends `rate` only when the worker changes it, so the card can say "पिछली बार जैसा".
     - An amount, or earnings for a platform day.
   - **The live preview.** Below the form, POST `/api/cards?preview=1` (debounced 300 ms) shows the card's text, or each field's problem next to that field, in words. "आगे" (Next, my word) POSTs to `/api/cards` and opens CardFlow. `preset` fills the form: `{ fixOf }` with an entry's values for a fix of it, `{ kind: "payment", employerId }` for "मिला लिखें", and `{ kind: "work", range: true }` for "छूटे दिन लिखें".
   - **Problem lines** go in `i18n.ts`, one per code. For example: `future_date` "आगे की तारीख नहीं लिख सकते"; `duplicate` "इस दिन का काम पहले से लिखा है", linked to that entry; `rate_required` "रोज़ कितना मिलता है?".
@@ -939,9 +970,48 @@ a taken name is refused: /employers → ठेकेदार जोड़ें
 
 ---
 
+### Task 13: The service worker
+
+An installed Daymark should open with no network and show the record it last loaded. Installing needs only Task 9's manifest and HTTPS (Next's bundled guide, `node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md`, lines 592 to 597), so this task adds the offline part alone. It isn't a Phase 1 exit criterion. If the ElevenLabs key has arrived by then, the Phase 2 spike goes first.
+
+**Files:**
+- Create: `public/sw.js`, the client component that registers it, `e2e/offline.spec.ts`
+- Modify: `app/layout.tsx`, `next.config.ts`, `playwright.config.ts`
+
+**Interfaces:**
+- Consumes: Task 9's manifest, whose `start_url` is "/?src=app", and the app shell.
+- Produces: nothing other code calls. When Phase 3's Privacy screen deletes the record, it also clears this worker's caches.
+
+The rules:
+- `public/sw.js` is written by hand, with no library. A client component registers it, in production builds only.
+- It handles two kinds of request:
+  - A page navigation (`request.mode === "navigate"`) outside `/api/` tries the network first, stores a copy of each 200 response, and falls back to that copy when the network fails.
+  - `/_next/static/*` is served from the cache first, and again only 200 responses are stored.
+- Every other request goes to the network untouched: `/api/*`, RSC payload fetches, and anything that isn't a GET.
+- Call `skipWaiting()` on install and `clients.claim()` on activate, so a fix reaches an installed app on submission day. The cache name carries a version, and activation deletes every cache with another name.
+- `next.config.ts` serves `/sw.js` with the three headers the guide gives it: Content-Type, Cache-Control and Content-Security-Policy (lines 664 to 666).
+- No offline page and no offline copy yet. Both belong to Phase 3's offline state (spec §6.6).
+- Every other browser test runs with `serviceWorkers: "block"`. Check that option in the installed Playwright types.
+- The worker registers only in a production build, and a local `pnpm e2e` runs `pnpm dev`. So this spec runs against a production server: the container in CI (through `BASE_URL`), or locally `pnpm build`, `pnpm start` and `pnpm e2e` with `BASE_URL=http://localhost:3000`.
+
+- [ ] **Step 1: Write the failing test:**
+```
+the installed app opens offline: open /?src=app online, go offline, open /?src=app again → the page still shows रमेश
+```
+An installed app opened offline requests its `start_url` exactly, which is why the test opens "/?src=app" and not "/".
+- [ ] **Step 2: Run the spec against a production server.** Expected: FAIL.
+- [ ] **Step 3: Write `public/sw.js`, its register component, the headers and the Playwright option.**
+- [ ] **Step 4: Run the spec again, then the whole `pnpm e2e`.** Expected: PASS.
+- [ ] **Step 5: Commit:** `feat: a service worker so the installed app opens offline`.
+
+---
+
 ### Phase 1 exit (controller)
 
 - [ ] `pnpm typecheck`, `pnpm test` and `pnpm e2e` pass locally, and `pnpm build` passes with no `.env`.
 - [ ] Push `build`. CI's `test` and `compose` jobs pass.
 - [ ] §7.2's `prepare_entry` parameters and `CardInput` are one shape, since Phase 2 depends on it.
 - [ ] At this milestone, run `git switch main`, `git merge --ff-only build` and `git push origin main`, then switch back to `build`.
+- [ ] Run Lighthouse's mobile audit and a CPU-throttled performance trace of Home and Log against a local production build. No live URL is fetched for this.
+- [ ] On the owner's Android phone, check each animated part's frame rate, and simplify any effect that drops frames before the video is recorded (spec line 684).
+- [ ] Over HTTPS on the owner's phone, install the app and open it from the home screen. After Task 13, open it again offline. This runs against the live deploy unless the phone-test setup already serves HTTPS.
