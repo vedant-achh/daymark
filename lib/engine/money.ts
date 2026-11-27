@@ -21,9 +21,15 @@ const EN_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", 
 const EN_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const EN_UNITS = { crore: "crore", lakh: "lakh", thousand: "thousand", hundred: "hundred" };
 
+function word(table: readonly string[], i: number): string {
+  const found = table[i];
+  if (found === undefined) throw new Error(`numberWords: no word at ${i}; callers pass a whole number from 0 to 99`);
+  return found;
+}
+
 function below100(n: number, lang: "hi" | "en"): string {
-  if (lang === "hi") return HI_99[n]!;
-  return n < 20 ? EN_ONES[n]! : EN_TENS[Math.floor(n / 10)]! + (n % 10 ? `-${EN_ONES[n % 10]}` : "");
+  if (lang === "hi") return word(HI_99, n);
+  return n < 20 ? word(EN_ONES, n) : word(EN_TENS, Math.floor(n / 10)) + (n % 10 ? `-${word(EN_ONES, n % 10)}` : "");
 }
 
 export function numberWords(n: number, lang: Lang): string {

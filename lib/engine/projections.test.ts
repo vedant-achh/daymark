@@ -49,7 +49,7 @@ test("overtime is added on top of the day pay, and kept out of the period", () =
   assert.equal(b.workedPaise, 60000);
   assert.equal(b.overtimePaise, 10000);
   assert.equal(b.owedPaise, 70000);
-  assert.equal(b.periods[0].paise, 60000);
+  assert.equal(b.periods[0]!.paise, 60000);
 });
 
 test("advance 500 and payment 2000 come off what is owed", () => {
@@ -123,7 +123,7 @@ test("inEffect returns bodies in ascending seq, carrying a fix's replacement bod
   const v = view([work("2026-11-23"), work("2026-11-24"), { kind: "fix", of: 1, body: work("2026-11-22") }]);
   const eff = inEffect([...v.entries].reverse());
   assert.deepEqual(eff.map((x) => x.seq), [2, 3]);
-  assert.equal((eff[1].body as { date: string }).date, "2026-11-22");
+  assert.equal((eff[1]!.body as { date: string }).date, "2026-11-22");
 });
 
 test("totalOwedPaise equals the sum of every employer's owed", () => {
@@ -145,7 +145,7 @@ test("balances lists every employer in order, with zeros for one with nothing lo
 test("a skipped calendar day does not end a rate period", () => {
   const b = bal(view([work("2026-11-23"), work("2026-11-26")]));
   assert.equal(b.periods.length, 1);
-  assert.equal(b.periods[0].fullDays, 2);
+  assert.equal(b.periods[0]!.fullDays, 2);
 });
 
 test("platform days count by distinct date and sum earned paise, a missing amount counting 0", () => {
@@ -164,7 +164,7 @@ test("a day with person is in neither the balances nor the board days", () => {
   assert.equal(bal(v).workedPaise, 0);
   assert.equal(bal(v).fullDays, 0);
   assert.equal(boardDays(v, "2026-11-30").count, 0);
-  assert.equal(monthMarks(v, "2026-11", "2026-11-30")[22].mark, "none");
+  assert.equal(monthMarks(v, "2026-11", "2026-11-30")[22]!.mark, "none");
 });
 
 test("boardDays, asOf 2026-11-30: 2025-11-30 counts, 2025-11-29 doesn't", () => {
@@ -224,7 +224,7 @@ test("monthMarks for 2026-11 with today 2026-11-28: the 29th and 30th are future
   const v = view([work("2026-11-02", 60000, { part: "half" }), work("2026-11-03"), day("p1", "2026-11-04"), work("2026-11-05", 60000, { part: "half" }), work("2026-11-05")]);
   const m = monthMarks(v, "2026-11", "2026-11-28");
   assert.equal(m.length, 30);
-  assert.equal(m[0].date, "2026-11-01");
+  assert.equal(m[0]!.date, "2026-11-01");
   assert.deepEqual(m.map((d) => d.mark).slice(0, 5), ["none", "half", "full", "full", "full"]);
   assert.deepEqual(m.slice(27).map((d) => d.mark), ["none", "future", "future"]);
 });
@@ -232,8 +232,8 @@ test("monthMarks for 2026-11 with today 2026-11-28: the 29th and 30th are future
 test("monthMarks narrows to one employer", () => {
   const v = view([work("2026-11-03"), work("2026-11-04", 50000, { employerId: "e2" })]);
   const m = monthMarks(v, "2026-11", "2026-11-28", "e2");
-  assert.equal(m[2].mark, "none");
-  assert.equal(m[3].mark, "full");
+  assert.equal(m[2]!.mark, "none");
+  assert.equal(m[3]!.mark, "full");
 });
 
 test("filterLog: a fixed entry shows fixed with fixedBy, its fix row is in_effect, a removed entry shows removed with its reason", () => {
@@ -245,9 +245,9 @@ test("filterLog: a fixed entry shows fixed with fixedBy, its fix row is in_effec
   ]);
   const rows = filterLog(v, {});
   assert.deepEqual(rows.map((r) => [r.entry.seq, r.state]), [[2, "in_effect"], [1, "fixed"], [3, "removed"]]);
-  assert.equal(rows[1].fixedBy, 2);
-  assert.equal(rows[2].removedReason, "गलती से लिखा");
-  assert.equal((rows[0].body as { date: string }).date, "2026-11-24");
+  assert.equal(rows[1]!.fixedBy, 2);
+  assert.equal(rows[2]!.removedReason, "गलती से लिखा");
+  assert.equal((rows[0]!.body as { date: string }).date, "2026-11-24");
 });
 
 test("filterLog: sorts newest first by date then seq, and filters by employer, kind and month", () => {

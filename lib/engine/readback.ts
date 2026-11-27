@@ -47,9 +47,16 @@ function hindi(line: Line, s: Style): string {
   }
 }
 
+// More than one date reads as a range; one date, or none, reads as the body's own date.
+function whenOf(dates: string[], own: string, s: Style): string {
+  const [from] = dates;
+  const to = dates.at(-1);
+  return dates.length > 1 && from !== undefined && to !== undefined ? s.range(from, to) : s.when(own);
+}
+
 function hindiPhrase({ body, dates, employer, remembered }: Phrase, s: Style): string {
   const days = dates.length;
-  const when = days > 1 ? s.range(dates[0]!, dates.at(-1)!) : s.when(body.date);
+  const when = whenOf(dates, body.date, s);
   const daily = days > 1 ? " रोज़" : "";
   switch (body.kind) {
     case "work": {
@@ -95,7 +102,7 @@ function english(line: Line, s: Style): string {
 // starts with a name the worker typed keeps the name as typed.
 function englishPhrase({ body, dates, employer, remembered }: Phrase, s: Style): string {
   const days = dates.length;
-  const when = days > 1 ? s.range(dates[0]!, dates.at(-1)!) : s.when(body.date);
+  const when = whenOf(dates, body.date, s);
   const daily = days > 1 ? " a day" : "";
   switch (body.kind) {
     case "work": {
@@ -161,7 +168,8 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
     const span = item.kind === "fix" || item.kind === "removal" ? 1 : datesOf(item).length;
     const bodies = draft.bodies.slice(at, at + span);
     at += span;
-    const first = bodies[0]!;
+    const first = bodies[0];
+    if (first === undefined) throw new Error(`readBack: draft item ${i} has no body; validate gives every item at least one`);
     if (first.kind === "removal") {
       const removed = inForce(first.of);
       if (removed) add(phrase(removed, [removed.date]));

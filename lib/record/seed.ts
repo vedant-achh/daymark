@@ -28,7 +28,9 @@ const people: Record<Who, { worker: Omit<Worker, "id" | "slug" | "demo">; employ
 // The slug and demo flag go in last: a start killed halfway leaves an unslugged worker, and the next start seeds again.
 export async function seedWorker(db: Db, as: Who, now: Date, opts: { slug?: string } = {}): Promise<string> {
   const person = people[as];
-  const [{ id }] = await db.insert(workers).values({ ...person.worker, createdAt: now }).returning({ id: workers.id });
+  const [inserted] = await db.insert(workers).values({ ...person.worker, createdAt: now }).returning({ id: workers.id });
+  if (inserted === undefined) throw new Error("seedWorker: the worker insert returned no row");
+  const { id } = inserted;
   if (person.employers.length) {
     await db.insert(employers).values(person.employers.map((e) => ({ ...e, workerId: id, createdAt: now })));
   }

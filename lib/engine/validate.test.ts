@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NEW_EMPLOYER, datesOf, validate } from "./validate.ts";
 import type { Draft, Problem } from "./validate.ts";
-import { e1, e2, entry, now, ramesh, selvi } from "./fixture.ts";
+import { entry, now, ramesh, selvi } from "./fixture.ts";
 
 function draftOf(items: unknown[], view = ramesh): Draft {
   const result = validate({ items }, view, now);

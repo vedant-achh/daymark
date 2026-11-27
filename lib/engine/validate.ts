@@ -246,7 +246,8 @@ export function validate(input: unknown, view: RecordView, now: Date):
 
   if (problems.length > 0) return { ok: false, problems };
   const dates = bodies.flatMap((b) => (b.kind === "fix" ? [b.body.date] : b.kind === "removal" ? [] : [b.date])).sort();
-  const late = dates.length > 0 ? daysBetween(dates[0]!, today) : 0;
+  const [earliest] = dates;
+  const late = earliest === undefined ? 0 : daysBetween(earliest, today);
   if (late > LATE_AFTER_DAYS) warnings.push({ code: "late", days: late });
   return { ok: true, draft: { input: { items: items as ItemInput[] }, bodies, newEmployer, remembered, warnings } };
 }

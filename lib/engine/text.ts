@@ -4,7 +4,8 @@ const ZEROS = [0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0x
 
 export function asciiDigits(text: string): string {
   return text.replace(/\p{Nd}/gu, (ch) => {
-    const cp = ch.codePointAt(0)!;
+    const cp = ch.codePointAt(0);
+    if (cp === undefined) throw new Error("asciiDigits: the \\p{Nd} match was empty");
     const zero = ZEROS.find((z) => cp >= z && cp < z + 10);
     return zero === undefined ? ch : String(cp - zero);
   });

@@ -73,8 +73,10 @@ function balanceOf(employerId: string, live: InEffect[]): Balance {
   const platform = here.flatMap((x) => (x.body.kind === "platform_day" ? [x.body] : []));
   const workedPaise = sum(days.map((x) => dayPay(x.body)));
   const overtimePaise = sum(days.map((x) => x.body.overtimePaise ?? 0));
-  const [paidPaise, advancePaise, deductionPaise] = (["payment", "advance", "deduction"] as const)
-    .map((kind) => sum(money(kind).map((x) => x.body.amountPaise)));
+  const total = (kind: MoneyEntry["kind"]) => sum(money(kind).map((x) => x.body.amountPaise));
+  const paidPaise = total("payment");
+  const advancePaise = total("advance");
+  const deductionPaise = total("deduction");
   const last = payments.at(-1)?.body;
   return {
     employerId, workedPaise, overtimePaise, paidPaise, advancePaise, deductionPaise,
@@ -127,6 +129,7 @@ export type DayMark = { date: string; mark: "full" | "half" | "none" | "future" 
 
 export function monthMarks(view: RecordView, month: string, today: string, employerId?: string): DayMark[] {
   const [year, mon] = month.split("-").map(Number);
+  if (year === undefined || mon === undefined) throw new Error(`monthMarks: month "${month}" is not YYYY-MM`);
   const last = `${month}-${String(new Date(Date.UTC(year, mon, 0)).getUTCDate()).padStart(2, "0")}`;
   const live = inEffect(view.entries)
     .map((x) => x.body)
