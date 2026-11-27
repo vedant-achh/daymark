@@ -1,0 +1,191 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-26T06:06:59Z"
+ },
+ "title": "Daymark Design System",
+ "namespace": "Daymark",
+ "libraries": [],
+ "sections": {},
+ "groups": [
+  "Logos",
+  "Icons"
+ ],
+ "assetGroups": {
+  "Logos": {
+   "name": "Logos",
+   "tile": "l",
+   "order": [
+    "daymark-mark.svg",
+    "daymark-app-icon.svg"
+   ],
+   "files": {
+    "daymark-mark.svg": {
+     "name": "daymark-mark.svg",
+     "blob": "428a1c25c16ecdf519218ca9c9017c05",
+     "size": 203,
+     "type": "image/svg+xml"
+    },
+    "daymark-app-icon.svg": {
+     "name": "daymark-app-icon.svg",
+     "blob": "b4f79c10e66c8307b4c0e6dd9a232d03",
+     "size": 305,
+     "type": "image/svg+xml"
+    }
+   }
+  },
+  "Icons": {
+   "name": "Icons",
+   "tile": "s",
+   "order": [
+    "microphone.svg",
+    "stop.svg",
+    "microphone-slash.svg",
+    "check.svg",
+    "x.svg",
+    "clock-counter-clockwise.svg",
+    "warning.svg",
+    "hand-coins.svg",
+    "cloud-slash.svg",
+    "calendar-check.svg",
+    "whatsapp-logo.svg",
+    "speaker-high.svg",
+    "export.svg",
+    "plus-square.svg",
+    "download-simple.svg",
+    "arrow-left.svg",
+    "gear-six.svg",
+    "receipt.svg",
+    "translate.svg"
+   ],
+   "files": {
+    "microphone.svg": {
+     "name": "microphone.svg",
+     "blob": "f0be0edea0081b9b2eba4c21e2afc31d",
+     "size": 306,
+     "type": "image/svg+xml"
+    },
+    "stop.svg": {
+     "name": "stop.svg",
+     "blob": "cc390eaadc6cb94f5e40a60629a4d533",
+     "size": 221,
+     "type": "image/svg+xml"
+    },
+    "microphone-slash.svg": {
+     "name": "microphone-slash.svg",
+     "blob": "d14d9a2c0c5d98f7524c5c9c70dc653d",
+     "size": 670,
+     "type": "image/svg+xml"
+    },
+    "check.svg": {
+     "name": "check.svg",
+     "blob": "722bfa11f8b9ea59a2d0b859cf8bca95",
+     "size": 229,
+     "type": "image/svg+xml"
+    },
+    "x.svg": {
+     "name": "x.svg",
+     "blob": "5a38cda495e20053a21e18fbd9871a94",
+     "size": 282,
+     "type": "image/svg+xml"
+    },
+    "clock-counter-clockwise.svg": {
+     "name": "clock-counter-clockwise.svg",
+     "blob": "222e5fc24fb9be8130406e0733fb73d1",
+     "size": 450,
+     "type": "image/svg+xml"
+    },
+    "warning.svg": {
+     "name": "warning.svg",
+     "blob": "85585dcef9d3eedffc43a31c01bdf621",
+     "size": 399,
+     "type": "image/svg+xml"
+    },
+    "hand-coins.svg": {
+     "name": "hand-coins.svg",
+     "blob": "1276cdb9982530c6a67e3309f59a4f4e",
+     "size": 867,
+     "type": "image/svg+xml"
+    },
+    "cloud-slash.svg": {
+     "name": "cloud-slash.svg",
+     "blob": "5d8b7d716569acc3dfb171813d5f2173",
+     "size": 525,
+     "type": "image/svg+xml"
+    },
+    "calendar-check.svg": {
+     "name": "calendar-check.svg",
+     "blob": "63e8899dcbd83bcf3fe6b3c8dae3d1c4",
+     "size": 474,
+     "type": "image/svg+xml"
+    },
+    "whatsapp-logo.svg": {
+     "name": "whatsapp-logo.svg",
+     "blob": "b5907b1ee979e411001df959153e3e66",
+     "size": 613,
+     "type": "image/svg+xml"
+    },
+    "speaker-high.svg": {
+     "name": "speaker-high.svg",
+     "blob": "15010e788489abcf852f0813f42c1db9",
+     "size": 569,
+     "type": "image/svg+xml"
+    },
+    "export.svg": {
+     "name": "export.svg",
+     "blob": "fec826b9936ba4a28c5f56074243a711",
+     "size": 399,
+     "type": "image/svg+xml"
+    },
+    "plus-square.svg": {
+     "name": "plus-square.svg",
+     "blob": "6f2fc363eb7d71ea2bd37a7353055da4",
+     "size": 361,
+     "type": "image/svg+xml"
+    },
+    "download-simple.svg": {
+     "name": "download-simple.svg",
+     "blob": "fa8fbeafc1290ed6e1f3217bb1dcf1a8",
+     "size": 342,
+     "type": "image/svg+xml"
+    },
+    "arrow-left.svg": {
+     "name": "arrow-left.svg",
+     "blob": "cb483b3c4ba973efbf97b7decebbc229",
+     "size": 265,
+     "type": "image/svg+xml"
+    },
+    "gear-six.svg": {
+     "name": "gear-six.svg",
+     "blob": "51603fc2c5f49011d9b9dfd7f2a38484",
+     "size": 1552,
+     "type": "image/svg+xml"
+    },
+    "receipt.svg": {
+     "name": "receipt.svg",
+     "blob": "d016f6bc001868022b9afe8276124faf",
+     "size": 595,
+     "type": "image/svg+xml"
+    },
+    "translate.svg": {
+     "name": "translate.svg",
+     "blob": "9cb5a1ab61e05eb8145b729265a2a9c7",
+     "size": 634,
+     "type": "image/svg+xml"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "via": "Claude Code",
+  "at": "2026-11-26T06:06:59Z",
+  "note": "First version: tokens, brand book, five sections, 12 components, logos and icons."
+ }
+}

@@ -1,0 +1,10 @@
+# Daymark Round 2: build phases
+
+Spec: `docs/superpowers/specs/2026-11-27-daymark-round2-design.md`. The submission goes in on 29 Nov by 9 pm, and features freeze at 3 pm (§11). Each phase gets its own plan file when the one before it starts, because the agent spike in Phase 2 will reshape Phases 2 and 3.
+
+| Phase | When | What it builds | Done when | Plan |
+|---|---|---|---|---|
+| 1. Foundation and the record | 27 Nov evening to 28 Nov midday | The Next.js app, design tokens, database, seed, Compose and CI. The record engine: validate, read-back, commit, undo, projections and the answer check. Hand entry, Home, Log, the entry sheet, Employers, an employer and Board, all with no key | CI starts the stack with no keys and finds रमेश on Home. The engine and record tests pass on PGlite and on Postgres 17. Hand entry saves, undoes and fixes in the browser test | `2026-11-27-daymark-01-foundation-and-record.md` |
+| 2. The agent | From the moment the ElevenLabs key arrives, through 28 Nov | A throwaway spike first (§11): one agent with `open_screen` and a test card in voice and in text, and the event log. Then the agent config in code, `pnpm agent:sync`, `agent:check` and `agent:test`, the AgentSheet in both modes, every client tool, the opening rule, one open card, the 1.5-second hold, and the golden set | Every tool in §7.2 works by voice and by text. The read-back is said word for word in at least 19 of 20 tries in each mode, or the fallback in §11 is on | Written after the spike |
+| 3. Board pack, documents and the rest | 28 Nov evening to 29 Nov 3 pm | The board pack, its review and PDFs, the general pack, Documents, Help and the case PDF, Privacy (consent, the printable record, delete), first run, Settings, all 23 languages, the hisaab card and settlement check if time allows, and a pass over every state in §6.6 | The demo script in §10.1 runs end to end twice in a row | Written when Phase 2 starts |
+| 4. Submission | 29 Nov, 3 pm to 9 pm | One live deploy, the video, the deck, the README, a clean-clone test with no `.env`, then the submission | The form is in, and every link in it works | A checklist in the Phase 3 plan |

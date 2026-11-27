@@ -1,0 +1,35 @@
+<!-- @dsCard group="Actions" height=250 -->
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Button</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..100,100..800&family=Anek+Latin:wdth,wght@75..125,100..800&display=swap">
+</head>
+<body style="margin:0;background:var(--canvas)">
+<div class="dm">
+<div class="dm-cols">
+ <div class="dm-col">
+  <p class="dm-tag">Primary, secondary, quiet</p>
+  <div class="dm-row-h" style="flex-wrap:wrap;gap:12px">
+   <button class="dm-btn dm-btn-primary dm-press">शुरू करें</button>
+   <button class="dm-btn dm-btn-secondary dm-press">बाद में</button>
+   <button class="dm-btn dm-btn-quiet dm-press">फिर से सुनिए</button>
+  </div>
+  <p class="dm-tag">Large, 64px, full width</p>
+  <button class="dm-btn dm-btn-primary dm-btn-lg dm-btn-block dm-press"><svg class="dm-i " viewBox="0 0 256 256" aria-hidden="true"><path d="M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z"/></svg> इंस्टॉल करें</button>
+  <button class="dm-btn dm-btn-lg dm-btn-block" disabled>भेजा जा रहा है…</button>
+ </div>
+ <div class="dm-col">
+  <p class="dm-tag">Reject and confirm, 64px discs</p>
+  <div class="dm-confirm" style="width:220px">
+   <button class="dm-disc dm-disc-no dm-press" aria-label="नहीं, गलत है"><svg class="dm-i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg></button>
+   <button class="dm-disc dm-disc-yes dm-press" aria-label="हाँ, सही है"><svg class="dm-i " viewBox="0 0 256 256" aria-hidden="true"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg></button>
+  </div>
+  <p class="dm-tag">Focus ring: 2px signal, 2px offset</p>
+  <div><button class="dm-btn dm-btn-secondary" style="outline:2px solid var(--signal);outline-offset:2px">बाद में</button></div>
+ </div>
+</div>
+</div>
+</body>
+</html>

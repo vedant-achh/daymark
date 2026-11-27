@@ -1,0 +1,40 @@
+<!-- @dsCard group="Voice" height=470 -->
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>ReadbackCard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..100,100..800&family=Anek+Latin:wdth,wght@75..125,100..800&display=swap">
+</head>
+<body style="margin:0;background:var(--canvas)">
+<div class="dm">
+<div class="dm-cols">
+ <div class="dm-col">
+  <p class="dm-tag">Reading: each word lights as it is spoken</p>
+  <div class="dm-card dm-card-lift">
+   <p class="readback dm-rb"><span class="said">आज, शर्मा जी, पूरा दिन,</span> <span class="now dm-memory">700 रुपये।</span> <span class="next">एडवांस 500।</span></p>
+   <p class="dm-note"><svg class="dm-i dm-i-3" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,80v41.21l34.17,20.5a12,12,0,1,1-12.34,20.58l-40-24A12,12,0,0,1,116,128V80a12,12,0,0,1,24,0ZM128,28A99.38,99.38,0,0,0,57.24,57.34c-4.69,4.74-9,9.37-13.24,14V64a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H72a12,12,0,0,0,0-24H57.77C63,86,68.37,80.22,74.26,74.26a76,76,0,1,1,1.58,109,12,12,0,0,0-16.48,17.46A100,100,0,1,0,128,28Z"/></svg> 700 पिछली बार जैसा</p>
+   <hr class="dm-hr">
+   <p class="readback">सही है?</p>
+   <div class="dm-confirm">
+    <button class="dm-disc dm-disc-no dm-press" aria-label="नहीं, गलत है"><svg class="dm-i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg></button>
+    <button class="dm-disc dm-disc-yes dm-press" aria-label="हाँ, सही है"><svg class="dm-i " viewBox="0 0 256 256" aria-hidden="true"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg></button>
+   </div>
+   <p class="dm-tag" style="text-align:center">बोलिए: हाँ या नहीं</p>
+  </div>
+ </div>
+ <div class="dm-col">
+  <p class="dm-tag">After "नहीं": ask, then listen for the fix</p>
+  <div class="dm-card">
+   <p class="dm-tag">आपने कहा: गलत</p>
+   <p class="readback dm-2">आज, शर्मा जी, पूरा दिन, 700 रुपये। एडवांस 500।</p>
+   <p class="readback">क्या गलत है? बोलिए।</p>
+  </div>
+  <div class="dm-dock">
+   <button class="dm-mic dm-press" aria-label="बोलिए"><svg class="dm-i " viewBox="0 0 256 256" aria-hidden="true"><path d="M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"/></svg></button>
+  </div>
+ </div>
+</div>
+</div>
+</body>
+</html>

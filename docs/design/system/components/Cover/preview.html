@@ -1,0 +1,51 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daymark Design System</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,100..800&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--canvas); color: var(--ink); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; }
+  .band { position: absolute; top: 0; left: 0; width: 960px; height: 120px; display: block; }
+  .signal { fill: var(--signal); }
+  .tint { fill: var(--signal-soft); }
+  .ink { fill: var(--ink); }
+  .paid { fill: var(--paid); }
+  .blk { rx: var(--radius-l); }
+  .mark { fill: var(--signal-soft); }
+  .today { fill: none; stroke: var(--signal-soft); stroke-width: 2; }
+  .words { position: absolute; left: var(--space-6); right: var(--space-6); bottom: var(--space-6); }
+  .name { margin: 0; font-size: 64px; line-height: .95; font-weight: 650; letter-spacing: -.01em; color: var(--ink); white-space: nowrap; }
+  .tag { margin: var(--space-2) 0 0 2px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="cover">
+<svg class="band" viewBox="0 0 960 120" width="960" height="120" aria-hidden="true">
+<!--
+  blocks      signal 432 wide (the brand, largest), signal-soft 144 (the tint), ink 216 (the deep), paid 120 bleeding off the right (money received); all bleed off the top and end on one line at y=112, corners radius-l
+  arrangement a strip of unequal hanging bands across the top (top-band skeleton): Daymark composes in horizontal strips, and the name is too wide for the 440px zone
+  pattern     DayStrip tally marks cut into the signal slab in signal-soft: three six-day weeks, then two days and today's outline, from "one mark per day, grouped by week"
+  scales      marks 8x48 (rx 4, half the short side) at a space-4 pitch, weeks space-6 apart, blocks space-4 apart, insets space-6
+-->
+<rect class="signal blk" x="24" y="-24" width="432" height="136" rx="20"/>
+<rect class="tint blk" x="472" y="-24" width="144" height="136" rx="20"/>
+<rect class="ink blk" x="632" y="-24" width="216" height="136" rx="20"/>
+<rect class="paid blk" x="864" y="-24" width="120" height="136" rx="20"/>
+<g>
+<rect class="mark" x="48" y="48" width="8" height="48" rx="4"/><rect class="mark" x="64" y="48" width="8" height="48" rx="4"/><rect class="mark" x="80" y="48" width="8" height="48" rx="4"/><rect class="mark" x="96" y="48" width="8" height="48" rx="4"/><rect class="mark" x="112" y="48" width="8" height="48" rx="4"/><rect class="mark" x="128" y="48" width="8" height="48" rx="4"/>
+<rect class="mark" x="160" y="48" width="8" height="48" rx="4"/><rect class="mark" x="176" y="48" width="8" height="48" rx="4"/><rect class="mark" x="192" y="48" width="8" height="48" rx="4"/><rect class="mark" x="208" y="48" width="8" height="48" rx="4"/><rect class="mark" x="224" y="48" width="8" height="48" rx="4"/><rect class="mark" x="240" y="48" width="8" height="48" rx="4"/>
+<rect class="mark" x="272" y="48" width="8" height="48" rx="4"/><rect class="mark" x="288" y="48" width="8" height="48" rx="4"/><rect class="mark" x="304" y="48" width="8" height="48" rx="4"/><rect class="mark" x="320" y="48" width="8" height="48" rx="4"/><rect class="mark" x="336" y="48" width="8" height="48" rx="4"/><rect class="mark" x="352" y="48" width="8" height="48" rx="4"/>
+<rect class="mark" x="384" y="48" width="8" height="48" rx="4"/><rect class="mark" x="400" y="48" width="8" height="48" rx="4"/><rect class="today" x="417" y="49" width="6" height="46" rx="3"/>
+</g>
+</svg>
+<div class="words">
+<p class="name">Daymark Design System</p>
+<p class="tag">A voice-kept record of work and pay, built for every Indian language.</p>
+</div>
+</div>
+</body>
+</html>
