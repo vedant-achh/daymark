@@ -124,11 +124,13 @@ export function validate(input: unknown, view: RecordView, now: Date):
       if (paise >= min * 100 && paise <= max * 100) return paise;
       return fail(field === "rate" ? "rate_out_of_range" : "amount_out_of_range", field);
     };
-    // Text the worker gave, trimmed. `code` is the problem when its length is outside 1 to `max`.
+    // Text the worker gave, trimmed. `code` is the problem when its length is outside 1 to `max`, or when it holds
+    // U+0000 or an unpaired surrogate, neither of which Postgres stores in text or jsonb.
     const readText = (value: unknown, field: string, max: number, code: ProblemCode): string | null => {
       if (typeof value !== "string") return fail("bad_input", field);
       const text = value.trim();
-      return text.length >= 1 && text.length <= max ? text : fail(code, field);
+      const storable = text.isWellFormed() && !text.includes("\u0000");
+      return storable && text.length >= 1 && text.length <= max ? text : fail(code, field);
     };
     // An employer by id, or by name. A name that matches an existing name or alias is that employer.
     const readEmployer = (ref: unknown): string | null => {

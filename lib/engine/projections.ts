@@ -5,7 +5,7 @@ import { normalize } from "./text.ts";
 export type InEffect = { seq: number; body: BaseBody; entry: Entry };
 
 // The base body an entry carries: itself, or a fix's replacement. A removal carries none.
-const carried = (body: EntryBody): BaseBody | null =>
+export const carried = (body: EntryBody): BaseBody | null =>
   body.kind === "removal" ? null : body.kind === "fix" ? body.body : body;
 
 export function inEffect(entries: Entry[]): InEffect[] {

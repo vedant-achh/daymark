@@ -267,6 +267,14 @@ test("a person or new name is 1 to 60 characters, a note or reason at most 200",
   refused({ kind: "removal", of: 1, reason: "क".repeat(201) }, "bad_input", "reason");
 });
 
+test("a note holding U+0000 or an unpaired surrogate → bad_input on note, and a person holding U+0000 → name_invalid on person", () => {
+  const day = { kind: "work", employer: { id: "e1" }, date: "2026-11-28" };
+  for (const note of ["a\u0000b", "a\uD800b", "\uDC00"])
+    assert.deepEqual(problemsOf({ items: [{ ...day, note }] }), [{ code: "bad_input", item: 0, field: "note" }], JSON.stringify(note));
+  assert.deepEqual(problemsOf({ items: [{ ...day, person: "सु\u0000नीता" }] }), [{ code: "name_invalid", item: 0, field: "person" }]);
+  assert.ok(draftOf([{ ...day, note: "ठीक 👍" }])); // a surrogate pair is well formed
+});
+
 test("a card names at most one new employer; items naming the same one share it", () => {
   const day = (newName: string, date: string) => ({ kind: "work", employer: { newName }, date, rate: 600 });
   assert.deepEqual(problemsOf({ items: [day("Verma ji", "2026-11-27"), day("Gupta Bros", "2026-11-28")] }),

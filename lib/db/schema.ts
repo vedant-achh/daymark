@@ -1,5 +1,7 @@
 import { boolean, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { Verb } from "../engine/readback.ts";
 import type { EmployerKind, EntryBody, Lang, PackId, Source } from "../engine/types.ts";
+import type { Draft } from "../engine/validate.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const workerId = () => uuid("worker_id").notNull().references(() => workers.id, { onDelete: "cascade" });
@@ -31,13 +33,13 @@ export const employers = pgTable("employers", {
 export const cards = pgTable("cards", {
   id: uuid("id").primaryKey().defaultRandom(),
   workerId: workerId(),
-  status: text("status").notNull(),
-  draft: jsonb("draft").$type<unknown>().notNull(),
+  status: text("status").$type<"open" | "saved" | "crossed" | "undone">().notNull(),
+  draft: jsonb("draft").$type<Draft>().notNull(),
   text: text("text").notNull(),
   say: text("say").notNull(),
   hash: text("hash").notNull(),
-  verb: text("verb").notNull(),
-  numbers: jsonb("numbers").$type<unknown>().notNull(),
+  verb: text("verb").$type<Verb>().notNull(),
+  numbers: jsonb("numbers").$type<number[]>().notNull(),
   source: text("source").$type<Source>().notNull(),
   conversationId: text("conversation_id"),
   transcript: text("transcript"),
