@@ -49,9 +49,9 @@ function hindi(line: Line, s: Style): string {
 
 // More than one date reads as a range; one date, or none, reads as the body's own date.
 function whenOf(dates: string[], own: string, s: Style): string {
-  const [from] = dates;
-  const to = dates.at(-1);
-  return dates.length > 1 && from !== undefined && to !== undefined ? s.range(from, to) : s.when(own);
+  const [from = own, ...later] = dates;
+  const to = later.at(-1);
+  return to === undefined ? s.when(own) : s.range(from, to);
 }
 
 function hindiPhrase({ body, dates, employer, remembered }: Phrase, s: Style): string {

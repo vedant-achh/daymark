@@ -18,7 +18,7 @@ export default defineConfig([
   ]),
   // read.ts drops createdAt with `const { createdAt: _, ...worker } = row`. Ignoring rest siblings keeps that idiom.
   { rules: { "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }] } },
-  // The typescript preset (typescript-eslint "recommended") leaves this rule off. R38 bans `!` outside tests.
+  // The typescript preset (typescript-eslint "recommended") leaves this rule off. Non-null assertions are banned outside tests.
   {
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.ts"],
