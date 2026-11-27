@@ -55,12 +55,12 @@
 ## Review Focus
 
 1. **A replayed confirm.** A network retry or a double tap on the tick saves one set of entries, and both calls return the same receipts. Tests: Task 7's `confirming twice saves once`. Task 10 disables the tick while it saves.
-2. **A second save for the same employer and date.** `validate` refuses it once the first is saved. `confirm` refuses it when two cards were made before either was saved. Tests: Task 5's duplicate case and Task 7's `two cards for one day`.
+2. **A second save for the same employer and date.** `validate` refuses it once the first is saved, and when one card names the day twice. `confirm` refuses it when two cards were made before either was saved. Tests: Task 5's duplicate cases and Task 7's `two cards for one day`.
 3. **Midnight in India.** From 00:00 to 05:30 IST the UTC date is still yesterday's. "Today" must be the IST date, and a card left open across midnight must be read again with the new date word and a new hash. Tests: Task 4's `todayIST` and Task 7's `reopen after midnight`.
 4. **Typed amounts.** "₹1,500", "1500", "१५००", " 362.50 " and "362.5" parse. "15OO", "1.2.3", "-500", "362.505" and "" are refused with a field error, never truncated. Tests: Task 4's `parseRupees` and Task 5's `amount_invalid`.
 5. **Window edges.** A date exactly 365 days back counts for the board and one 366 days back doesn't. 31 March falls in the old financial year and 1 April in the new one. Tests: Task 6's board-day and financial-year cases.
 
-## Test seams (confirm with the owner before Task 4)
+## Test seams (confirm with the owner before Task 2)
 
 | Seam | Catches | Misses |
 |---|---|---|
@@ -158,7 +158,7 @@ Push to `origin build` three times: after Task 3 (CI's first run), after Task 8,
     - Construction: ठेकेदार / contractor, kind `construction`, entry kinds `work`, `payment`, `advance` and `deduction`.
     - Gig: प्लेटफ़ॉर्म / platform, kind `platform`, entry kinds `platform_day`, `payment` and `deduction`.
   - **`read.ts`.** `getWorker(db: Db, idOrSlug: string): Promise<Worker | null>` and `listEmployers(db: Db, workerId: string): Promise<Employer[]>`.
-  - **`seed.ts`.** `seedWorker(db: Db, as: "ramesh" | "selvi" | "empty", now: Date, opts?: { slug?: string }): Promise<string>` creates one worker and its employers and returns the worker's id; Task 7 adds the entries. A worker is a demo (`demo: true`) only when it has a slug. `seed(db: Db, now: Date): Promise<void>` makes the slugged demo workers `ramesh` and `selvi` if they're missing.
+  - **`seed.ts`.** `seedWorker(db: Db, as: "ramesh" | "selvi" | "empty", now: Date, opts?: { slug?: string }): Promise<string>` creates one worker and its employers and returns the worker's id; Task 7 adds the entries. A worker is a demo (`demo: true`) only when it has a slug. `seed(db: Db, now: Date): Promise<void>` makes the slugged demo workers `ramesh` and `selvi` if they're missing. `seedWorker` sets the slug and `demo` last, after everything else is in, so a start killed halfway leaves an unslugged worker and the next start seeds again.
 
 The demo data (my picks):
 - **Ramesh.** Name "रमेश कुमार", lang `hi`, pack `construction`, state `DL`, city "दिल्ली", dob `1988-03-14`. Employers: "शर्मा जी" (aliases "sharma ji" and "sharma", site "द्वारका सेक्टर 12") and "गुप्ता जी", both `construction`, plus "विकास जी (घर का काम)", kind `other`.
@@ -223,7 +223,7 @@ test("seed makes the two demo workers once", async () => {
 - [ ] **Step 4: Write `docker-compose.yml`** as §8.5 says.
   - `db`: `postgres:17`, with user, password and database all `daymark` written in the file, a named volume, and a `pg_isready -U daymark -d daymark` healthcheck.
   - `app`: `image: ghcr.io/vedant-achh/daymark:latest` with `build: .`, port `3000:3000`, `DATABASE_URL: postgres://daymark:daymark@db:5432/daymark`, `ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}`, and `depends_on: db: condition: service_healthy`. Add a healthcheck that runs `node -e` with a `fetch` of `http://localhost:3000/api/status`.
-  - Read the Compose spec's `pull_policy` rules and pick the value that pulls the published image when it's public and builds from source when it isn't. CI's `compose` job checks the choice.
+  - Read the Compose spec's `pull_policy` rules and pick the value that pulls the published image when it's public and builds from source when it isn't. CI's `compose` job runs `up --build`, which never pulls, so Phase 4's clean-clone test checks the pull path.
 - [ ] **Step 5: Write `.github/workflows/ci.yml`.** It runs on pushes to `main` and `build` and on pull requests.
   - `test`: a `postgres:17` service, Node 26 and pnpm 11.11.0. Run `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm test`, `pnpm build`, `pnpm exec playwright install --with-deps chromium` and `pnpm e2e`, so every browser test the later tasks add runs on each push.
   - `compose` (needs `test`): install as in `test`, then run `docker compose up --build --wait`. Check that `curl -fsS http://localhost:3000/` contains "रमेश" and that `curl -fsS http://localhost:3000/api/status` contains `"elevenlabs":false`. Then run `BASE_URL=http://localhost:3000 pnpm e2e e2e/smoke.spec.ts`. On failure, print `docker compose logs`.
@@ -399,7 +399,7 @@ export type Draft = { input: CardInput; bodies: EntryBody[]; newEmployer: { name
 export type ProblemCode = "bad_input" | "too_many_items" | "mixed_fix" | "date_invalid" | "future_date"
   | "range_reversed" | "range_too_long" | "rate_required" | "rate_out_of_range" | "amount_invalid"
   | "amount_out_of_range" | "hours_out_of_range" | "employer_unknown" | "name_invalid" | "kind_not_in_pack"
-  | "duplicate" | "not_in_effect" | "reason_required";
+  | "duplicate" | "not_in_effect" | "reason_required" | "name_taken"; // name_taken: Task 12's employer limits
 export type Problem = { code: ProblemCode; item?: number; field?: string; seq?: number };
 export function validate(input: unknown, view: RecordView, now: Date):
   { ok: true; draft: Draft } | { ok: false; problems: Problem[] };
@@ -408,6 +408,8 @@ export function validate(input: unknown, view: RecordView, now: Date):
 export type Verb = "write" | "change" | "remove";
 export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
   { text: string; say: string; verb: Verb; numbers: number[] };
+// One body in the read-back's words, without the remembered note, warnings or the verb. The entry sheet shows it.
+export function sentence(body: BaseBody, view: RecordView, now: Date, lang: Lang): string;
 ```
 
 `validate` takes `unknown` and checks every field itself. It is the trust boundary for hand entry and for the agent's tool calls. Its rules come from the 25 Nov spec's §5.1 and §17, with my calls marked:
@@ -419,8 +421,8 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
 - **Employer.** An `id` must belong to the worker. A `newName` is 1 to 60 characters after trimming. If it matches an existing name or alias under `normalize`, that employer is used. Otherwise the draft carries `newEmployer` with the pack's employer kind, and the body's `employerId` is `NEW_EMPLOYER` until `confirm`.
 - **Names and notes.** A `person` is 1 to 60 characters after trimming (`name_invalid` on field `person`). A note is at most 200 characters (`bad_input` on field `note`).
 - **Kind.** The entry kind must be in the worker's pack (`kind_not_in_pack`).
-- **Duplicates.** A `work` or `platform_day` is a `duplicate` when the same employer, date and person already has one in effect; the problem carries that entry's `seq`. A fix ignores the entry it replaces. Payments are never duplicates.
-- **Fix and removal.** `of` must be an entry in effect (`not_in_effect`). A removal needs a reason of 1 to 200 characters.
+- **Duplicates.** A `work` or `platform_day` is a `duplicate` when the same employer, date and person already has one in effect, and the problem carries that entry's `seq`. It is also a `duplicate`, with no `seq`, when an earlier body on the same card matches it, such as a range plus a second item for one of its days. A fix ignores the entry it replaces. Payments are never duplicates.
+- **Fix and removal.** `of` must be an entry in effect (`not_in_effect`). A fix's item has no `to` (`bad_input` on field `to`), because a fix puts one body in place of one entry. A removal needs a reason of 1 to 200 characters.
 - **Late.** A `late` warning is added when the oldest date is more than `LATE_AFTER_DAYS` before today.
 
 **Read-back templates.** These are my picks, for the Hindi speaker to check, and English mirrors them.
@@ -454,6 +456,8 @@ platform_day for Ramesh → kind_not_in_pack
 fix of the 21 Nov entry to a half day → ok, ratePaise 70000, remembered empty
 fix or removal of seq 99 → not_in_effect; removal with reason "" → reason_required
 a fix next to a work item → mixed_fix; 9 items → too_many_items; the input "hello" → bad_input
+a range 2026-11-23 to 2026-11-28 at e1 plus a second work item at e1 on the 25th → duplicate on item 1, with no seq
+a fix whose item has a to → bad_input on field "to"
 a work day on 2026-11-18 → ok with warning late { days: 10 }
 ```
 
@@ -484,10 +488,12 @@ English (a copy of the fixture with lang "en" and e1 named "Sharma ji"):
   say "Today, full day at Sharma ji's, seven hundred rupees. Shall I write it down?"
 Selvi, a platform day (Hindi, then English):
   "आज Swiggy पर काम, ₹840 कमाए। लिख दूँ?"     "Today, worked on Swiggy, earned ₹840. Shall I write it down?"
+sentence of the saved 21 Nov entry:
+  "शनिवार, 21 नवंबर को शर्मा जी के यहाँ पूरा दिन, ₹700"
 ```
 
 - [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
-- [ ] **Step 3: Implement `validate` and `readBack`.** The templates live in `readback.ts` as one function per language, with the pack's employer noun from `packs.ts`.
+- [ ] **Step 3: Implement `validate`, `readBack` and `sentence`.** The templates live in `readback.ts` as one function per language, with the pack's employer noun from `packs.ts`.
 - [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit:** `feat(engine): validate cards and write their read-backs`.
 
@@ -525,7 +531,7 @@ export function filterLog(view: RecordView, f: LogFilter): LogRow[];
 ```
 
 Rules:
-- **`inEffect`** walks entries in `seq` order. A base entry adds itself. A fix takes `of` out and adds itself, carrying its replacement body. A removal takes `of` out.
+- **`inEffect`** walks entries in `seq` order. A base entry adds itself. A fix takes `of` out and adds itself, carrying its replacement body. A removal takes `of` out, so removing a fix takes the day out and the entry the fix replaced stays out. A removal whose `of` is itself a removal brings back the entry that one took out. Only Undo writes that (Task 7), since a removal is never in effect and `validate` won't point at one.
 - **Pay.** A full day earns `ratePaise` and a half day `Math.round(ratePaise / 2)`. Overtime adds `overtimePaise`.
   - `owedPaise` = worked + overtime − paid − advances − deductions. It may be negative, and the screen then says "₹X ज़्यादा मिले".
   - `ratePaise` is the rate on the latest-dated work entry in effect.
@@ -543,6 +549,8 @@ a half day at ₹725 → 36250 paise
 advance 500 and payment 2000 → owed = worked − 250000
 removing a payment restores the balance
 a fix moves a day from e1 to e2 → e1 loses the day and e2 gains it
+a removal of a fix takes the day out, and the entry the fix replaced stays out
+a removal of a removal brings back the entry the first one took out
 totalOwedPaise equals the sum of every employer's owed
 a day with person "सुनीता" is in neither the balances nor the board days
 boardDays, asOf 2026-11-30: 2025-11-30 counts, 2025-11-29 doesn't
@@ -586,7 +594,7 @@ export function confirm(db: Db, workerId: string, req: { cardId: string; hash: s
   Promise<{ ok: true; saved: Saved[]; undoUntil: string }
     | { ok: false; reason: "not_found" | "stale" | "crossed" | "undone" | "invalid"; problems?: Problem[] }>;
 export function undo(db: Db, workerId: string, cardId: string, opts: { now: Date }):
-  Promise<{ ok: true; removed: number[] } | { ok: false; reason: "not_found" | "not_saved" | "too_late" }>;
+  Promise<{ ok: true; reversed: number[] } | { ok: false; reason: "not_found" | "not_saved" | "too_late" }>;
 export function cross(db: Db, workerId: string, cardId: string, opts: { now: Date }):
   Promise<{ ok: true } | { ok: false; reason: "not_found" | "not_open" }>;
 export function reopen(db: Db, workerId: string, cardId: string, opts: { now: Date; lang: Lang }):
@@ -608,12 +616,16 @@ Rules:
   - Bodies are NFC-normalised before they go into either the canonical string or the `body` column.
   - `lateByDays` is `max(0, daysBetween(date, todayIST(now)))` for base bodies and for fixes (the replacement's date), and 0 for removals.
   - `receivedAt` is the card's `createdAt`, and `confirmedAt` is `now`.
-- **`undo`** needs a `saved` card and `now` no later than `decidedAt + UNDO_MS`. It appends `{ kind: "removal", of: seq, reason: "undone" }` for each of the card's entries still in effect and marks the card `undone`.
+- **`undo`** needs a `saved` card and `now` no later than `decidedAt + UNDO_MS`. In one transaction that locks the worker row as `confirm` does, it appends one entry for each of the card's entries that reverses it, returns the reversed entries' seqs as `reversed`, and marks the card `undone`:
+  - a base entry still in effect gets `{ kind: "removal", of: seq, reason: "undone" }`;
+  - a fix still in effect gets `{ kind: "fix", of: seq, body }`, where `body` is what the entry it replaced carried (its body, or a fix's replacement body), so the earlier details come back. This fix takes the `lateByDays` of the entry it restores, so undoing a fix to an old day doesn't label the day late;
+  - a removal gets `{ kind: "removal", of: seq, reason: "undone" }`, which brings the removed entry back (Task 6).
+  - (ponytail: undo doesn't run `validate`, so if a second entry for a removed day is saved inside those 15 seconds, undoing the removal leaves two. Add a duplicate check here if that ever happens.)
 - **`cross`** turns an `open` card into `crossed`.
 - **`reopen`** takes an `open` card and runs `validate` and `readBack` again with the new `now`. If the text changed, it updates the card's text, say, hash, numbers and draft in place (cards aren't the record) and returns it.
 - **`verifyChain`** rebuilds each row's canonical string from its columns, checks it against the stored canonical and hash, checks each `prevHash` link, and returns the first bad `seq`.
 
-**The seed's entries.** Extend `seedWorker` with these, saved through `prepare` and `confirm` with `source: "seed"`. Each save's `now` is 19:00 IST on the entry's date, unless said otherwise. Make all the saves in order of their `now`, so `seq` and `confirmedAt` rise together.
+**The seed's entries.** Extend `seedWorker` with these, saved through `prepare` and `confirm` with `source: "seed"` before it sets the slug (Task 2). Each save's `now` is 19:00 IST on the entry's date, unless said otherwise. Make all the saves in order of their `now`, so `seq` and `confirmedAt` rise together.
 
 Ramesh:
 - **84 work days** across the 28 full weeks before the current IST week (Monday to Sunday), on Mondays, Wednesdays and Fridays. Nothing goes in the current week, so a week logged in the demo adds new days.
@@ -639,6 +651,8 @@ two cards for one day: both prepared, the first confirmed, the second → invali
 the remembered rate changes before confirm → stale (card A for 28 Nov with no rate reads ₹700; then a card for 27 Nov at ₹750 is saved; confirming A → stale)
 cross, then confirm → crossed
 undo 14 s after the save removes the entries and boardDays drops back; undo at 16 s → too_late; undo again → not_saved
+undo of a fix card brings back what it replaced: a full day at e1 saved on its date, fixed to a half day 19 days later, then undone → e1's owed is the full day's again, and filterLog's row in effect for that date is a full day with lateByDays 0
+undo of a removal card brings the entry back: a day removed, then undone → boardDays rises again, and filterLog shows the day in_effect
 a new employer exists only after confirm, and a crossed card leaves none
 reopen after midnight: a card made at 23:50 IST on 28 Nov for that day; reopen at 00:10 IST on 29 Nov → its text starts with "कल" and its hash is new; confirm with the old hash → stale, with the new one → saved
 a day saved 12 days after its date has lateByDays 12
@@ -656,7 +670,7 @@ verifyChain is ok for both workers
 ```
 - [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement `record.ts`, `readRecord`, `verifyChain` and the seed's entries.**
-- [ ] **Step 4: Run `pnpm test`.** Expected: PASS. Then delete `.data/pglite`, since Task 2's seed has no entries, and run `pnpm dev`: Home still says "नमस्ते, रमेश", and starting a second time adds nothing.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS. Then delete `.data/pglite`, since Task 2's seed has no entries, and run `pnpm dev`: Home still says "नमस्ते, रमेश", and starting a second time adds nothing. Time `seedWorker` for Ramesh and for Selvi on PGlite and put both times in the task report, since every browser test and every first start pays them. A time over 1 s goes to the controller, who decides whether to batch the seed's saves.
 - [ ] **Step 5: Commit:** `feat(record): cards, confirm, undo and the seeded record`.
 
 ---
@@ -696,7 +710,7 @@ Rules (§7.2 as the owner set it on 27 Nov; no word lists):
 **Routes.** All of them are POST, with JSON in and out. Each one reads the clock once (`new Date()`) and passes it down. Malformed JSON gets a 400. The routes act on the slugged `ramesh` worker until Task 10 switches them to `currentWorker()`.
 - `/api/cards`: the body is `CardInput & { source?: "hand" | "agent"; conversationId?: string; transcript?: string }`. It returns 200 `{ card }` or 422 `{ problems }`. With `?preview=1` it returns 200 `{ text, say }` or 422.
 - `/api/cards/confirm`: `{ cardId, hash, answer? }` returns 200 `{ saved, undoUntil }` or 409 `{ reason, problems?, why? }`.
-- `/api/cards/undo`: `{ cardId }` returns 200 `{ removed }` or 409 `{ reason }`.
+- `/api/cards/undo`: `{ cardId }` returns 200 `{ reversed }` or 409 `{ reason }`.
 - `/api/cards/cross`: `{ cardId }` returns 200 or 409.
 - `/api/cards/reopen`: `{ cardId }` returns 200 `{ card }`, 409 or 422.
 
@@ -714,6 +728,7 @@ yes, quote "हाँ", heard "हाँ, 600 था" → number_mismatch
 yes, quote "हाँ", heard "हाँ ७००" → save
 yes, quote "हाँ", heard "हाँ", agent numbers [600] → number_mismatch
 verdict change → not_yes; cardId "other" → wrong_card
+yes, quote "जी", heard "जी" at 1500 → echo (the read-back says "शर्मा जी", so a bare "जी" gets asked again, or the worker taps)
 ```
 
 Add to `record.test.ts`:
@@ -723,7 +738,7 @@ confirm with a good answer → saved
 ```
 - [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement `answer.ts`, the change to `confirm`, and the five routes.**
-- [ ] **Step 4: Run `pnpm test`.** Expected: PASS. Then, with `pnpm dev` running, POST a card for today at शर्मा जी to `/api/cards` and confirm it through `/api/cards/confirm`. Expected: 200 with one receipt.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS. Then, with `pnpm dev` running, POST a card for today at शर्मा जी to `/api/cards` and confirm it through `/api/cards/confirm`. Expected: 200 with one receipt. Then stop the server and delete `.data/pglite`, so the demo record goes back to the seed.
 - [ ] **Step 5: Commit** `feat: answer check and card routes`, **then push** `origin build`.
 
 ---
@@ -795,14 +810,14 @@ Talk with no key explains (skipped when /api/status reports a key): "बात �
     - Any other failure keeps the card on screen with "सहेजा नहीं गया। फिर से दबाइए।" (§6.6).
     - After a save or an undo, it calls `router.refresh()`.
   - **Speaking the card.** When the card opens, the phone's voice reads `card.say` (`speechSynthesis`, with `hi-IN`, `en-IN` or `ta-IN`), and a speaker button plays it again. It stays silent where the browser has no voice for the language.
-  - **`HandEntrySheet({ worker, employers, rates, preset? })`.**
+  - **`HandEntrySheet({ worker, employers, rates, preset? })`**, with `rates: Record<string, number | null>` (each employer's `ratePaise` from `balances`) and `preset?: { fixOf?: Entry; kind?: BaseBody["kind"]; employerId?: string; range?: boolean }`.
     - The kind: काम, मिला, एडवांस or कटौती for construction; काम, मिला or कटौती for gig.
     - Employer chips plus "नया", which opens a name field.
     - `<input type="date">` with `max` set to today, and a "कई दिन" switch that adds a second date.
     - पूरा दिन, आधा दिन or घंटे.
     - The rate field shows the last rate and sends `rate` only when the worker changes it, so the card can say "पिछली बार जैसा".
     - An amount, or earnings for a platform day.
-  - **The live preview.** Below the form, POST `/api/cards?preview=1` (debounced 300 ms) shows the card's text, or each field's problem next to that field, in words. "आगे" (Next, my word) POSTs to `/api/cards` and opens CardFlow. `preset` fills the form, for a fix, for "मिला लिखें" and for "छूटे दिन लिखें".
+  - **The live preview.** Below the form, POST `/api/cards?preview=1` (debounced 300 ms) shows the card's text, or each field's problem next to that field, in words. "आगे" (Next, my word) POSTs to `/api/cards` and opens CardFlow. `preset` fills the form: `{ fixOf }` with an entry's values for a fix of it, `{ kind: "payment", employerId }` for "मिला लिखें", and `{ kind: "work", range: true }` for "छूटे दिन लिखें".
   - **Problem lines** go in `i18n.ts`, one per code. For example: `future_date` "आगे की तारीख नहीं लिख सकते"; `duplicate` "इस दिन का काम पहले से लिखा है", linked to that entry; `rate_required` "रोज़ कितना मिलता है?".
   - **Motion.** The card's fold and the sounds wait for the Phase 3 motion pass. The sheet and the toast use the design system's `--ease-drawer` timing, with reduced-motion versions.
 
@@ -840,7 +855,7 @@ a double tap on सही saves once: two quick taps, then Home shows 85, not 86
     - The filters live in the URL as `employer`, `kind`, `month` and `q`: employer chips, kind tabs (सब, काम, मिला, एडवांस, कटौती), a month `<select>` of the months that have entries, and a search field. The agent's `open_screen` reuses these parameters in Phase 2.
     - The empty state is §6.6's line when the key is set. With no key, it's "अभी कुछ नहीं लिखा। हाथ से जोड़ें दबाकर पहला दिन लिखिए।" (my wording).
   - **The entry sheet** at `/log?entry=<seq>`. It adds a history entry, so back closes the sheet first.
-    - It shows the entry's sentence: `readBack` of its body alone, without the verb.
+    - It shows the entry's sentence from `sentence` (Task 5).
     - Then the server time in IST (for example "27 नवंबर, शाम 7:04"), the receipt code, where it came from (हाथ से, एजेंट or डेमो, with the transcript and conversation id for the agent's entries), how many days late it was saved, and its history: each version, oldest first, with its receipt.
     - Its actions:
       - "सुधारें" opens hand entry with a fix preset;
@@ -853,6 +868,8 @@ fixing from the entry sheet: save today's Sharma day as in Task 10, open it from
   → the card reads "पहले: आज शर्मा जी के यहाँ पूरा दिन, ₹700। अब: आज शर्मा जी के यहाँ आधा दिन, ₹700। बदल दूँ?" → सही
   → the old row is struck through, the new row says आधा दिन, and Home shows शर्मा जी "₹4,050 बाकी"
 back closes the entry sheet first: open an entry, go back → still on /log with the sheet closed
+undo after a fix: save today's Sharma day, fix it to आधा दिन as above, then वापस लें on the fix's toast → the Log's row in effect says पूरा दिन, and Home shows शर्मा जी "₹4,400 बाकी"
+undo after a removal: save today's Sharma day, open it → हटाएँ → "दो बार लिखा" → सही → वापस लें → the day is back in the Log, and Home shows "₹4,400 बाकी"
 ```
 - [ ] **Step 2: Run `pnpm e2e`.** Expected: FAIL.
 - [ ] **Step 3: Implement the Log and the entry sheet.**
@@ -874,7 +891,7 @@ back closes the entry sheet first: open an entry, go back → still on /log with
   - **The employer functions.**
     - `addEmployer(db: Db, workerId: string, input: unknown): Promise<{ ok: true; employer: Employer } | { ok: false; problems: Problem[] }>`.
     - `editEmployer(db: Db, workerId: string, id: string, input: unknown): Promise<{ ok: true; employer: Employer } | { ok: false; problems: Problem[] }>`.
-    - Limits: a name of 1 to 60 characters; at most 10 other names of up to 60 characters each; a phone of digits, `+` and spaces, up to 20 characters; a site of up to 80 characters. A bad name is `name_invalid` and any other limit is `bad_input`, each with its `field`.
+    - Limits: a name of 1 to 60 characters; at most 10 other names of up to 60 characters each; a phone of digits, `+` and spaces, up to 20 characters; a site of up to 80 characters. A bad name is `name_invalid` and any other limit is `bad_input`, each with its `field`. A name or other name that matches another employer's name or other names under `normalize` is `name_taken` ("यह नाम पहले से है"), so a `newName` always finds one employer.
     - Employers are profile data, not the record, so the sheet's save button is the yes (my call).
   - **Employers** (the §6.5 row).
     - The total owed by everyone ("कुल बाकी ₹3,700").
@@ -913,6 +930,7 @@ Board for Ramesh: /board shows "84 / 90", twelve month strips, and विका�
 Board for Selvi: Swiggy 74, Zomato 51, total 125, and the next-year note
 an empty worker sees teaching empty states: as "empty", Home, /log, /employers and /board each show their §6.6 line; no page's text contains "NaN" or "undefined"; axe has no serious or critical violation
 adding an employer: /employers → ठेकेदार जोड़ें → "वर्मा जी" → save → listed with "हिसाब पूरा"
+a taken name is refused: /employers → ठेकेदार जोड़ें → "शर्मा जी" → save → the name field says "यह नाम पहले से है", and the list doesn't grow
 ```
 - [ ] **Step 2: Run `pnpm e2e`.** Expected: FAIL.
 - [ ] **Step 3: Implement the three screens, the sheet, the routes and the two record functions.**

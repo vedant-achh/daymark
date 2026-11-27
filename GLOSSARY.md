@@ -66,7 +66,7 @@ The one card that may take an answer in words right now, because its read-back w
 A card that needs the worker to say the thing in their own words, not a plain yes: the Self Declaration and deleting the account.
 
 **Undo** (वापस लें):
-Taking back a save in the seconds after it, which adds a removal.
+Taking back a save in the seconds after it, by adding entries that reverse it.
 
 ## Money
 
