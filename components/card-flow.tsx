@@ -6,6 +6,7 @@ import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
+import type { Answer } from "@/lib/engine/answer";
 import type { Lang } from "@/lib/engine/types";
 import type { Problem } from "@/lib/engine/validate";
 import { LOCALE, problemLine, screenLang, t } from "@/lib/i18n";
@@ -37,14 +38,24 @@ async function post<F extends (...args: never[]) => Promise<unknown>>(path: stri
 // The status line while the tick's or the cross's answer is on the way.
 const PENDING_LINE = { save: "saving", cross: "crossing" } as const;
 
+// A save, a cross or an Undo the server answered as done goes to the window as a `daymark:card` event, so the tick
+// and an open conversation see the same card states.
+async function told<R extends { status: number } | null>(id: string, status: "saved" | "crossed" | "undone",
+  reply: Promise<R>): Promise<R> {
+  const answer = await reply;
+  if (answer?.status === 200) window.dispatchEvent(new CustomEvent("daymark:card", { detail: { id, status } }));
+  return answer;
+}
+
 // One function for each card route, with the answer the route gives. Nothing else knows the transport.
 export const cards = {
   preview: (body: string, signal: AbortSignal) => post<typeof record.preview>("?preview=1", body, signal),
   make: (body: string | object) => post<typeof record.make>("", body),
-  confirm: (cardId: string, hash: string) => post<typeof record.confirm>("/confirm", { cardId, hash }),
+  confirm: (cardId: string, hash: string, answer?: Answer) =>
+    told(cardId, "saved", post<typeof record.confirm>("/confirm", { cardId, hash, answer })),
   reopen: (cardId: string) => post<typeof record.reopen>("/reopen", { cardId }),
-  cross: (cardId: string) => post<typeof record.cross>("/cross", { cardId }),
-  undo: (cardId: string) => post<typeof record.undo>("/undo", { cardId }),
+  cross: (cardId: string) => told(cardId, "crossed", post<typeof record.cross>("/cross", { cardId })),
+  undo: (cardId: string) => told(cardId, "undone", post<typeof record.undo>("/undo", { cardId })),
 };
 
 // How a card's sheet closed: saved by the tick, crossed, sent back to its form by बदलें, or closed without an answer.

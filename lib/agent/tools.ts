@@ -1,0 +1,150 @@
+import { VERDICTS } from "../engine/answer.ts";
+import type { Lang } from "../engine/types.ts";
+import { ITEMS_PER_CALL } from "./config.ts";
+import type { Mode } from "./config.ts";
+import type { AgentCard, TurnEvent, Turns } from "./turns.ts";
+
+export type ToolName = "prepare_entry" | "answer_card" | "card_status" | "prepare_fix" | "prepare_remove"
+  | "prepare_employer" | "open_screen" | "get_balance" | "find_entries" | "count_days" | "set_profile_field"
+  | "check_scheme" | "get_help" | "fill_form" | "set_form_field" | "make_document" | "share_document" | "call_number"
+  | "export_record" | "prepare_setting" | "prepare_consent" | "prepare_delete";
+// `parameters` is the JSON schema ElevenLabs takes.
+export type ToolDecl = { name: ToolName; description: string; parameters: object; timeoutS: number };
+
+// What a handler gets beside the tool's parameters: the conversation, its turns and the screen.
+export type ToolContext = { lang: Lang; mode: Mode; conversationId: string;
+  turns: { get(): Turns; dispatch(e: TurnEvent): void }; lastUserText(): string; now(): number;
+  sleep(ms: number): Promise<void>; navigate(path: string): void; showCard(card: AgentCard): void;
+  contextUpdate(line: string): void };
+export type Handler = (params: Record<string, unknown>, ctx: ToolContext) => Promise<Record<string, unknown>>;
+
+const text = (description: string) => ({ type: "string", description });
+const num = (description: string) => ({ type: "number", description });
+const choice = (values: readonly string[], description: string) => ({ type: "string", enum: values, description });
+const fields = (properties: Record<string, object>, required: string[] = []) =>
+  ({ type: "object", properties, ...(required.length === 0 ? {} : { required }) });
+// Every tool is a client tool, which sync writes with `expects_response: true` and `pre_tool_speech: "off"`.
+const tool = (name: ToolName, description: string, parameters = fields({})): ToolDecl =>
+  ({ name, description, parameters, timeoutS: 20 });
+
+const seq = { type: "integer", description: "The entry's number in the record, from find_entries." };
+// One entry in hand entry's fields. Code checks it against the record and writes the card.
+const item = {
+  ...fields({
+    kind: choice(["work", "platform_day", "payment", "advance", "deduction"], "work: days of work for an employer. "
+      + "platform_day: a day on a delivery or ride app. payment: money the employer paid. advance: money paid ahead of "
+      + "the work. deduction: money the employer kept back."),
+    employer_id: text("The employer's id from the context update. Leave it out for a new employer."),
+    new_employer: text("A new employer's name as the worker said it, only when no employer in the context update matches."),
+    date: text("The day, or the first day of a run of days, as YYYY-MM-DD."),
+    to: text("The last day of a run of days, as YYYY-MM-DD. Leave it out for one day."),
+    part: choice(["full", "half"], "A full or a half day of work. Leave it out for a full day."),
+    hours: num("Hours of work, when the worker gave hours instead of a full or half day."),
+    rate: num("The day's rate in rupees, only when the worker said it. Otherwise the record's rate is used."),
+    overtime: num("Overtime pay in rupees."),
+    amount: num("The amount in rupees, for a payment, an advance or a deduction."),
+    earned: num("What the day on the app earned, in rupees."),
+    person: text("Whose work it was, when it wasn't the worker's own."),
+    note: text("Anything else the worker said about this entry, in their words."),
+  }, ["kind", "date"]),
+  description: "One entry, with an employer_id or a new_employer.",
+};
+
+export const TOOLS: readonly ToolDecl[] = [
+  tool("prepare_entry", "Makes one card from the work and money the worker just described, for them to check. Nothing "
+    + `is saved until they say yes. Items per call: at most ${ITEMS_PER_CALL}. Returns the card, or one question to ask.`,
+  fields({ items: { type: "array", description: "The entries, in the order the worker said them.", minItems: 1,
+    maxItems: ITEMS_PER_CALL, items: item } }, ["items"])),
+  tool("answer_card", "Reports the worker's answer to the open card as you read it, once they have answered. Code "
+    + "checks it and returns what to say.", fields({
+    card_id: text("The open card's id."),
+    verdict: choice(VERDICTS, "yes: the card is right as it is. change: something on it needs changing. no: it is "
+      + "wrong or not wanted. unclear: you can't tell what the worker meant. other: the worker talked about something else."),
+    quote: text("The worker's exact words that carry the verdict, as they said or typed them."),
+    numbers: { type: "array", description: "Every number the worker said in their answer, written as digits. Empty "
+      + "when they said none.", items: num("A number the worker said.") },
+  }, ["card_id", "verdict", "quote", "numbers"])),
+  tool("card_status", "Where a card stands when the worker comes back to it: saved, changed or still waiting, with a "
+    + "line to say. It never opens a card.", fields({ card_id: text("The card's id.") }, ["card_id"])),
+  tool("prepare_fix", "Makes a card that corrects a saved entry. Nothing changes until the worker says yes.", fields({
+    entry_seq: seq,
+    item: { ...item, description: "The entry as it should be, with the corrected fields." },
+  }, ["entry_seq", "item"])),
+  tool("prepare_remove", "Makes a card that removes a saved entry, with the worker's reason. The removal is a new "
+    + "entry, and the old one stays in the record.", fields({
+    entry_seq: seq,
+    reason: text("Why the entry goes, in the worker's words."),
+  }, ["entry_seq", "reason"])),
+  tool("prepare_employer", "Makes a card that adds an employer.", fields({
+    name: text("The employer's name as the worker said it."),
+    phone: text("The employer's phone number, if the worker gave one."),
+    site: text("Where the work is, if the worker said."),
+  }, ["name"])),
+  tool("open_screen", "Opens a screen of the app and returns a short summary of what is on it.", fields({
+    screen: choice(["home", "log", "entry", "employers", "employer", "board", "board_pack", "declaration_review",
+      "documents", "document", "help", "settings", "privacy", "about"], "The screen to open. entry, employer and "
+      + "document need an id."),
+    id: text("The entry, employer or document id, for a screen that shows one."),
+    filter: text("Words that narrow what the screen lists, such as an employer or a month."),
+  }, ["screen"])),
+  tool("get_balance", "What an employer owes the worker: owed, paid, days, rate, the last payment and the breakdown. "
+    + "For one employer, or for all.", fields({
+    employer_id: text("The employer's id. Leave it out for all employers."),
+    settled_claim: { type: "boolean", description: "True when the worker said the account with this employer is settled." },
+  })),
+  tool("find_entries", "Finds up to 10 entries and highlights them on screen.", fields({
+    employer_id: text("Only this employer's entries."),
+    from: text("The first day to look at, as YYYY-MM-DD."),
+    to: text("The last day to look at, as YYYY-MM-DD."),
+    kind: text("Only entries of this kind: work, platform_day, payment, advance or deduction."),
+    words: text("Words to look for in the entries, such as a note or a person."),
+  })),
+  tool("count_days", "Counts days from the record: board days in the last 12 months and the days still needed, days "
+    + "this week or this month, or days on each app.", fields({
+    scope: choice(["board", "week", "month", "platforms"], "board: the days that count for the construction board. "
+      + "week or month: the days worked. platforms: days on each delivery or ride app, this financial year and the last."),
+  }, ["scope"])),
+  tool("set_profile_field", "Sets one answer during first run, from the worker's words, and returns the next question.",
+    fields({
+      field: choice(["name", "work", "state", "city", "employer"], "The question the worker just answered."),
+      value: text("The answer as the worker said it."),
+    }, ["field", "value"])),
+  tool("check_scheme", "Checks a scheme's conditions against the record, each one met, not met or unknown.", fields({
+    scheme: choice(["board", "eshram", "pmsym"], "board: the construction workers' welfare board. eshram: e-Shram. "
+      + "pmsym: PM-SYM, the pension scheme."),
+  }, ["scheme"])),
+  tool("get_help", "Help numbers and offices for a topic, from the pack's data.", fields({
+    topic: text("What the worker needs help with, in a few words."),
+  }, ["topic"])),
+  tool("fill_form", "Opens a form, such as the Delhi board pack's copy sheet, and returns each field's state: from the "
+    + "record, needs an answer, or fill on the portal.", fields({ form: text("The form's id.") }, ["form"])),
+  tool("set_form_field", "Sets one field of a form from the worker's words, and returns the next field that needs an "
+    + "answer.", fields({
+    form: text("The form's id."),
+    field: text("The field's id, from fill_form."),
+    value: text("The answer as the worker said it."),
+  }, ["form", "field", "value"])),
+  tool("make_document", "Builds a document from the record and opens its preview. It changes nothing in the record.",
+    fields({
+      kind: text("Which document: a board pack part, the hisaab, a helpline case summary or the full record."),
+      signer: text("Who signs it, for a page to sign."),
+    }, ["kind"])),
+  tool("share_document", "Shows a share card for one document.", fields({
+    document_id: text("The document's id."),
+    as: choice(["text", "print"], "text: the phone's share sheet. print: the print dialog."),
+  }, ["document_id", "as"])),
+  tool("call_number", "Shows a call card for a help number or an employer. Pass a help_id or an employer_id.", fields({
+    help_id: text("A help number's id, from get_help."),
+    employer_id: text("An employer's id, from the record."),
+  })),
+  tool("export_record", "Makes the full record or a CSV file and opens the save step.", fields({
+    as: choice(["print", "csv"], "print: the full record, to print or save. csv: a spreadsheet file."),
+  }, ["as"])),
+  tool("prepare_setting", "Makes a card that changes a setting: the language, text size, read-backs aloud, work type, "
+    + "state or a profile field.", fields({
+    setting: text("The setting's id."),
+    value: text("The new value."),
+  }, ["setting", "value"])),
+  tool("prepare_consent", "Makes a card that turns talking and typing to Daymark off. It can't turn them on."),
+  tool("prepare_delete", "Makes a card that starts deleting the account, after a 7-day wait."),
+];
