@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsedRight, textBeforeTool, TRIAL_SAY } from "./trial.ts";
+import { parsedRight, runCount, textBeforeTool, TRIAL_SAY } from "./trial.ts";
 
 const work = (date: string, more: object = {}) => ({ kind: "work", employer_id: "e1", date, rate: 700, ...more });
 const advance = { kind: "advance", employer_id: "e1", date: "2026-11-28", amount: 500 };
@@ -25,6 +25,21 @@ test("parsedRight refuses a full Saturday, an advance of 700 or another employer
   assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27" }), { ...halfSaturday, employer_id: "e2" }, advance)]), false);
   assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27" }),
     { kind: "work", new_employer: "Sharma ji", date: "2026-11-28", part: "half", rate: 700 }, advance)]), false);
+});
+
+test("parsedRight reads a blank or null to and part as absent, as the engine does", () => {
+  assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27", part: "" }), { ...halfSaturday, to: " " }, advance)]), true);
+  assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27", part: null }), { ...halfSaturday, to: null }, advance)]), true);
+  // A `to` or `part` that is there but isn't text is refused, as the engine refuses it.
+  assert.equal(parsedRight([entry(work("2026-11-23", { to: ["2026-11-27"] }), halfSaturday, advance)]), false);
+  assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27", part: [] }), halfSaturday, advance)]), false);
+});
+
+test("runCount takes 1 to 40 runs, and 20 when none is given", () => {
+  assert.equal(runCount(undefined), 20);
+  assert.equal(runCount("1"), 1);
+  assert.equal(runCount("40"), 40);
+  for (const arg of ["41", "200", "0", "-3", "2.5", "x", ""]) assert.equal(runCount(arg), null, arg);
 });
 
 test("TRIAL_SAY gives the 28th as a half day", () => {

@@ -5,7 +5,6 @@ import { agentBody, at, differences, procedureBody, readRemote, toolBody, trueFl
 import { AGENT_NAME, BACKUP_MODELS, MODEL, REASONING_EFFORT } from "../lib/agent/config.ts";
 import { PROCEDURES } from "../lib/agent/procedures.ts";
 import { TOOLS } from "../lib/agent/tools.ts";
-import type { ToolName } from "../lib/agent/tools.ts";
 
 function fail(why: string): never {
   console.error(why);
@@ -21,8 +20,8 @@ if (!process.env.ELEVENLABS_API_KEY) fail("ELEVENLABS_API_KEY isn't set");
 
 try {
   const remote = await readRemote();
-  const { agentId, branch } = remote;
-  if (agentId === null || branch === null) fail(`no agent is named ${AGENT_NAME}; run pnpm agent:sync`);
+  const { agent } = remote;
+  if (agent === null) fail(`no agent is named ${AGENT_NAME}; run pnpm agent:sync`);
   const paths: string[] = [];
 
   for (const tool of TOOLS) {
@@ -32,21 +31,20 @@ try {
   }
 
   const declared = PROCEDURES.filter((procedure) => procedure.content !== "");
-  for (const name of remote.procedures.keys()) {
+  for (const name of agent.procedures.keys()) {
     if (!declared.some((procedure) => procedure.name === name)) paths.push(`procedures.${name}`);
   }
   for (const procedure of declared) {
-    const id = remote.procedures.get(procedure.name);
+    const id = agent.procedures.get(procedure.name);
     // One at a time, since the list leaves the content out.
     if (id === undefined) paths.push(`procedures.${procedure.name}`);
     else paths.push(...differences(procedureBody(procedure),
-      await api(`/v1/convai/agents/${agentId}/branches/${branch}/procedures/${id}`), `procedures.${procedure.name}`));
+      await api(`/v1/convai/agents/${agent.id}/branches/${agent.branch}/procedures/${id}`), `procedures.${procedure.name}`));
   }
 
-  // TOOLS holds every ToolName, so the record is whole. A missing tool has an empty id, which tool_ids then shows.
-  const toolIds = Object.fromEntries(TOOLS.map((tool) => [tool.name, remote.tools.get(tool.name) ?? ""])) as Record<ToolName, string>;
-  const want = agentBody({ toolIds });
-  const got = await api(`/v1/convai/agents/${agentId}`);
+  // A missing tool has an empty id, which tool_ids then shows.
+  const want = agentBody({ toolId: (name) => remote.tools.get(name) ?? "" });
+  const got = await api(`/v1/convai/agents/${agent.id}`);
   // The order of the agent's tools doesn't matter.
   want.conversation_config.agent.prompt.tool_ids.sort();
   const gotIds = at(got, "conversation_config.agent.prompt.tool_ids");

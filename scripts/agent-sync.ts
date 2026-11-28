@@ -5,7 +5,6 @@ import { agentBody, branchOf, procedureBody, readRemote, stringAt, toolBody } fr
 import { MODEL, VOICE_ID } from "../lib/agent/config.ts";
 import { PROCEDURES } from "../lib/agent/procedures.ts";
 import { TOOLS } from "../lib/agent/tools.ts";
-import type { ToolName } from "../lib/agent/tools.ts";
 
 function refuse(why: string): never {
   console.error(why);
@@ -20,28 +19,28 @@ if (VOICE_ID.length === 0) refuse("VOICE_ID is empty in lib/agent/config.ts; set
 try {
   // Every read and every refusal comes before the first write.
   const remote = await readRemote();
+  const onAgent = remote.agent?.procedures ?? new Map<string, string>();
   const procedures = PROCEDURES.filter((procedure) => procedure.content !== "");
-  if (procedures.length === 0 && remote.procedures.size > 0) {
-    refuse(`the agent has ${remote.procedures.size} procedures and lib/agent gives none content; nothing was written`);
+  if (procedures.length === 0 && onAgent.size > 0) {
+    refuse(`the agent has ${onAgent.size} procedures and lib/agent gives none content; nothing was written`);
   }
 
-  const toolIds: Partial<Record<ToolName, string>> = {};
+  const toolIds = new Map<string, string>();
   for (const tool of TOOLS) {
     const id = remote.tools.get(tool.name);
-    if (id === undefined) toolIds[tool.name] = stringAt(await send("/v1/convai/tools", "POST", toolBody(tool)), "id");
+    if (id === undefined) toolIds.set(tool.name, stringAt(await send("/v1/convai/tools", "POST", toolBody(tool)), "id"));
     else {
       await send(`/v1/convai/tools/${id}`, "PATCH", toolBody(tool));
-      toolIds[tool.name] = id;
+      toolIds.set(tool.name, id);
     }
   }
-  // The loop gave an id to every tool in TOOLS, which holds every ToolName.
-  const body = agentBody({ toolIds: toolIds as Record<ToolName, string> });
+  const body = agentBody({ toolId: (name) => toolIds.get(name) ?? refuse(`no id for the tool ${name}; the agent wasn't written`) });
 
-  const agentId = remote.agentId ?? stringAt(await send("/v1/convai/agents/create", "POST", body), "agent_id");
-  const branch = remote.branch ?? (await branchOf(agentId));
+  const agentId = remote.agent?.id ?? stringAt(await send("/v1/convai/agents/create", "POST", body), "agent_id");
+  const branch = remote.agent?.branch ?? (await branchOf(agentId));
   const base = `/v1/convai/agents/${agentId}/branches/${branch}/procedures`;
   for (const procedure of procedures) {
-    const id = remote.procedures.get(procedure.name);
+    const id = onAgent.get(procedure.name);
     if (id === undefined) await send(base, "POST", procedureBody(procedure));
     else await send(`${base}/${id}/draft`, "PATCH", procedureBody(procedure));
   }

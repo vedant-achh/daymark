@@ -22,7 +22,7 @@ const CLIENT_EVENTS = ["conversation_initiation_metadata", "ping", "audio", "use
 const system = (name: "language_detection" | "end_call", params: object = {}) =>
   ({ type: "system", name, params: { system_tool_type: name, ...params } });
 
-const build = (toolIds: Record<ToolName, string>) => ({
+const build = (toolId: (name: ToolName) => string) => ({
   name: AGENT_NAME,
   conversation_config: {
     asr: { provider: "scribe_v3_live" },
@@ -39,13 +39,16 @@ const build = (toolIds: Record<ToolName, string>) => ({
       prompt: {
         prompt: PROMPT,
         llm: MODEL,
-        // The model list gives Haiku 5.5 reasoning efforts and no thinking budget, so no budget is sent.
-        ...(REASONING_EFFORT === null ? {} : { reasoning_effort: REASONING_EFFORT }),
+        // Sent even when null, so an update clears an effort set before. The model list gives Haiku 5.5 reasoning
+        // efforts and no thinking budget, so no budget is sent.
+        reasoning_effort: REASONING_EFFORT,
         enable_reasoning_summary: false,
         backup_llm_config: { preference: "override", order: [...BACKUP_MODELS] },
         cascade_timeout_seconds: CASCADE_TIMEOUT_S,
-        timezone: "Asia/Kolkata",
-        tool_ids: TOOLS.map((tool) => toolIds[tool.name]),
+        // No time zone, so the prompt carries no clock and today's date comes only in the context line (§7.5). Null
+        // clears one an earlier sync set.
+        timezone: null,
+        tool_ids: TOOLS.map((tool) => toolId(tool.name)),
         built_in_tools: { language_detection: system("language_detection", { only_at_conversation_start: false }),
           end_call: system("end_call") },
         knowledge_base: [],
@@ -59,7 +62,8 @@ const build = (toolIds: Record<ToolName, string>) => ({
       conversation_config_override: { conversation: { text_only: true }, agent: { language: true } },
       enable_procedure_ids_from_client: true,
     },
-    privacy: { record_voice: false, retention_days: 0 },
+    // ElevenLabs memory stays off (§7.5), sent rather than left to the default.
+    privacy: { record_voice: false, retention_days: 0, user_memory: { enabled: false } },
     call_limits: { agent_concurrency_limit: LIMITS.concurrency, daily_limit: LIMITS.sessionsPerApp, bursting_enabled: false },
     queueing_config: { enabled: false },
     // Only sexual content is blocked: a worker telling of an injury, a threat or their own distress needs a help number,
@@ -75,15 +79,19 @@ const build = (toolIds: Record<ToolName, string>) => ({
 
 // The whole agent as the create and update endpoints take it. Procedures aren't in it: they live on the agent's branch,
 // and an update with no `procedures` map publishes their drafts. The map's values need a version id, which a draft
-// doesn't have until it's published.
+// doesn't have until it's published. `toolId` gives each tool's id on ElevenLabs.
 export type AgentBody = ReturnType<typeof build>;
-export function agentBody(opts: { toolIds: Record<ToolName, string> }): AgentBody {
-  return build(opts.toolIds);
+export function agentBody(opts: { toolId: (name: ToolName) => string }): AgentBody {
+  return build(opts.toolId);
 }
 
 // A client tool as the tools endpoints take it. The browser answers it, and the agent says nothing before calling it.
+// The platform's array schema has no minItems or maxItems, so both are left out; the description and the code that
+// reads the items still hold the limit.
 export function toolBody(tool: ToolDecl): object {
-  return { tool_config: { type: "client", name: tool.name, description: tool.description, parameters: tool.parameters,
+  const parameters: unknown = JSON.parse(JSON.stringify(tool.parameters,
+    (key, value: unknown) => (key === "minItems" || key === "maxItems" ? undefined : value)));
+  return { tool_config: { type: "client", name: tool.name, description: tool.description, parameters,
     expects_response: true, response_timeout_secs: tool.timeoutS, pre_tool_speech: "off", interruption_mode: "allow" } };
 }
 
@@ -120,6 +128,14 @@ export function stringAt(value: unknown, path: string): string {
   return found;
 }
 
+// The array at `key` in a list endpoint's answer. An answer without one throws, naming the endpoint and the key, so a
+// renamed key can't pass for an empty list.
+function listAt(page: unknown, key: string, path: string): unknown[] {
+  const list = at(page, key);
+  if (!Array.isArray(list)) throw new Error(`${path} gave no ${key} list`);
+  return list;
+}
+
 // Every page of a list endpoint.
 async function listAll(path: string, key: string): Promise<unknown[]> {
   const items: unknown[] = [];
@@ -127,8 +143,7 @@ async function listAll(path: string, key: string): Promise<unknown[]> {
   do {
     const page = await api(`${path}${path.includes("?") ? "&" : "?"}page_size=100`
       + (cursor === "" ? "" : `&cursor=${encodeURIComponent(cursor)}`));
-    const list = at(page, key);
-    if (Array.isArray(list)) items.push(...list);
+    items.push(...listAt(page, key, path));
     const next = at(page, "next_cursor");
     cursor = at(page, "has_more") === true && typeof next === "string" ? next : "";
   } while (cursor !== "");
@@ -152,20 +167,21 @@ export async function branchOf(agentId: string): Promise<string> {
   return typeof at(agent, "main_branch_id") === "string" ? stringAt(agent, "main_branch_id") : stringAt(agent, "branch_id");
 }
 
-export type Remote = { agentId: string | null; branch: string | null; tools: Map<string, string>;
-  procedures: Map<string, string> };
+export type Remote = { agent: null | { id: string; branch: string; procedures: Map<string, string> };
+  tools: Map<string, string> };
 
-// Daymark's agent and branch, the procedures on that branch, and the workspace's tools with the declared names, each by
-// name. Reads only.
+// Daymark's agent with its branch and the procedures on that branch, and the workspace's tools with the declared
+// names, each by name. Reads only.
 export async function readRemote(): Promise<Remote> {
   const agents = byName((await listAll(`/v1/convai/agents?search=${encodeURIComponent(AGENT_NAME)}`, "agents"))
     .filter((agent) => at(agent, "name") === AGENT_NAME), "name", "agent_id", "agents");
   const declared = new Set<string>(TOOLS.map((tool) => tool.name));
   const tools = byName((await listAll("/v1/convai/tools", "tools"))
     .filter((tool) => declared.has(String(at(tool, "tool_config.name")))), "tool_config.name", "id", "tools");
-  const agentId = agents.get(AGENT_NAME) ?? null;
-  if (agentId === null) return { agentId, branch: null, tools, procedures: new Map() };
-  const branch = await branchOf(agentId);
-  const list = at(await api(`/v1/convai/agents/${agentId}/branches/${branch}/procedures`), "procedures");
-  return { agentId, branch, tools, procedures: byName(Array.isArray(list) ? list : [], "name", "procedure_id", "procedures") };
+  const id = agents.get(AGENT_NAME);
+  if (id === undefined) return { agent: null, tools };
+  const branch = await branchOf(id);
+  const path = `/v1/convai/agents/${id}/branches/${branch}/procedures`;
+  const procedures = byName(listAt(await api(path), "procedures", path), "name", "procedure_id", "procedures");
+  return { agent: { id, branch, procedures }, tools };
 }

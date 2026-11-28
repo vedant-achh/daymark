@@ -1,15 +1,18 @@
 // The first-call check, in text with no voice minutes, against the synced agent: TRIAL_CONTEXT, then TRIAL_M1, with
-// prepare_entry answered by TRIAL_SAY. Prints one line per run, the counts and the times to the first words. The only
-// conversation text it prints is a missed read-back or the words before a tool call. Run: pnpm agent:trial [runs]
+// prepare_entry answered by TRIAL_SAY. Prints one line per run with why it ended, the counts and the times to the first
+// words. The only conversation text it prints is a missed read-back or the words before a tool call.
+// Run: pnpm agent:trial [runs]
 import { api } from "../lib/agent/api.ts";
 import { at, readRemote, stringAt } from "../lib/agent/body.ts";
 import { AGENT_NAME, FIRST_MESSAGE } from "../lib/agent/config.ts";
-import { parsedRight, textBeforeTool, TRIAL_CONTEXT, TRIAL_M1, TRIAL_SAY } from "../lib/agent/trial.ts";
+import { MAX_RUNS, parsedRight, runCount, textBeforeTool, TRIAL_CONTEXT, TRIAL_M1, TRIAL_SAY } from "../lib/agent/trial.ts";
 import type { TrialRun } from "../lib/agent/trial.ts";
 import { normalize } from "../lib/engine/text.ts";
 
 type Event = { type: string; text?: string };
-type Run = TrialRun & { finalText: string; before: string };
+// complete: the reply after the tool result finished. cap: CAP_MS passed. error or closed: the socket failed or shut.
+type Ended = "complete" | "cap" | "error" | "closed";
+type Run = TrialRun & { finalText: string; before: string; ended: Ended };
 
 const CAP_MS = 20_000;
 const CUT = 300;
@@ -47,8 +50,9 @@ async function run(agentId: string): Promise<Run> {
     const ws = new WebSocket(url);
     let done = false;
     // A cap on the start too, in case the greeting never comes.
-    let timer = setTimeout(() => finish(), CAP_MS);
-    const finish = () => {
+    let timer = setTimeout(() => finish("cap"), CAP_MS);
+    // The first reason to end is the one the run keeps.
+    const finish = (ended: Ended) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -56,7 +60,7 @@ async function run(agentId: string): Promise<Run> {
       const finalText = finals.join(" ");
       resolve({ readback: normalize(finalText).endsWith(normalize(TRIAL_SAY)), parsed: parsedRight(calls),
         oneCall: calls.filter((call) => call.name === "prepare_entry").length === 1, textFirst: textBeforeTool(events),
-        firstTextMs, finalText, before: wordsBeforeTool(events) });
+        firstTextMs, finalText, before: wordsBeforeTool(events), ended });
     };
     const send = (message: object) => ws.send(JSON.stringify(message));
     // The clock, the cap and the recorded events start with the worker's message, after any greeting.
@@ -64,13 +68,13 @@ async function run(agentId: string): Promise<Run> {
       clearTimeout(timer);
       sentAt = Date.now();
       send({ type: "user_message", text: TRIAL_M1 });
-      timer = setTimeout(() => finish(), CAP_MS);
+      timer = setTimeout(() => finish("cap"), CAP_MS);
     };
     ws.onopen = () => send({ type: "conversation_initiation_client_data",
       conversation_config_override: { conversation: { text_only: true } } });
     // Neither handler prints its event, which could carry the signed URL.
-    ws.onerror = () => finish();
-    ws.onclose = () => finish();
+    ws.onerror = () => finish("error");
+    ws.onclose = () => finish("closed");
     ws.onmessage = (message) => {
       const event: unknown = JSON.parse(String(message.data));
       const type = String(at(event, "type"));
@@ -102,30 +106,30 @@ async function run(agentId: string): Promise<Run> {
         const index = finals.lastIndexOf(String(at(event, "agent_response_correction_event.original_agent_response")));
         if (index >= 0) finals[index] = text;
       } else if (answered && type === "agent_response_complete") {
-        finish();
+        finish("complete");
       }
     };
   });
 }
 
 if (!process.env.ELEVENLABS_API_KEY) fail("ELEVENLABS_API_KEY isn't set");
-const runs = Number(process.argv[2] ?? "20");
-if (!Number.isInteger(runs) || runs < 1) fail("usage: pnpm agent:trial [runs]");
+const runs = runCount(process.argv[2]);
+if (runs === null) fail(`usage: pnpm agent:trial [runs], with runs from 1 to ${MAX_RUNS}`);
 
 try {
-  const { agentId } = await readRemote();
-  if (agentId === null) fail(`no agent is named ${AGENT_NAME}; run pnpm agent:sync`);
-  const prompt = at(await api(`/v1/convai/agents/${agentId}`), "conversation_config.agent.prompt");
+  const { agent } = await readRemote();
+  if (agent === null) fail(`no agent is named ${AGENT_NAME}; run pnpm agent:sync`);
+  const prompt = at(await api(`/v1/convai/agents/${agent.id}`), "conversation_config.agent.prompt");
   console.log(`model ${String(at(prompt, "llm"))}, reasoning effort ${String(at(prompt, "reasoning_effort") ?? "not set")}`);
 
   const yes = (value: boolean) => (value ? "yes" : "no");
   const results: Run[] = [];
   for (let i = 1; i <= runs; i += 1) {
-    const result = await run(agentId);
+    const result = await run(agent.id);
     results.push(result);
     const ms = Number.isNaN(result.firstTextMs) ? "none" : `${result.firstTextMs} ms`;
     console.log(`run ${i}: readback ${yes(result.readback)}, parsed ${yes(result.parsed)}, one call ${yes(result.oneCall)}, `
-      + `text first ${yes(result.textFirst)}, first text ${ms}`);
+      + `text first ${yes(result.textFirst)}, first text ${ms}, ended ${result.ended}`);
     if (!result.readback) console.log(`  final text: ${result.finalText.slice(0, CUT)}`);
     if (result.textFirst) console.log(`  before the tool call: ${result.before.slice(0, CUT)}`);
   }

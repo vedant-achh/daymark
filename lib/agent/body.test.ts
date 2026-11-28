@@ -1,14 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BACKUP_MODELS, LIMITS, MODEL, REASONING_EFFORT } from "./config.ts";
-import { agentBody, differences, trueFlags } from "./body.ts";
+import { agentBody, differences, readRemote, toolBody, trueFlags } from "./body.ts";
 import { PROMPT } from "./prompt.ts";
 import { TOOLS } from "./tools.ts";
-import type { ToolName } from "./tools.ts";
 
-// TOOLS holds every ToolName, so the record is whole.
-const toolIds = Object.fromEntries(TOOLS.map((tool) => [tool.name, `id_${tool.name}`])) as Record<ToolName, string>;
-const body = agentBody({ toolIds });
+const body = agentBody({ toolId: (name) => `id_${name}` });
 const { agent, conversation, tts, turn } = body.conversation_config;
 const { prompt } = agent;
 const settings = body.platform_settings;
@@ -42,8 +39,9 @@ test("the models are Claude, never Opus", () => {
     assert.ok(["claude-haiku-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"].includes(llm), llm);
     assert.doesNotMatch(llm, /opus/);
   }
-  if (REASONING_EFFORT === null) assert.equal("reasoning_effort" in prompt, false);
-  else assert.equal(prompt.reasoning_effort, REASONING_EFFORT);
+  // Sent even when null, so an update clears an effort set before.
+  assert.ok("reasoning_effort" in prompt);
+  assert.equal(prompt.reasoning_effort, REASONING_EFFORT);
   assert.equal(prompt.enable_reasoning_summary, false);
   // The model list gives Haiku 5.5 reasoning efforts and no thinking budget.
   assert.equal("thinking_budget" in prompt, false);
@@ -52,6 +50,7 @@ test("the models are Claude, never Opus", () => {
 test("privacy", () => {
   assert.equal(settings.privacy.record_voice, false);
   assert.equal(settings.privacy.retention_days, 0);
+  assert.deepEqual(settings.privacy.user_memory, { enabled: false });
   assert.equal(conversation.file_input.enabled, false);
   assert.equal(prompt.rag.enabled, false);
   assert.deepEqual(prompt.knowledge_base, []);
@@ -99,8 +98,8 @@ test("the prompt carries the rules", () => {
   assert.doesNotMatch(PROMPT, /\{\{/);
   // No en or em dash, U+2013 and U+2014.
   for (const dash of [0x2013, 0x2014]) assert.ok(!PROMPT.includes(String.fromCodePoint(dash)), dash.toString(16));
-  assert.doesNotMatch(PROMPT, /proof|certificate|legal|guarantee|you will get|entitled/i);
-  for (const word of ["सबूत", "प्रमाण", "सर्टिफिकेट", "कानूनी", "गारंटी", "हकदार", "हक़दार", "मिलेगा", "मिलेंगे"]) {
+  assert.doesNotMatch(PROMPT, /proof|certificate|legal|guarantee|you will get|entitled|eligible/i);
+  for (const word of ["सबूत", "प्रमाण", "सर्टिफिकेट", "कानूनी", "गारंटी", "हकदार", "हक़दार", "मिलेगा", "मिलेंगे", "पात्र"]) {
     assert.ok(!PROMPT.normalize("NFC").includes(word.normalize("NFC")), word);
   }
 });
@@ -109,4 +108,41 @@ test("differences names each path where the agent differs", () => {
   const want = { a: { b: 1, c: [1, 2] }, d: "x", e: { f: {} } };
   assert.deepEqual(differences(want, { a: { b: 1, c: [1, 2], extra: true }, d: "x", e: { f: { g: 1 } } }), []);
   assert.deepEqual(differences(want, { a: { b: 2, c: [2, 1] }, d: "y" }), ["a.b", "a.c", "d", "e"]);
+  // A null, such as the time zone, is met by a null or a missing key, and by nothing else.
+  assert.deepEqual(differences({ t: null }, { t: "Asia/Kolkata" }), ["t"]);
+  assert.deepEqual(differences({ t: null }, {}), []);
+});
+
+test("the body sets no clock, so today comes only from the context line", () => {
+  // A time zone puts the current time in the system prompt. Null clears one an earlier sync set.
+  assert.equal(prompt.timezone, null);
+});
+
+test("agentBody takes each tool's id from a lookup, in the order of TOOLS", () => {
+  const ids = agentBody({ toolId: (name) => `id_${name}` }).conversation_config.agent.prompt.tool_ids;
+  assert.deepEqual(ids, TOOLS.map((tool) => `id_${tool.name}`));
+});
+
+test("tool bodies leave out minItems and maxItems, which the platform's array schema doesn't have", () => {
+  for (const tool of TOOLS) assert.doesNotMatch(JSON.stringify(toolBody(tool)), /"(minItems|maxItems)"/, tool.name);
+  // TOOLS itself keeps them.
+  assert.match(JSON.stringify(TOOLS), /"maxItems"/);
+});
+
+test("a list response without its array throws, naming the endpoint and the key", async (t) => {
+  const key = process.env.ELEVENLABS_API_KEY;
+  t.after(() => {
+    if (key === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = key;
+  });
+  process.env.ELEVENLABS_API_KEY = "canary-not-a-key-7f3a";
+  // Each endpoint's answer, by a part of its path. First the agents list comes back with its key renamed.
+  let pages: Array<[string, object]> = [["/v1/convai/agents?", { items: [], has_more: false }]];
+  t.mock.method(globalThis, "fetch", async (url: string) =>
+    new Response(JSON.stringify(pages.find(([part]) => url.includes(part))?.[1] ?? {}), { status: 200 }));
+  await assert.rejects(readRemote(), { message: "/v1/convai/agents?search=Daymark gave no agents list" });
+  // Then the procedures list, once the agent and its branch are found.
+  pages = [["/v1/convai/agents?", { agents: [{ name: "Daymark", agent_id: "a1" }] }], ["/v1/convai/tools", { tools: [] }],
+    ["/procedures", { items: [] }], ["/v1/convai/agents/a1", { main_branch_id: "b1" }]];
+  await assert.rejects(readRemote(), { message: "/v1/convai/agents/a1/branches/b1/procedures gave no procedures list" });
 });
