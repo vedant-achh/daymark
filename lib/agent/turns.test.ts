@@ -28,7 +28,7 @@ const openInChat = (): Turns => play(start("chat", false), card(a, 0), agent(`�
 
 test("in chat a card opens when the agent's text ends with its say", () => {
   const shown = play(start("chat", false), card(a, 0));
-  assert.notEqual(stateOf(shown, "a"), "open");
+  assert.equal(stateOf(shown, "a"), "reading");
   // Devanagari digits and no closing marks: the same words as the say once both are normalised.
   const t = play(shown, agent("ठीक है। २३ से २८ नवंबर, शर्मा जी के यहाँ छह दिन, सात सौ रुपये रोज़ लिख दूँ", 100));
   assert.equal(stateOf(t, "a"), "open");
@@ -57,6 +57,20 @@ test("with the fallback on, a card opens at its readback end", () => {
   const opened = play(t, { type: "readback_end", cardId: "a", at: 3000 });
   assert.equal(stateOf(opened, "a"), "open");
   assert.equal(opened.open, "a");
+});
+
+test("with the fallback on, agent words during the read-back keep the card waiting", () => {
+  // The app is still reading card a back when the agent asks something else, so the worker's haan answers that.
+  const t = play(start("voice", true), card(a, 0), agent("कल का भी लिखूँ?", 1000), { type: "readback_end", cardId: "a", at: 3000 },
+    worker("haan", 3500));
+  assert.equal(stateOf(t, "a"), "waiting");
+  assert.equal(t.open, null);
+  assert.deepEqual(wordsSince(t, "a"), []);
+  // The tick still saves it, and a re-read the agent doesn't talk over opens it.
+  assert.equal(stateOf(play(t, { type: "saved", cardId: "a", at: 4000 }), "a"), "saved");
+  const again = play(t, card(a, 10_000, true), { type: "readback_end", cardId: "a", at: 13_000 }, worker("haan", 13_500));
+  assert.equal(stateOf(again, "a"), "open");
+  assert.deepEqual(wordsSince(again, "a"), [{ text: "haan", at: 13_500 }]);
 });
 
 test("words said before the card opened don't count", () => {
@@ -169,6 +183,37 @@ test("a tick save of a card that wasn't open still takes words for 8 s", (ctx) =
   const tapped = play(start("chat", false), card(remove, 0), { type: "saved", cardId: "d", at: 500 }, worker("nahi", 1000));
   assert.equal(stateOf(tapped, "d"), "saved");
   assert.deepEqual(wordsSince(tapped, "d"), [{ text: "nahi", at: 1000 }]);
+});
+
+test("a saved card keeps its Undo words while the next card is being read", () => {
+  // Catch-up: "haan", the save and the agent's saved line, then the next range's card while "nahi, ruko" comes in.
+  const t = play(openInChat(), worker("haan", 1000), { type: "saved", cardId: "a", at: 2500 }, agent("सहेज लिया।", 2600),
+    card(b, 3000), worker("nahi, ruko", 5000));
+  assert.equal(stateOf(t, "b"), "reading");
+  assert.equal(t.open, "a");
+  assert.deepEqual(wordsSince(t, "a"), [{ text: "haan", at: 1000 }, { text: "nahi, ruko", at: 5000 }]);
+  assert.deepEqual(wordsSince(t, "b"), []);
+  // Its own window still ends UNDO_OPEN_MS after the save if the next card hasn't opened by then.
+  const late = play(t, worker("ruko", 2501 + UNDO_OPEN_MS));
+  assert.equal(late.open, null);
+  assert.deepEqual(wordsSince(late, "a"), []);
+});
+
+test("the next card opening ends the saved card's words", () => {
+  const before = play(openInChat(), worker("haan", 1000), { type: "saved", cardId: "a", at: 2500 }, card(b, 3000));
+  assert.equal(before.open, "a");
+  const t = play(before, agent(b.say, 3100), worker("haan", 4000));
+  assert.equal(stateOf(t, "a"), "saved");
+  assert.equal(t.open, "b");
+  assert.deepEqual(wordsSince(t, "a"), []);
+  assert.deepEqual(wordsSince(t, "b"), [{ text: "haan", at: 4000 }]);
+});
+
+test("words that normalise to nothing start no clock", () => {
+  // A blank transcript gives the agent nothing to answer, so it counts only as the worker making a sound.
+  const t = play(openInChat(), worker(" ... ", 1000), { type: "clock", at: 1001 + ANSWER_TIMEOUT_MS });
+  assert.equal(stateOf(t, "a"), "open");
+  assert.deepEqual(wordsSince(t, "a"), []);
 });
 
 test("an ending closes the open card to words, and after a re-read the words from before the ending don't count", () => {

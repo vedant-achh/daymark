@@ -28,8 +28,8 @@ export type Slot = { card: AgentCard; reopens: number } & (
   | { state: "open"; openedAt: number; spokeAt: number | null; heard: Heard[]; answerDue: number | null; savedAt: null }
   // Closed to words. The tick still works, and its read-back handed out again opens it.
   | { state: "waiting"; openedAt: null; spokeAt: null; heard: []; answerDue: number | null; savedAt: null }
-  // Saved at savedAt, and taking words until UNDO_OPEN_MS after it, unless a new card or an ending closes it to words
-  // first. Its words count from openedAt: when it opened, or the save itself for a card that wasn't open.
+  // Saved at savedAt, and taking words until UNDO_OPEN_MS after it, unless the next card opens or an ending closes it
+  // to words first. Its words count from openedAt: when it opened, or the save itself for a card that wasn't open.
   | { state: "saved"; openedAt: number; spokeAt: number | null; heard: Heard[]; answerDue: null; savedAt: number }
   // Only the tick saves it now; or the record has done with it, crossed or undone.
   | { state: "tap_only" | "gone"; openedAt: null; spokeAt: null; heard: []; answerDue: null; savedAt: null }
@@ -105,20 +105,25 @@ export function step(t: Turns, e: TurnEvent): Turns {
       const tapOnly = TAP_ONLY_KINDS.has(e.card.kind) || (old !== undefined && e.reread && old.reopens >= MAX_REOPENS);
       const kept = { card: e.card, reopens: (old?.reopens ?? 0) + (again && !tapOnly ? 1 : 0), answerDue: old?.answerDue ?? null };
       const slot = tapOnly ? done(kept, "tap_only") : reading(kept);
-      // A new card, or this one's read-back handed out again, closes the card before it to words.
+      // A new card, or this one's read-back handed out again, closes the card before it to words. A saved card in its
+      // Undo window keeps taking them until the new card opens.
       const closed = n.slots.map((s) => (s.state === "open" || s.state === "reading" ? waiting(s) : s));
-      return { ...n, open: null, slots: old ? closed.map((s) => (s.card.id === e.card.id ? slot : s)) : [...closed, slot] };
+      const slots = old ? closed.map((s) => (s.card.id === e.card.id ? slot : s)) : [...closed, slot];
+      return { ...n, slots, open: slotOf(n, n.open)?.state === "saved" ? n.open : null };
     }
     case "agent_text": {
       // A later turn with words closes the open card to words. A saved card keeps them through its Undo window.
       const words = normalize(e.text) !== "";
       const shut = remap(n, (s) => (s.state === "open" && words ? waiting(s) : s));
-      // With the fallback on, only the app's own read-back ending opens a card.
       const read = shut.slots.find((s) => s.state === "reading");
-      if (n.fallback || read === undefined) return shut;
+      if (read === undefined) return shut;
+      const said = endsWithSay(e.text, read.card.say);
+      // With the fallback on, only the app's own read-back ending opens a card, and agent words meanwhile that don't
+      // end with the say leave it waiting, as words after the say do without the fallback.
+      if (n.fallback && (said || !words)) return shut;
       // The turn ended with the read-back: in chat the card opens now, in voice once the speech ends. A turn that
       // ended any other way, a cut-off one included, leaves it waiting.
-      if (!endsWithSay(e.text, read.card.say)) return remap(shut, (s) => (s === read ? waiting(s) : s));
+      if (!said) return remap(shut, (s) => (s === read ? waiting(s) : s));
       if (n.mode === "chat") return opened(shut, read.card.id, e.at);
       return remap(shut, (s) => (s === read ? reading(s, e.at) : s));
     }
@@ -135,7 +140,8 @@ export function step(t: Turns, e: TurnEvent): Turns {
       // The card taking words gets the worker's, and either one marks when they last spoke or typed, for the hold.
       return remap(n, (s) => {
         if (s.card.id !== n.open || (s.state !== "open" && s.state !== "saved")) return s;
-        if (e.type === "user_activity") return { ...s, spokeAt: e.at };
+        // Words that normalise to nothing count only as a sound from the worker: no words, and no clock.
+        if (e.type === "user_activity" || normalize(e.text) === "") return { ...s, spokeAt: e.at };
         const heard = [...s.heard, { text: e.text, at: e.at }];
         if (s.state === "saved") return { ...s, spokeAt: e.at, heard };
         // On an open card, the first words no answer has covered yet start the 8-second clock.
@@ -167,9 +173,10 @@ export function step(t: Turns, e: TurnEvent): Turns {
   }
 }
 
-// The worker's words since the card opened, while it takes them: open, or saved and in its Undo window.
+// The worker's words since the card opened, while it takes them: open, or saved and in its Undo window. A copy, so a
+// caller can't change the state through it.
 export function wordsSince(t: Turns, cardId: string): Heard[] {
-  return t.open === cardId ? (slotOf(t, cardId)?.heard ?? []) : [];
+  return t.open === cardId ? [...(slotOf(t, cardId)?.heard ?? [])] : [];
 }
 
 // Call once HOLD_MS has passed since the worker's words ended. The yes goes only if the card is still open and the
