@@ -1,4 +1,4 @@
-import { boolean, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { Verb } from "../engine/readback.ts";
 import type { EmployerKind, EntryBody, Lang, PackId, Source } from "../engine/types.ts";
 import type { Draft } from "../engine/validate.ts";
@@ -70,3 +70,17 @@ export const appSettings = pgTable("app_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+// One row per agent session minted, and per text to speech call, which the daily caps count.
+export const agentUsage = pgTable("agent_usage", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  device: text("device").notNull(),
+  kind: text("kind").$type<"voice" | "chat" | "speech">().notNull(),
+  conversationId: text("conversation_id"), // null for speech
+  chars: integer("chars"), // null for sessions
+  at: timestamp("at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+}, (t) => [
+  index("agent_usage_device_at_idx").on(t.device, t.at),
+  index("agent_usage_conversation_id_idx").on(t.conversationId),
+]);
