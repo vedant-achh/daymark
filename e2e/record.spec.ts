@@ -266,6 +266,116 @@ test("सही keeps focus while its save is on the way, shows it's busy, and a
   expect(confirms).toBe(1);
 });
 
+// Holds one call to a card route until the test lets it go, so the screen can be checked while the answer is on the way.
+async function hold(page: Page, path: string) {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/api/cards${path}`, async (route) => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  return () => release();
+}
+
+test("Undo on its way shows it, keeps its place and focus, and a second tap sends nothing", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  await card.getByRole("button", { name: "सही" }).click();
+  const saved = page.getByRole("dialog", { name: "सहेज लिया" });
+  const undo = saved.getByRole("button", { name: "वापस लें" });
+  let undos = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/api/cards/undo")) undos += 1; });
+  const release = await hold(page, "/undo");
+  // A trial click waits for the toast to settle, so Undo's place is measured at rest.
+  await undo.click({ trial: true });
+  const idle = await undo.boundingBox();
+  await undo.click();
+  await expect(undo).toHaveAttribute("aria-busy", "true");
+  await expect(undo).toHaveCSS("opacity", "0.6");
+  await expect(undo).toBeFocused();
+  // No close control grows on the saved toast, so Undo stays where it was.
+  await expect(saved.getByRole("button", { name: "बंद करें" })).toHaveCount(0);
+  expect(await undo.boundingBox()).toEqual(idle);
+  await undo.click({ force: true });
+  release();
+  await expect(page.getByText("वापस ले लिया")).toBeVisible();
+  expect(undos).toBe(1);
+});
+
+const failedUndo = [
+  { lang: "hi", as: "ramesh", saved: "सहेज लिया", undo: "वापस लें", failed: "वापस नहीं लिया गया। फिर से दबाइए।", close: "बंद करें" },
+  { lang: "en", as: "selvi", saved: "Saved", undo: "Undo", failed: "Not undone. Tap again.", close: "Close" },
+] as const;
+
+for (const c of failedUndo) {
+  test(`a failed Undo is announced, can be reached by keyboard and screen reader, and passes axe (${c.lang})`, async ({ page }) => {
+    await freshWorker(page, c.as);
+    await page.goto("/");
+    if (c.as === "ramesh") {
+      const { card } = await openTodayCard(page);
+      await card.getByRole("button", { name: "सही" }).click();
+    } else {
+      await page.getByRole("button", { name: "Add by hand" }).click();
+      const form = page.getByRole("dialog", { name: "Add by hand" });
+      await form.getByRole("button", { name: "Swiggy" }).click();
+      await form.getByRole("button", { name: "Next" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Right" }).click();
+    }
+    await page.route("**/api/cards/undo", (route) => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await page.getByRole("dialog", { name: c.saved }).getByRole("button", { name: c.undo }).click();
+    const viewport = page.locator('[data-slot="toast-viewport"]');
+    const failed = viewport.locator('[data-slot="toast"]').filter({ hasText: c.failed });
+    await expect(failed).toBeVisible();
+    // axe takes any visible dialog for an open modal and then lets hidden focus pass, so it runs once the saved toast
+    // has left.
+    await expect(viewport.locator('[data-slot="toast"]')).toHaveCount(1);
+    const { violations } = await new AxeBuilder({ page }).include('[data-slot="toast-viewport"]').analyze();
+    const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(bad, JSON.stringify(bad.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })))).toEqual([]);
+    // Announced: the toast sits in the toasts' polite live region, and nothing hides it from a screen reader.
+    await expect(viewport).toHaveAttribute("aria-live", "polite");
+    await expect(failed).not.toHaveAttribute("aria-hidden", "true");
+    // Reached: F6 moves focus to the toasts, and Tab goes on through the toast to Undo and then the close control.
+    await page.keyboard.press("F6");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(failed.getByRole("button", { name: c.undo })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(failed.getByRole("button", { name: c.close })).toBeFocused();
+  });
+}
+
+test("✗ says what's happening while its answer is on the way", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  const release = await hold(page, "/cross");
+  await card.getByRole("button", { name: "नहीं, गलत है" }).click();
+  await expect(card.getByRole("status").filter({ hasText: "कार्ड हटा रहा हूँ…" })).toBeVisible();
+  release();
+  await expect(card).toBeHidden();
+});
+
+test("under reduced motion the form under the card takes the card's height at once, leaving no band", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  await openTodayCard(page);
+  const under = page.locator('[data-slot="drawer-popup"][data-nested-drawer-open]');
+  const top = page.locator('[data-slot="drawer-popup"]:not([data-nested-drawer-open])');
+  await expect(under).toHaveCount(1);
+  // Only opacity transitions, so the height changes at once.
+  expect(await under.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe("opacity");
+  // The form's box starts where the card's does, so none of it shows above the card.
+  await expect.poll(async () => {
+    const [a, b] = [await under.boundingBox(), await top.boundingBox()];
+    return a && b ? Math.round(b.y - a.y) : Number.NaN;
+  }).toBe(0);
+});
+
 test("hand entry saves and Undo takes it back", async ({ page }) => {
   await freshWorker(page, "ramesh");
   await page.goto("/");

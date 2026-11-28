@@ -34,6 +34,9 @@ async function post<F extends (...args: never[]) => Promise<unknown>>(path: stri
   }
 }
 
+// The status line while the tick's or the cross's answer is on the way.
+const PENDING_LINE = { save: "saving", cross: "crossing" } as const;
+
 // One function for each card route, with the answer the route gives. Nothing else knows the transport.
 export const cards = {
   preview: (body: string, signal: AbortSignal) => post<typeof record.preview>("?preview=1", body, signal),
@@ -116,9 +119,11 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
     onClosed(how, shown);
   };
 
-  // A toast with one button. The button shows it's working until its answer comes, and then the toast goes.
+  // A toast with one button. The button shows it's working until its answer comes, and then the toast goes. It is
+  // announced politely, since Base UI hides a high-priority toast from screen readers until focus moves into the toasts,
+  // which would leave the button out of reach.
   const toastWith = (title: string, type: string, timeout: number, action: { label: string; run: () => Promise<void> }) => {
-    const id = toast.add({ title, type, timeout, priority: type === "error" ? "high" : "low",
+    const id = toast.add({ title, type, timeout,
       actionProps: { children: action.label, onClick: () => {
         toast.update(id, { timeout: 0, actionProps: { children: action.label, "aria-disabled": true, "aria-busy": true } });
         void action.run().finally(() => toast.close(id));
@@ -251,7 +256,7 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
               </button>
             </div>
             {failed === null ? (
-              <p className="dm-note dm-center" role="status">{t(lang, pending === "save" ? "saving" : "tapToSave")}</p>
+              <p className="dm-note dm-center" role="status">{t(lang, pending === null ? "tapToSave" : PENDING_LINE[pending])}</p>
             ) : (
               <p className="dm-problem dm-center" role="alert">{failed}</p>
             )}

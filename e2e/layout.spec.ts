@@ -37,6 +37,20 @@ test.describe("at 360 by 800", () => {
     });
   }
 
+  test("global-error's button keeps both of its lines clear of the pill's edge", async ({ page }) => {
+    await freshWorker(page, "selvi", "missing");
+    await page.goto("/");
+    const button = page.getByRole("button", { name: /फिर से कोशिश करें/ });
+    await expect(button).toBeVisible();
+    const { height, gaps } = await button.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const lines = [...el.querySelectorAll("span")].map((span) => span.getBoundingClientRect());
+      return { height: box.height, gaps: lines.flatMap((line) => [line.top - box.top, box.bottom - line.bottom]) };
+    });
+    expect(height).toBeGreaterThanOrEqual(48);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(8);
+  });
+
   test("each balance card's strip is four Monday-start weeks, its 28 marks on one row", async ({ page }) => {
     await freshWorker(page, "ramesh");
     await page.goto("/");
