@@ -1,0 +1,171 @@
+import { canonical } from "../engine/text.ts";
+import { isPlainObject } from "../engine/validate.ts";
+import { api } from "./api.ts";
+import { AGENT_NAME, BACKUP_MODELS, CASCADE_TIMEOUT_S, FIRST_MESSAGE, LIMITS, MAX_DURATION_S, MODEL, REASONING_EFFORT,
+  VOICE_ID } from "./config.ts";
+import type { ProcedureDecl } from "./procedures.ts";
+import { PROMPT } from "./prompt.ts";
+import { TOOLS } from "./tools.ts";
+import type { ToolDecl, ToolName } from "./tools.ts";
+
+// What Daymark's agent is on ElevenLabs: the bodies sync sends, how check compares them with what comes back, and how
+// both find the agent, its procedures and its tools by name. Field paths follow the create-agent, update-agent, tools
+// and procedures references (elevenlabs.io/docs/eleven-agents/api-reference).
+
+// The events the browser hears, the list Task 1's spike ran with.
+const CLIENT_EVENTS = ["conversation_initiation_metadata", "ping", "audio", "user_transcript", "tentative_user_transcript",
+  "vad_score", "agent_response", "agent_response_correction", "agent_chat_response_part", "agent_response_complete",
+  "interruption", "client_tool_call", "agent_tool_request", "agent_tool_response", "agent_tool_response_full_payload",
+  "guardrail_triggered"];
+
+// A built-in tool. It has no description, so ElevenLabs uses the tool's own.
+const system = (name: "language_detection" | "end_call", params: object = {}) =>
+  ({ type: "system", name, params: { system_tool_type: name, ...params } });
+
+const build = (toolIds: Record<ToolName, string>) => ({
+  name: AGENT_NAME,
+  conversation_config: {
+    asr: { provider: "scribe_v3_live" },
+    // At 10 seconds of quiet the agent asks once whether the worker is still there (§7.4).
+    turn: { turn_timeout: 10, speculative_turn: true, spelling_patience: "auto", soft_timeout_config: { timeout_seconds: -1 } },
+    tts: { model_id: "eleven_v4_turbo", voice_id: VOICE_ID, expressive_mode: false, text_normalisation_type: "elevenlabs" },
+    conversation: { text_only: false, max_duration_seconds: MAX_DURATION_S, client_events: [...CLIENT_EVENTS],
+      file_input: { enabled: false } },
+    // Further languages, so language_detection has somewhere to switch to.
+    language_presets: { en: { overrides: {} }, ta: { overrides: {} }, or: { overrides: {} } },
+    agent: {
+      first_message: FIRST_MESSAGE,
+      language: "hi",
+      prompt: {
+        prompt: PROMPT,
+        llm: MODEL,
+        // The model list gives Haiku 5.5 reasoning efforts and no thinking budget, so no budget is sent.
+        ...(REASONING_EFFORT === null ? {} : { reasoning_effort: REASONING_EFFORT }),
+        enable_reasoning_summary: false,
+        backup_llm_config: { preference: "override", order: [...BACKUP_MODELS] },
+        cascade_timeout_seconds: CASCADE_TIMEOUT_S,
+        timezone: "Asia/Kolkata",
+        tool_ids: TOOLS.map((tool) => toolIds[tool.name]),
+        built_in_tools: { language_detection: system("language_detection", { only_at_conversation_start: false }),
+          end_call: system("end_call") },
+        knowledge_base: [],
+        rag: { enabled: false },
+      },
+    },
+  },
+  platform_settings: {
+    auth: { enable_auth: true, allowlist: [] },
+    overrides: {
+      conversation_config_override: { conversation: { text_only: true }, agent: { language: true } },
+      enable_procedure_ids_from_client: true,
+    },
+    privacy: { record_voice: false, retention_days: 0 },
+    call_limits: { agent_concurrency_limit: LIMITS.concurrency, daily_limit: LIMITS.sessionsPerApp, bursting_enabled: false },
+    queueing_config: { enabled: false },
+    // Only sexual content is blocked: a worker telling of an injury, a threat or their own distress needs a help number,
+    // and a blocked reply would end the call (§7.4).
+    guardrails: {
+      version: "1",
+      focus: { is_enabled: true },
+      prompt_injection: { is_enabled: true },
+      content: { execution_mode: "streaming", config: { sexual: { is_enabled: true } }, trigger_action: { type: "end_call" } },
+    },
+  },
+});
+
+// The whole agent as the create and update endpoints take it. Procedures aren't in it: they live on the agent's branch,
+// and an update with no `procedures` map publishes their drafts. The map's values need a version id, which a draft
+// doesn't have until it's published.
+export type AgentBody = ReturnType<typeof build>;
+export function agentBody(opts: { toolIds: Record<ToolName, string> }): AgentBody {
+  return build(opts.toolIds);
+}
+
+// A client tool as the tools endpoints take it. The browser answers it, and the agent says nothing before calling it.
+export function toolBody(tool: ToolDecl): object {
+  return { tool_config: { type: "client", name: tool.name, description: tool.description, parameters: tool.parameters,
+    expects_response: true, response_timeout_secs: tool.timeoutS, pre_tool_speech: "off", interruption_mode: "allow" } };
+}
+
+// A procedure as the procedure endpoints take it, for a create or a draft.
+export function procedureBody(procedure: ProcedureDecl): object {
+  return { name: procedure.name, type: "free_form", trigger: procedure.trigger, content: procedure.content };
+}
+
+const join = (path: string, key: string) => (path === "" ? key : `${path}.${key}`);
+
+// The dotted path of every `true` in a value, so a flag that's on shows wherever it sits.
+export function trueFlags(value: unknown, path = ""): string[] {
+  if (value === true) return [path];
+  if (!isPlainObject(value)) return [];
+  return Object.entries(value).flatMap(([key, inner]) => trueFlags(inner, join(path, key)));
+}
+
+// The paths where `got` differs from `want`, over the keys `want` has. An array or a plain value must match whole.
+export function differences(want: unknown, got: unknown, path = ""): string[] {
+  if (!isPlainObject(want)) return canonical(want) === canonical(got) ? [] : [path];
+  if (!isPlainObject(got)) return [path];
+  return Object.entries(want).flatMap(([key, inner]) => differences(inner, got[key], join(path, key)));
+}
+
+// The value at a dotted path, or undefined.
+export function at(value: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((inner, key) => (isPlainObject(inner) ? inner[key] : undefined), value);
+}
+
+// The string at a dotted path. A missing one throws with the path alone, never the value around it.
+export function stringAt(value: unknown, path: string): string {
+  const found = at(value, path);
+  if (typeof found !== "string") throw new Error(`no string at ${path}`);
+  return found;
+}
+
+// Every page of a list endpoint.
+async function listAll(path: string, key: string): Promise<unknown[]> {
+  const items: unknown[] = [];
+  let cursor = "";
+  do {
+    const page = await api(`${path}${path.includes("?") ? "&" : "?"}page_size=100`
+      + (cursor === "" ? "" : `&cursor=${encodeURIComponent(cursor)}`));
+    const list = at(page, key);
+    if (Array.isArray(list)) items.push(...list);
+    const next = at(page, "next_cursor");
+    cursor = at(page, "has_more") === true && typeof next === "string" ? next : "";
+  } while (cursor !== "");
+  return items;
+}
+
+// Name to id. A name two items share is refused, since nothing could tell which one is Daymark's.
+function byName(items: unknown[], name: string, id: string, what: string): Map<string, string> {
+  const ids = new Map<string, string>();
+  for (const item of items) {
+    const key = stringAt(item, name);
+    if (ids.has(key)) throw new Error(`two ${what} are named ${key}; delete one in the dashboard`);
+    ids.set(key, stringAt(item, id));
+  }
+  return ids;
+}
+
+// The agent's main branch, where its procedures live.
+export async function branchOf(agentId: string): Promise<string> {
+  const agent = await api(`/v1/convai/agents/${agentId}`);
+  return typeof at(agent, "main_branch_id") === "string" ? stringAt(agent, "main_branch_id") : stringAt(agent, "branch_id");
+}
+
+export type Remote = { agentId: string | null; branch: string | null; tools: Map<string, string>;
+  procedures: Map<string, string> };
+
+// Daymark's agent and branch, the procedures on that branch, and the workspace's tools with the declared names, each by
+// name. Reads only.
+export async function readRemote(): Promise<Remote> {
+  const agents = byName((await listAll(`/v1/convai/agents?search=${encodeURIComponent(AGENT_NAME)}`, "agents"))
+    .filter((agent) => at(agent, "name") === AGENT_NAME), "name", "agent_id", "agents");
+  const declared = new Set<string>(TOOLS.map((tool) => tool.name));
+  const tools = byName((await listAll("/v1/convai/tools", "tools"))
+    .filter((tool) => declared.has(String(at(tool, "tool_config.name")))), "tool_config.name", "id", "tools");
+  const agentId = agents.get(AGENT_NAME) ?? null;
+  if (agentId === null) return { agentId, branch: null, tools, procedures: new Map() };
+  const branch = await branchOf(agentId);
+  const list = at(await api(`/v1/convai/agents/${agentId}/branches/${branch}/procedures`), "procedures");
+  return { agentId, branch, tools, procedures: byName(Array.isArray(list) ? list : [], "name", "procedure_id", "procedures") };
+}
