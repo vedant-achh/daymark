@@ -34,6 +34,12 @@ export function mondayOf(date: string): string {
   return addDays(date, -((new Date(toMs(date)).getUTCDay() + 6) % 7));
 }
 
+// The week the demo sentence fills: Monday to the latest Saturday on or before today. The seeded history ends before it.
+export function demoWeek(today: string): { monday: string; saturday: string } {
+  const saturday = addDays(today, -((new Date(toMs(today)).getUTCDay() + 1) % 7));
+  return { monday: addDays(saturday, -5), saturday };
+}
+
 export function fyOf(date: string): { start: string; end: string } {
   const year = Number(date.slice(0, 4));
   const start = Number(date.slice(5, 7)) >= 4 ? year : year - 1;
