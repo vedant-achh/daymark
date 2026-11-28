@@ -244,10 +244,12 @@ test("a cross the server answers as already answered keeps the card on screen an
   await expect(card).toBeVisible();
 });
 
-test("सही is disabled and busy while its save is on the way", async ({ page }) => {
+test("सही keeps focus while its save is on the way, shows it's busy, and a second tap does nothing", async ({ page }) => {
   await freshWorker(page, "ramesh");
   await page.goto("/");
   const { card } = await openTodayCard(page);
+  let confirms = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/api/cards/confirm")) confirms += 1; });
   await page.route("**/api/cards/confirm", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 800));
     await route.continue();
@@ -256,8 +258,12 @@ test("सही is disabled and busy while its save is on the way", async ({ pag
   await tick.click();
   await expect(tick).toHaveAttribute("aria-busy", "true");
   await expect(tick).toBeDisabled();
+  await expect(tick).toBeFocused();
   await expect(card.getByRole("button", { name: "नहीं, गलत है" })).toBeDisabled();
+  // aria-disabled leaves the button tappable, so the tap reaches it and the busy ref turns it away.
+  await tick.click({ force: true });
   await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  expect(confirms).toBe(1);
 });
 
 test("hand entry saves and Undo takes it back", async ({ page }) => {
@@ -318,18 +324,42 @@ test("a failed save keeps the card on screen, says so, and the next tap saves", 
   await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
 });
 
-test("a card the record moved past is made again, and the tick saves the new one", async ({ page }) => {
+test("a card the record moved past is made again, says so when it changed, and the tick saves the new one", async ({ page }) => {
   await freshWorker(page, "ramesh");
   await page.goto("/");
   const { card } = await openTodayCard(page);
-  const reopened = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/cards/reopen");
+  // The card made again carries a new hash, as when the record moved past it, and the tick after it sends the
+  // server's own hash back.
+  let hash = "";
+  await page.route("**/api/cards/confirm", (route) =>
+    route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), hash }) }), { times: 1 });
+  await page.route("**/api/cards/reopen", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    hash = body.card.hash;
+    await route.fulfill({ response, json: { ...body, card: { ...body.card, hash: `${hash}-new` } } });
+  }, { times: 1 });
   // The answer the server gives when the card on screen is no longer the one it holds.
   await page.route("**/api/cards/confirm", (route) => route.fulfill({ status: 409, json: { reason: "stale" } }), { times: 1 });
   await card.getByRole("button", { name: "सही" }).click();
-  expect((await reopened).status()).toBe(200);
+  await expect(card.getByText("रिकॉर्ड बदल गया था, इसलिए कार्ड फिर से बना है। देखकर फिर से सही दबाइए।")).toBeVisible();
   await card.getByRole("button", { name: "सही" }).click();
   await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
   await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+});
+
+test("a card whose reading aloud fails says so, so the worker reads it instead", async ({ page }) => {
+  await page.addInitScript(() => {
+    // A voice for the card's language, and a speech engine that fails each time it is asked to speak.
+    speechSynthesis.getVoices = () => [{ lang: "hi-IN" } as SpeechSynthesisVoice];
+    speechSynthesis.speak = (utterance) => {
+      setTimeout(() => utterance.onerror?.({ error: "synthesis-failed" } as SpeechSynthesisErrorEvent), 0);
+    };
+  });
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  await expect(card.getByRole("status").filter({ hasText: "आवाज़ नहीं चली। कार्ड पढ़कर जाँच लीजिए।" })).toBeVisible();
 });
 
 test("an Undo the server refuses says it can't be undone now, with nothing to tap again", async ({ page }) => {

@@ -1,5 +1,8 @@
+import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db/client";
+import { workers } from "@/lib/db/schema";
+import type { PackId } from "@/lib/engine/types";
 import { readJsonObject } from "@/lib/http";
 import { seedWorker } from "@/lib/record/seed";
 import { WORKER_COOKIE, workerCookie } from "@/lib/session";
@@ -8,10 +11,13 @@ import { WORKER_COOKIE, workerCookie } from "@/lib/session";
 // share a record. The production build has no such door.
 export async function POST(request: Request) {
   if (process.env.NODE_ENV === "production") return new Response(null, { status: 404 });
-  const as = (await readJsonObject(request))?.as;
+  const body = await readJsonObject(request);
+  const as = body?.as;
   if (as !== "ramesh" && as !== "selvi" && as !== "empty") return Response.json({ reason: "bad_request" }, { status: 400 });
   const db = await getDb();
   const id = await seedWorker(db, as, new Date());
+  // A pack the app doesn't have fails the root layout, which is how a test reaches the global error screen.
+  if (body?.pack === "missing") await db.update(workers).set({ pack: "missing" as PackId }).where(eq(workers.id, id));
   (await cookies()).set({ ...WORKER_COOKIE, value: await workerCookie(db, id) });
   return Response.json({ id });
 }

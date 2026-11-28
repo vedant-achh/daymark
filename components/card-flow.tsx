@@ -120,7 +120,7 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
   const toastWith = (title: string, type: string, timeout: number, action: { label: string; run: () => Promise<void> }) => {
     const id = toast.add({ title, type, timeout, priority: type === "error" ? "high" : "low",
       actionProps: { children: action.label, onClick: () => {
-        toast.update(id, { timeout: 0, actionProps: { children: action.label, disabled: true, "aria-busy": true } });
+        toast.update(id, { timeout: 0, actionProps: { children: action.label, "aria-disabled": true, "aria-busy": true } });
         void action.run().finally(() => toast.close(id));
       } } });
     toastId.current = id;
@@ -242,11 +242,11 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
             <hr className="dm-hr" />
             <div className="dm-confirm">
               <button type="button" className="dm-disc dm-disc-no dm-press" aria-label={t(lang, "no")}
-                disabled={pending !== null} aria-busy={pending === "cross"} onClick={() => void cross()}>
+                aria-disabled={pending !== null} aria-busy={pending === "cross"} onClick={() => void cross()}>
                 <XIcon className="dm-i" weight="bold" aria-hidden />
               </button>
               <button type="button" className="dm-disc dm-disc-yes dm-press" aria-label={t(lang, "yes")}
-                disabled={pending !== null} aria-busy={pending === "save"} onClick={() => void save()}>
+                aria-disabled={pending !== null} aria-busy={pending === "save"} onClick={() => void save()}>
                 <CheckIcon className="dm-i" weight="bold" aria-hidden />
               </button>
             </div>
@@ -256,7 +256,7 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
               <p className="dm-problem dm-center" role="alert">{failed}</p>
             )}
           </ReadbackCard>
-          <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" disabled={pending !== null} onClick={change}>
+          <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" aria-disabled={pending !== null} onClick={change}>
             {t(lang, "change")}
           </button>
         </div>

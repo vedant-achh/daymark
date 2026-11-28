@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
 // Makes a fresh worker from the seed and sets its cookie on the page, so no two tests share a record.
-export async function freshWorker(page: Page, as: "ramesh" | "selvi" | "empty") {
-  const response = await page.request.post("/api/test/worker", { data: { as } });
+export async function freshWorker(page: Page, as: "ramesh" | "selvi" | "empty", pack?: "missing") {
+  const response = await page.request.post("/api/test/worker", { data: { as, pack } });
   expect(response.status()).toBe(200);
 }
 
