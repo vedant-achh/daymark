@@ -2,8 +2,10 @@
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { CertificateIcon } from "@phosphor-icons/react/dist/ssr/Certificate";
+import { FilesIcon } from "@phosphor-icons/react/dist/ssr/Files";
 import { ListIcon } from "@phosphor-icons/react/dist/ssr/List";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/ssr/ListBullets";
+import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import Link from "next/link";
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
@@ -19,6 +21,8 @@ export function EverythingSheet({ lang, pack }: { lang: Lang; pack: PackId }) {
     { href: "/log", label: t(lang, "log"), Icon: ListBulletsIcon },
     { href: "/employers", label: t(lang, "employers", { noun: packs[pack].employerNoun[screenLang(lang)] }), Icon: UsersThreeIcon },
     { href: "/board", label: t(lang, "board"), Icon: CertificateIcon },
+    { href: "/documents", label: t(lang, "docsTitle"), Icon: FilesIcon },
+    { href: "/privacy", label: t(lang, "privTitle"), Icon: ShieldCheckIcon },
   ];
   return (
     <Drawer open={sheet.open} onOpenChange={sheet.onOpenChange}>

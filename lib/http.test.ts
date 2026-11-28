@@ -1,9 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readJsonObject } from "./http.ts";
+import { readJsonObject, sameOrigin } from "./http.ts";
 
 const post = (type: string, body: string) =>
   new Request("http://localhost/api/demo", { method: "POST", body, headers: { "content-type": type } });
+const from = (headers: Record<string, string>) =>
+  new Request("http://localhost:3000/api/documents", { method: "POST", headers });
+
+test("sameOrigin refuses another site's Origin and a cross-site fetch, and passes a request with no Origin", () => {
+  assert.equal(sameOrigin(from({ origin: "https://evil.example", host: "localhost:3000" })), false);
+  assert.equal(sameOrigin(from({ "sec-fetch-site": "cross-site" })), false);
+  assert.equal(sameOrigin(from({})), true);
+  assert.equal(sameOrigin(from({ origin: "http://localhost:3000", host: "localhost:3000" })), true);
+});
+
+test("sameOrigin refuses an Origin of null or one that isn't a URL, without throwing", () => {
+  assert.equal(sameOrigin(from({ origin: "null", host: "localhost:3000" })), false); // what a sandboxed frame sends
+  assert.equal(sameOrigin(from({ origin: "not a url", host: "localhost:3000" })), false);
+});
 
 test("readJsonObject passes a JSON object labelled application/json and refuses everything else", async () => {
   assert.deepEqual(await readJsonObject(post("application/json; charset=utf-8", '{"slug":"selvi"}')), { slug: "selvi" });

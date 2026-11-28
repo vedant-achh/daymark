@@ -1,8 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 
-// Makes a fresh worker from the seed and sets its cookie on the page, so no two tests share a record.
-export async function freshWorker(page: Page, as: "ramesh" | "selvi" | "empty", pack?: "missing") {
-  const response = await page.request.post("/api/test/worker", { data: { as, pack } });
+// Makes a fresh worker from the seed and sets its cookie on the page, so no two tests share a record. A state moves
+// the worker there after the seed.
+export async function freshWorker(page: Page, as: "ramesh" | "selvi" | "empty", pack?: "missing",
+  state?: "DL" | "BR" | "MH" | "KA" | "UP" | "TN") {
+  const response = await page.request.post("/api/test/worker", { data: { as, pack, state } });
   expect(response.status()).toBe(200);
 }
 

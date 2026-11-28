@@ -1,10 +1,16 @@
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import type { DocKind, DocModel } from "../engine/document.ts";
 import type { Verb } from "../engine/readback.ts";
 import type { EmployerKind, EntryBody, Lang, PackId, Source } from "../engine/types.ts";
 import type { Draft } from "../engine/validate.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const workerId = () => uuid("worker_id").notNull().references(() => workers.id, { onDelete: "cascade" });
+const time = (name: string) => timestamp(name, { withTimezone: true, mode: "date" }).notNull();
+type How = "tap" | "words";
+type Mode = "tap" | "voice" | "chat";
 
 export const workers = pgTable("workers", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -83,4 +89,60 @@ export const agentUsage = pgTable("agent_usage", {
 }, (t) => [
   index("agent_usage_device_at_idx").on(t.device, t.at),
   index("agent_usage_conversation_id_idx").on(t.conversationId),
+]);
+
+// The board pack's answers, one row a field. Profile data, so a save replaces the value.
+export const packAnswers = pgTable("pack_answers", {
+  workerId: workerId(),
+  field: text("field").notNull(),
+  value: text("value").notNull(),
+  updatedAt: time("updated_at"),
+}, (t) => [primaryKey({ columns: [t.workerId, t.field] })]);
+
+// A document as it was made. Never changed after it's saved, only removed.
+export const documents = pgTable("documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  kind: text("kind").$type<DocKind>().notNull(),
+  lang: text("lang").$type<Lang>().notNull(),
+  title: text("title").notNull(),
+  coversFrom: date("covers_from", { mode: "string" }),
+  coversTo: date("covers_to", { mode: "string" }),
+  lastReceipt: text("last_receipt"),
+  model: jsonb("model").$type<DocModel>().notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  // The range it covers has both ends or neither, in order (a null compare passes a check, so neither is fine).
+  check("documents_covers", sql`(${t.coversFrom} is null) = (${t.coversTo} is null) and ${t.coversFrom} <= ${t.coversTo}`),
+  check("documents_last_receipt", sql`${t.lastReceipt} ~ '^[0-9a-f]{8}$'`),
+]);
+
+// A choice made in words keeps the words.
+const wordsKept = (t: { how: AnyPgColumn; said: AnyPgColumn }) => sql`${t.how} <> 'words' or ${t.said} is not null`;
+
+// Each change to the consent, appended. The latest row is the consent as it stands.
+export const consents = pgTable("consents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  on: boolean("on").notNull(),
+  noticeVersion: text("notice_version").notNull(),
+  noticeHash: text("notice_hash").notNull(),
+  how: text("how").$type<How>().notNull(),
+  said: text("said"),
+  mode: text("mode").$type<Mode>().notNull(),
+  shown: text("shown").$type<"checked" | "translated">().notNull(),
+  at: time("at"),
+}, (t) => [check("consents_words_kept", wordsKept(t))]);
+
+// An account waiting to be deleted. The worker's row goes at deleteAfter, and the cascade takes this row with it.
+export const deletions = pgTable("deletions", {
+  workerId: workerId().primaryKey(),
+  requestedAt: time("requested_at"),
+  deleteAfter: time("delete_after"),
+  how: text("how").$type<How>().notNull(),
+  said: text("said"),
+  mode: text("mode").$type<Mode>().notNull(),
+}, (t) => [
+  check("deletions_after_request", sql`${t.deleteAfter} > ${t.requestedAt}`),
+  check("deletions_words_kept", wordsKept(t)),
 ]);
