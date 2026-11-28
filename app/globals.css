@@ -28,10 +28,12 @@
   --tint-5-bg: #ece2ff; --tint-5-fg: #554077;
   --tint-6-bg: #ffe0d2; --tint-6-fg: #743b1f;
   --shadow-sheet: 0 1px 2px rgb(18 25 38 / .06), 0 12px 32px -8px rgb(18 25 38 / .18);
+  --scrim: rgb(18 25 38 / .32);
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-16: 64px;
   --target-min: 48px; --target-primary: 64px; --target-mic: 96px;
+  --dock-h: 139px; /* the dock above the safe area: 8px padding, the 96px mic, a 4px gap, its 22px label, 8px and the 1px rule */
 
   /* shadcn names */
   --background: var(--canvas); --foreground: var(--ink);
@@ -59,6 +61,7 @@
   --tint-5-bg: #372d49; --tint-5-fg: #deceff;
   --tint-6-bg: #482a1d; --tint-6-fg: #ffcab2;
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / .3), 0 16px 40px -8px rgb(0 0 0 / .55);
+  --scrim: rgb(0 0 0 / .6);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -76,6 +79,7 @@
     --tint-5-bg: #372d49; --tint-5-fg: #deceff;
     --tint-6-bg: #482a1d; --tint-6-fg: #ffcab2;
     --shadow-sheet: 0 1px 2px rgb(0 0 0 / .3), 0 16px 40px -8px rgb(0 0 0 / .55);
+    --scrim: rgb(0 0 0 / .6);
   }
 }
 
@@ -121,7 +125,8 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  body { background: var(--background); color: var(--foreground); font-size: 18px; line-height: 1.55; }
+  /* position: relative is the drawer's fix for the iOS Safari overlay. */
+  body { position: relative; background: var(--background); color: var(--foreground); font-size: 18px; line-height: 1.55; }
   html { @apply font-sans; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .figure { font-variant-numeric: tabular-nums; font-stretch: 78%; font-weight: 700; line-height: 1; }

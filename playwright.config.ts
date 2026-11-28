@@ -8,7 +8,8 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Phone first: Chromium at 412 by 839 with touch. e2e/layout.spec.ts switches to a desktop window where it needs one.
+  projects: [{ name: "chromium", use: { ...devices["Pixel 7"] } }],
   // With no BASE_URL, start the dev server (or reuse one that is already up).
   webServer: process.env.BASE_URL
     ? undefined

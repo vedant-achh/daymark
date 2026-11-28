@@ -1,0 +1,51 @@
+import { HandCoinsIcon } from "@phosphor-icons/react/dist/ssr/HandCoins";
+import { rupees } from "@/lib/engine/money";
+import type { Balance, DayMark } from "@/lib/engine/projections";
+import type { Employer, Lang } from "@/lib/engine/types";
+import { t } from "@/lib/i18n";
+import { DayStrip } from "./day-strip";
+import { Monogram } from "./employer-chip";
+
+// An amount in figures with its word beside it, as in "₹3,700 बाकी".
+function Figure({ paise, word }: { paise: number; word: string }) {
+  return (
+    <p>
+      <span className="figure-l">{rupees(paise)}</span> <span className="body dm-2">{word}</span>
+    </p>
+  );
+}
+
+// One employer: what they owe, or that the account is settled, and their days this month. A platform shows what was
+// earned there instead, because what's owed leaves earnings out.
+export function BalanceCard({ employer, tint, balance, marks, today, lang }:
+  { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang }) {
+  const id = `employer-${employer.id}`;
+  const platform = employer.kind === "platform";
+  const owed = balance.owedPaise;
+  const settled = !platform && owed === 0;
+  const received = balance.paidPaise + balance.advancePaise;
+  const name = (
+    <div className="dm-row-h">
+      <Monogram name={employer.name} tint={tint} />
+      <h2 className="title" id={id}>{employer.name}</h2>
+    </div>
+  );
+  return (
+    <article className={settled ? "dm-card dm-card-paid" : "dm-card"} aria-labelledby={id}>
+      {settled ? <div className="dm-between">{name}<HandCoinsIcon className="dm-i dm-i-28 dm-i-paid" weight="bold" aria-hidden /></div> : name}
+      {platform ? (
+        <>
+          <Figure paise={balance.earnedPaise} word={t(lang, "earned")} />
+          <p className="dm-tag">{t(lang, "daysSoFar", { count: balance.platformDays })}</p>
+        </>
+      ) : settled ? (
+        <p className="body dm-paid dm-strong">{received > 0 ? t(lang, "settledReceived", { amount: rupees(received) }) : t(lang, "settled")}</p>
+      ) : owed > 0 ? (
+        <Figure paise={owed} word={t(lang, "owed")} />
+      ) : (
+        <Figure paise={-owed} word={t(lang, "moreThanOwed")} />
+      )}
+      <DayStrip marks={marks} today={today} lang={lang} />
+    </article>
+  );
+}

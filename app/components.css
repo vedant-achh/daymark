@@ -5,12 +5,28 @@
   .readback { text-wrap: pretty; }
   .dm-tag { font-size: 14px; line-height: 21px; color: var(--ink-2); }
   .dm-2 { color: var(--ink-2); }
+  .dm-paid { color: var(--paid); }
   .dm-num, .figure-xl, .figure-l { font-variant-numeric: tabular-nums; }
-  .figure-xl { font-stretch: 78%; }
-  .figure-l { font-stretch: 82%; }
+  /* The type scale from tokens.json. */
+  .figure-xl { font-size: 56px; line-height: 56px; font-weight: 700; font-stretch: 78%; }
+  .figure-l { font-size: 32px; line-height: 34px; font-weight: 650; font-stretch: 82%; }
+  .title { font-size: 26px; line-height: 36px; font-weight: 600; }
+  .readback { font-size: 22px; line-height: 34px; font-weight: 500; }
+  .body { font-size: 18px; line-height: 28px; font-weight: 400; }
+  .label { font-size: 15px; line-height: 22px; font-weight: 600; }
+  .dm-strong { font-weight: 600; } /* after the scale, so it wins over .body's 400 */
   .display { font-stretch: 85%; }
   .dm-row-h { display: flex; align-items: center; gap: var(--space-2); }
   .dm-between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .dm-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+
+  /* One column, phone first: centred at up to 480px, clear of the status bar and of the dock. */
+  .dm-screen { max-width: 480px; margin-inline: auto; padding-inline: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4);
+    padding-block: max(var(--space-4), env(safe-area-inset-top)) calc(var(--dock-h) + env(safe-area-inset-bottom) + var(--space-6)); }
+  .dm-home { display: flex; flex-direction: column; gap: var(--space-6); }
+  .dm-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--signal-soft); }
+  .dm-banner > .dm-btn { margin-inline-start: auto; }
+  .dm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 21px; padding: 2px var(--space-2); border-radius: 6px; background: var(--sunken); color: var(--ink); overflow-wrap: anywhere; }
 
   /* Icons: Phosphor, 24px chrome, 28 to 32px state glyphs. */
   .dm-i { width: 24px; height: 24px; fill: currentColor; flex: none; }
@@ -34,7 +50,7 @@
   .dm-btn-primary { background: var(--signal); color: var(--on-signal); }
   .dm-btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
   .dm-btn-quiet { background: transparent; color: var(--signal); }
-  .dm-btn[disabled] { background: var(--sunken); color: var(--ink-2); border-color: transparent; cursor: default; }
+  .dm-btn[disabled], .dm-btn[aria-disabled="true"] { background: var(--sunken); color: var(--ink-2); border-color: transparent; cursor: default; }
   .dm-disc { width: var(--target-primary); height: var(--target-primary); border-radius: var(--radius-pill); display: inline-grid; place-items: center; border: 1.5px solid transparent; flex: none; }
   .dm-disc-yes { background: var(--signal); color: var(--on-signal); }
   .dm-disc-no { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
@@ -45,7 +61,14 @@
   .dm-dock { display: grid; place-items: center; gap: var(--space-3); padding: var(--space-6) 0 var(--space-4); }
   .dm-mic { width: var(--target-mic); height: var(--target-mic); border-radius: var(--radius-pill); background: var(--signal); color: var(--on-signal); display: grid; place-items: center; border: 0; box-shadow: var(--shadow-sheet); }
   .dm-mic .dm-i { width: 40px; height: 40px; }
-  .dm-ringwrap { position: relative; width: 112px; height: 112px; display: grid; place-items: center; }
+  /* The dock bar: fixed at the foot, in the same centred column as the screen, above the screen and below any sheet. */
+  .dm-dockbar { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 10; max-width: 480px; margin-inline: auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: var(--space-2); padding: var(--space-2) var(--space-4) max(var(--space-2), env(safe-area-inset-bottom)); background: var(--surface); border-block-start: 1px solid var(--hairline); }
+  .dm-dock-btn { font: inherit; color: var(--ink); background: transparent; border: 0; border-radius: var(--radius-s); display: flex; flex-direction: column; align-items: center; justify-content: end; gap: var(--space-1); min-height: var(--target-primary); padding: 0 var(--space-2); text-align: center; }
+  @media (min-width: 481px) {
+    .dm-dockbar { border-inline: 1px solid var(--hairline); border-start-start-radius: var(--radius-l); border-start-end-radius: var(--radius-l); }
+  }
+  /* Inside a drawer, which brings its own surface, corners and shadow. */
+  .dm-sheet-body { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-6) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom)); }  .dm-ringwrap { position: relative; width: 112px; height: 112px; display: grid; place-items: center; }
   .dm-ringwrap svg.dm-ring { position: absolute; inset: 0; width: 112px; height: 112px; transform: rotate(-90deg); }
   .dm-ring .track { stroke: var(--surface); }
   .dm-ring .done { stroke: var(--signal); }
@@ -86,12 +109,14 @@
   .dm-chip-plain { padding-inline: var(--space-6); }
 
   /* DayStrip: one mark per day, grouped by week */
-  .dm-strip { display: flex; gap: var(--space-2); padding: 10px var(--space-3); background: var(--sunken); border-radius: var(--radius-s); width: max-content; }
+  /* A whole month is wider than a card at 360px, so its last week wraps rather than pushing the page sideways. */
+  .dm-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 10px var(--space-3); background: var(--sunken); border-radius: var(--radius-s); width: max-content; max-width: 100%; }
   .dm-week { display: flex; gap: 3px; }
   .dm-day { width: 6px; height: 28px; border-radius: 3px; background: var(--hairline); }
   .dm-day.w { background: var(--ink); }
   .dm-day.p { background: var(--paid); }
   .dm-day.t { background: transparent; box-shadow: inset 0 0 0 2px var(--signal); }
+  .dm-day.t.w { background: var(--ink); }
   .dm-day.g { background: repeating-linear-gradient(180deg, var(--gap) 0 3px, transparent 3px 6px); }
   .dm-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: 14px; line-height: 21px; color: var(--ink-2); }
   .dm-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -102,8 +127,9 @@
   /* Ledger rows */
   .dm-list { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-l); overflow: hidden; }
   .dm-lrow { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); min-height: var(--target-primary); }
-  .dm-lrow + .dm-lrow { border-block-start: 1px solid var(--hairline); }
+  .dm-lrow + .dm-lrow, .dm-list > li + li { border-block-start: 1px solid var(--hairline); }
   .dm-lrow > div { min-width: 0; }
+  .dm-lrow .dm-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dm-lrow-paid { background: var(--paid-soft); }
   .dm-amt { font-size: 18px; line-height: 28px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
   .dm-struck { text-decoration: line-through; color: var(--ink-2); font-weight: 400; margin-inline-end: var(--space-2); }
@@ -135,6 +161,7 @@
     .dm-chip[aria-pressed="true"]:hover { background: var(--signal-soft); }
     .dm-btn-quiet:hover { background: var(--signal-soft); }
     .dm-btn-primary:hover, .dm-disc-yes:hover, .dm-mic:hover { opacity: 0.9; }
+    .dm-dock-btn:hover, a.dm-lrow:hover { background: var(--sunken); }
   }
 
   @media (prefers-reduced-motion: reduce) {

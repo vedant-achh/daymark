@@ -22,6 +22,9 @@ _Avoid_: aggregator, except when quoting the board's counting rule
 **Helper**:
 A union or NGO person sitting with a worker while they use the app.
 
+**Demo worker**:
+One of the two workers the app seeds on its first start: Ramesh on the construction pack and Selvi on the gig pack. A browser with no worker of its own is shown Ramesh, and Home's demo banner switches between the two.
+
 ## The record
 
 **Record**:
