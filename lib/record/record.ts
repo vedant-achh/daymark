@@ -8,11 +8,12 @@ import { sha256Hex } from "../engine/hash.ts";
 import { carried, inEffect } from "../engine/projections.ts";
 import { readBack } from "../engine/readback.ts";
 import type { Verb } from "../engine/readback.ts";
-import { canonical } from "../engine/text.ts";
-import type { BaseBody, Entry, EntryBody, Lang, RecordView, Source } from "../engine/types.ts";
-import { dayKey, NEW_EMPLOYER, validate } from "../engine/validate.ts";
+import { asciiDigits, canonical, normalize } from "../engine/text.ts";
+import type { BaseBody, Employer, Entry, EntryBody, Lang, RecordView, Source } from "../engine/types.ts";
+import { dayKey, isPlainObject, isStorable, NEW_EMPLOYER, validate } from "../engine/validate.ts";
 import type { Draft, Problem } from "../engine/validate.ts";
-import { cardOf, entryCanonical, FIRST_PREV_HASH, readRecord, uuidShape } from "./read.ts";
+import { packs } from "../packs.ts";
+import { cardOf, entryCanonical, FIRST_PREV_HASH, getWorker, listEmployers, readRecord, uuidShape } from "./read.ts";
 
 export type Card = { id: string; status: "open" | "saved" | "crossed" | "undone"; text: string; say: string;
   hash: string; verb: Verb; numbers: number[]; draft: Draft; source: Source; createdAt: string; decidedAt: string | null };
@@ -259,5 +260,89 @@ export async function reopen(db: Db, workerId: string, cardId: string, opts: { n
     const [row] = await tx.update(cards).set({ draft, text, say, numbers, hash, lang: opts.lang }).where(eq(cards.id, card.id)).returning();
     if (!row) throw new Error(`reopen: the update of card ${card.id} returned no row`);
     return { ok: true, card: cardOf(row) };
+  });
+}
+
+// Employers are profile data, not the record: no card, no entry, and the sheet's save button is the yes.
+type Profile = Pick<Employer, "name" | "aliases" | "phone" | "site">;
+type Profiled = { ok: true; employer: Employer } | { ok: false; problems: Problem[] };
+const PROFILE_FIELDS = ["name", "aliases", "phone", "site"];
+// ponytail: 50 employers a worker, refused as bad_input with no field. A problem code of its own when one is needed.
+const MAX_EMPLOYERS = 50;
+// C0 and C1 controls and the Bidi controls, which make text show one way and read another. ZWNJ and ZWJ, which
+// Indian scripts need, are allowed.
+const HIDDEN = /[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/u;
+
+// The sheet's four fields, each trimmed. A phone or site left empty is none, and other names left out are none.
+function readProfile(input: unknown): { ok: true; profile: Profile } | { ok: false; problems: Problem[] } {
+  if (!isPlainObject(input)) return { ok: false, problems: [{ code: "bad_input" }] };
+  const problems: Problem[] = [];
+  for (const key of Object.keys(input)) {
+    if (!isStorable(key)) problems.push({ code: "bad_input" });
+    else if (!PROFILE_FIELDS.includes(key)) problems.push({ code: "bad_input", field: key });
+  }
+  // Text of 1 to `max` characters that Postgres can store and that hides nothing, or null.
+  const text = (value: unknown, max: number) => {
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim().normalize("NFC");
+    return trimmed.length >= 1 && trimmed.length <= max && isStorable(trimmed) && !HIDDEN.test(trimmed) ? trimmed : null;
+  };
+  const empty = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim() === "");
+  const { name, aliases = [], phone, site } = input;
+  const named = text(name, 60);
+  if (named === null || normalize(named) === "") problems.push({ code: "name_invalid", field: "name" });
+  const others = Array.isArray(aliases) && aliases.length <= 10 ? aliases.map((alias) => text(alias, 60)) : [null];
+  if (others.some((alias) => alias === null || normalize(alias) === "")) problems.push({ code: "bad_input", field: "aliases" });
+  const dial = typeof phone === "string" ? asciiDigits(phone).trim() : null;
+  if (!empty(phone) && (dial === null || !/^[\d+ ]{1,20}$/.test(dial) || !/\d/.test(dial))) problems.push({ code: "bad_input", field: "phone" });
+  const place = text(site, 80);
+  if (!empty(site) && place === null) problems.push({ code: "bad_input", field: "site" });
+  if (problems.length > 0 || named === null) return { ok: false, problems };
+  return { ok: true, profile: { name: named, aliases: others.filter((alias) => alias !== null),
+    phone: empty(phone) ? null : dial, site: empty(site) ? null : place } };
+}
+
+// So a new name on a card always finds one employer, no two employers answer to the same name.
+function nameTaken(others: Employer[], { name, aliases }: Profile): Problem[] {
+  const names = new Set(others.flatMap((e) => [e.name, ...e.aliases]).map(normalize));
+  const problems: Problem[] = [];
+  if (names.has(normalize(name))) problems.push({ code: "name_taken", field: "name" });
+  if (aliases.some((alias) => names.has(normalize(alias)))) problems.push({ code: "name_taken", field: "aliases" });
+  return problems;
+}
+
+const employerOf = ({ id, name, aliases, phone, site, kind }: typeof employers.$inferSelect): Employer =>
+  ({ id, name, aliases, phone, site, kind });
+
+// A new employer, of the kind the worker's pack works for.
+export async function addEmployer(db: Db, workerId: string, input: unknown): Promise<Profiled> {
+  const read = readProfile(input);
+  if (!read.ok) return read;
+  return locked(db, workerId, async (tx) => {
+    const worker = await getWorker(tx, workerId);
+    if (!worker) throw new Error(`addEmployer: no worker ${workerId}`);
+    const known = await listEmployers(tx, workerId);
+    if (known.length >= MAX_EMPLOYERS) return { ok: false, problems: [{ code: "bad_input" }] };
+    const problems = nameTaken(known, read.profile);
+    if (problems.length > 0) return { ok: false, problems };
+    const [row] = await tx.insert(employers).values({ workerId, ...read.profile, kind: packs[worker.pack].employerKind }).returning();
+    if (!row) throw new Error("addEmployer: the insert returned no row");
+    return { ok: true, employer: employerOf(row) };
+  });
+}
+
+// The sheet sends all four fields, so one left out is cleared. The employer's kind stays.
+export async function editEmployer(db: Db, workerId: string, id: string, input: unknown): Promise<Profiled> {
+  return locked(db, workerId, async (tx) => {
+    const known = uuidShape.test(id) ? await listEmployers(tx, workerId) : [];
+    if (!known.some((e) => e.id === id)) return { ok: false, problems: [{ code: "employer_unknown" }] };
+    const read = readProfile(input);
+    if (!read.ok) return read;
+    const problems = nameTaken(known.filter((e) => e.id !== id), read.profile);
+    if (problems.length > 0) return { ok: false, problems };
+    const [row] = await tx.update(employers).set(read.profile)
+      .where(and(eq(employers.id, id), eq(employers.workerId, workerId))).returning();
+    if (!row) throw new Error("editEmployer: the update returned no row");
+    return { ok: true, employer: employerOf(row) };
   });
 }
