@@ -16,7 +16,11 @@ export type ProcedureDecl = { name: ProcedureName; trigger: string; content: str
 // The agent's procedures, one file each. Sync writes those with content and skips the rest.
 export const PROCEDURES: readonly ProcedureDecl[] = [catchUp, fixMistake, moneyQuestions, unpaidWages, anythingElse,
   firstConversation, settingsAndPrivacy, settlement, firstRun, boardPack];
-// The procedures every session starts with: the four the demo uses, and fix_mistake. Preloaded, they skip the model
-// call that loads them. ElevenLabs keeps at most five loaded, and sync leaves out any that has no content yet.
-export const START_PROCEDURES: readonly ProcedureName[] = ["money_questions", "settlement", "board_pack",
-  "first_conversation", "fix_mistake"];
+// The procedures every session starts with: first_conversation, then the three the demo uses. Preloaded, they skip
+// the model call that loads them, and sync leaves out any with no content yet. ElevenLabs' Procedures page: the agent
+// keeps the five most recently started procedures, the oldest free-form ones drop out when more start, and a started
+// procedure adds its content to every turn, even one the conversation never needs. Four start, so the fifth slot is
+// free for one procedure a trigger loads, such as fix_mistake. first_conversation goes first on a guess that start
+// order decides which counts as oldest; Step 4 checks that live.
+export const START_PROCEDURES: readonly ProcedureName[] = ["first_conversation", "money_questions", "settlement",
+  "board_pack"];

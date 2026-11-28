@@ -43,3 +43,13 @@ test("each of the seven ends on the first-call rule", () => {
     assert.ok(procedure?.content.endsWith(TOOL_FIRST), name);
   }
 });
+
+// ElevenLabs keeps the five most recently started procedures, preloaded ones included.
+test("START_PROCEDURES preloads at most four, so one of the five slots stays free for a procedure its trigger loads", () => {
+  assert.ok(START_PROCEDURES.length <= 4, `${START_PROCEDURES.length} start procedures`);
+});
+
+// If start order decides which procedure is oldest, the one to drop first is the one only a conversation's start needs.
+test("first_conversation is the first start procedure", () => {
+  assert.equal(START_PROCEDURES[0], "first_conversation");
+});
