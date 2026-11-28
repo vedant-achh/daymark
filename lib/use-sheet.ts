@@ -55,7 +55,12 @@ function sync() {
   }
   if (first !== undefined) {
     if (leave === 1) window.history.replaceState(null, "", urlWith(first));
-    else window.history.pushState(null, "", urlWith(first));
+    else {
+      // A page loaded on `?sheet=` and tapped before it dropped the param: the loaded entry becomes the plain screen
+      // first, so Back from the new sheet lands on it.
+      if (loadedOnSheet && entries.length === 0 && sheetInUrl() !== null) window.history.replaceState(null, "", urlWith(null));
+      window.history.pushState(null, "", urlWith(first));
+    }
   }
   for (const name of rest) window.history.pushState(null, "", urlWith(name));
   entries = [...want];
@@ -87,9 +92,9 @@ const navigationOf = (w: Window & { navigation?: HistoryList }) => w.navigation;
 // reload this page's own sheet entries sit behind it, back to the same screen with no sheet, so going back to that one
 // leaves the screen in history once.
 function dropLoadedSheet() {
-  // A sheet opened before this ran has pushed its own param, which stays.
-  // ponytail: on a page loaded on `?sheet=` and tapped in that first moment, the loaded entry stays under the new
-  // sheet, so the first Back from it does nothing visible. Dropping it then needs a traversal under an open sheet.
+  // A sheet opened before this ran has pushed its own param, which stays, over the loaded entry `sync` made plain.
+  // ponytail: after a reload tapped in that first moment, this page's old sheet entries stay behind the plain one, so
+  // Back past it takes a step per old entry. Dropping them then needs a traversal under an open sheet.
   if (!loadedOnSheet || entries.length > 0 || sheetInUrl() === null) return;
   const navigation = navigationOf(window);
   const list = navigation?.entries() ?? [];

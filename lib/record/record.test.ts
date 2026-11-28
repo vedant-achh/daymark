@@ -4,13 +4,13 @@ import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { entries } from "../db/schema.ts";
+import { cards, entries } from "../db/schema.ts";
 import { freshDb } from "../db/testing.ts";
 import type { Answer } from "../engine/answer.ts";
 import { balances, boardDays, filterLog } from "../engine/projections.ts";
 import type { Entry, RecordView } from "../engine/types.ts";
 import type { ItemInput } from "../engine/validate.ts";
-import { confirm, cross, prepare, preview, reopen, undo } from "./record.ts";
+import { confirm, cross, make, prepare, preview, reopen, undo } from "./record.ts";
 import { readRecord, verifyChain } from "./read.ts";
 import { seedWorker } from "./seed.ts";
 
@@ -159,20 +159,116 @@ test("cross, then confirm → crossed", async (t) => {
   assert.deepEqual(view.openCards, []);
 });
 
-test("undo 14 s after the save removes the entries and boardDays drops back; undo at 16 s → too_late; undo again → not_saved", async (t) => {
+test("undo 14 s after the save removes the entries and boardDays drops back; undo at 16 s → too_late; undo again → already, with the card the first undo made again", async (t) => {
   const { db, workerId, e1 } = await start(t);
   const days = async () => boardDays(await readRecord(db, workerId), "2026-11-28").count;
   const later = (seconds: number) => new Date(now.getTime() + seconds * 1000);
   const range = await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-26", to: "2026-11-27", rate: 700 });
   assert.equal(await days(), 3);
   const undone = await undo(db, workerId, range.card.id, { now: later(14) });
-  assert.ok(undone.ok);
+  assert.ok(undone.ok && undone.outcome === "reversed", JSON.stringify(undone));
   assert.deepEqual(undone.reversed, [2, 3]);
   assert.equal(await days(), 1);
   const day = await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-28", rate: 700 });
   assert.deepEqual(await undo(db, workerId, day.card.id, { now: later(16) }), { ok: false, reason: "too_late" });
   assert.equal(await days(), 2);
-  assert.deepEqual(await undo(db, workerId, range.card.id, { now: later(15) }), { ok: false, reason: "not_saved" });
+  // A repeat Undo, as after a lost reply, answers as done, with the card the first one made again.
+  const repeat = await undo(db, workerId, range.card.id, { now: later(15) });
+  assert.ok(repeat.ok && repeat.outcome === "already", JSON.stringify(repeat));
+  assert.equal(repeat.card?.id, undone.card?.id);
+  assert.equal(await days(), 2);
+});
+
+// The answer when an Undo would bring back a day that is in effect again: nothing is appended, and the card stays saved.
+const dayTaken = (seq: number) => ({ ok: false, reason: "day_taken", problems: [{ code: "duplicate", field: "date", seq }] });
+const statusOf = async (db: Db, cardId: string) =>
+  (await db.select({ status: cards.status }).from(cards).where(eq(cards.id, cardId)))[0]?.status;
+
+test("undo of a removal after the day was saved again → day_taken: nothing is appended, the card stays saved, and owed counts the day once", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const owed = async () => balances(await readRecord(db, workerId)).byEmployer.find((b) => b.employerId === e1)?.owedPaise;
+  const [day] = (await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-23", rate: 700 })).saved;
+  assert.ok(day);
+  const removal = await save(db, workerId, { kind: "removal", of: day.seq, reason: "गलत दिन" });
+  const [again] = (await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-23", rate: 700 })).saved;
+  assert.ok(again);
+  const before = (await readRecord(db, workerId)).entries.length;
+  assert.deepEqual(await undo(db, workerId, removal.card.id, { now: new Date(now.getTime() + 7_000) }), dayTaken(again.seq));
+  assert.equal((await readRecord(db, workerId)).entries.length, before);
+  assert.equal(await statusOf(db, removal.card.id), "saved");
+  assert.equal(await owed(), 70000 + 70000);
+});
+
+test("make crosses the card it replaces in the same step, a retried make returns the same open card, and a replaced card saved meanwhile makes nothing", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const at = (rate: number) => ({ items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-27", rate }] });
+  const first = await make(db, workerId, at(700), { now, ...hand });
+  assert.ok(first.ok);
+  const second = await make(db, workerId, at(750), { now, ...hand, replaces: first.card.id });
+  assert.ok(second.ok);
+  assert.equal(await statusOf(db, first.card.id), "crossed");
+  const retried = await make(db, workerId, at(750), { now, ...hand, replaces: first.card.id });
+  assert.ok(retried.ok && retried.card.id === second.card.id, JSON.stringify(retried));
+  assert.deepEqual((await readRecord(db, workerId)).openCards.map((c) => c.id), [second.card.id]);
+  assert.ok((await confirm(db, workerId, { cardId: second.card.id, hash: second.card.hash }, { now })).ok);
+  assert.deepEqual(await make(db, workerId, at(800), { now, ...hand, replaces: second.card.id }), { ok: false, reason: "replaced_saved" });
+  assert.deepEqual((await readRecord(db, workerId)).openCards, []);
+});
+
+test("make refuses a 21st waiting card → too_many_waiting, before it compares the open cards", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const at = (rate: number) => ({ items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-27", rate }] });
+  for (let rate = 700; rate < 720; rate += 1) assert.ok((await make(db, workerId, at(rate), { now, ...hand })).ok);
+  const refused = { ok: false, problems: [{ code: "too_many_waiting" }] };
+  assert.deepEqual(await make(db, workerId, at(720), { now, ...hand }), refused);
+  // Even the input of a card already waiting is refused, so a worker at the cap costs no comparison.
+  assert.deepEqual(await make(db, workerId, at(700), { now, ...hand }), refused);
+});
+
+test("reopen of a waiting card the record now refuses → its problems, and the card is crossed so the next one comes up", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const older = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-27", rate: 700 }] }, { now, ...hand });
+  assert.ok(older.ok);
+  const [taken] = (await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-27", rate: 750 })).saved;
+  assert.ok(taken);
+  assert.deepEqual(await reopen(db, workerId, older.card.id, { now, lang: "hi" }),
+    { ok: false, problems: [{ code: "duplicate", item: 0, field: "date", seq: taken.seq }] });
+  assert.equal(await statusOf(db, older.card.id), "crossed");
+});
+
+test("undo of a card whose only entry a later card fixed → nothing_to_undo, and the card stays saved", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const made = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-23", rate: 700 }] }, { now, ...hand });
+  assert.ok(made.ok);
+  const done = await confirm(db, workerId, { cardId: made.card.id, hash: made.card.hash }, { now });
+  assert.ok(done.ok && done.saved[0]);
+  await save(db, workerId, { kind: "fix", of: done.saved[0].seq, item: { kind: "work", employer: { id: e1 }, date: "2026-11-23", part: "half" } }, new Date(now.getTime() + 3_000));
+  assert.deepEqual(await undo(db, workerId, made.card.id, { now: new Date(now.getTime() + 6_000) }), { ok: false, reason: "nothing_to_undo" });
+  assert.equal(await statusOf(db, made.card.id), "saved");
+});
+
+test("undo of a fix that moved a day, after the old day was saved again → day_taken", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const [day] = (await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-23", rate: 700 })).saved;
+  assert.ok(day);
+  const fix = await save(db, workerId, { kind: "fix", of: day.seq, item: { kind: "work", employer: { id: e1 }, date: "2026-11-24" } });
+  const [again] = (await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-23", rate: 700 })).saved;
+  assert.ok(again);
+  assert.deepEqual(await undo(db, workerId, fix.card.id, { now: new Date(now.getTime() + 7_000) }), dayTaken(again.seq));
+  assert.equal(await statusOf(db, fix.card.id), "saved");
+});
+
+test("undo of a fix that moved a day to another employer, after the old day was saved again → day_taken", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  await save(db, workerId, { kind: "work", employer: { newName: "गुप्ता जी" }, date: "2026-11-03", rate: 600 });
+  const e2 = (await readRecord(db, workerId)).employers.find((e) => e.id !== e1)?.id;
+  assert.ok(e2);
+  const [day] = (await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-23", rate: 700 })).saved;
+  assert.ok(day);
+  const fix = await save(db, workerId, { kind: "fix", of: day.seq, item: { kind: "work", employer: { id: e2 }, date: "2026-11-23" } });
+  const [again] = (await save(db, workerId, { kind: "work", employer: { id: e1 }, date: "2026-11-23", rate: 700 })).saved;
+  assert.ok(again);
+  assert.deepEqual(await undo(db, workerId, fix.card.id, { now: new Date(now.getTime() + 7_000) }), dayTaken(again.seq));
 });
 
 // A full day at e1 on 9 Nov, saved that evening, and a card fixing it to a half day 19 days later.
@@ -397,7 +493,7 @@ test("undo leaves a day a later card fixed, and makes no card when the range wou
   await save(db, workerId, { kind: "fix", of: first.seq, item: { kind: "work", employer: { id: e1 }, date: "2026-11-26", part: "half" } }, fixAt);
   const before = (await readRecord(db, workerId)).entries.length;
   const undoAt = new Date(now.getTime() + 6_000);
-  assert.deepEqual(await undo(db, workerId, range.card.id, { now: undoAt }), { ok: true, reversed: [second.seq] });
+  assert.deepEqual(await undo(db, workerId, range.card.id, { now: undoAt }), { ok: true, outcome: "reversed", reversed: [second.seq] });
   assert.deepEqual(await confirm(db, workerId, { cardId: range.card.id, hash: range.card.hash }, { now: undoAt }), { ok: false, reason: "undone" });
   const appended = (await readRecord(db, workerId)).entries.slice(before);
   assert.deepEqual(appended.map((e) => ({ body: e.body, ...provenanceOf(e) })), [{ body: { kind: "removal", of: second.seq, reason: "undone" },

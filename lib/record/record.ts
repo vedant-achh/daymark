@@ -10,7 +10,7 @@ import { readBack } from "../engine/readback.ts";
 import type { Verb } from "../engine/readback.ts";
 import { canonical } from "../engine/text.ts";
 import type { BaseBody, Entry, EntryBody, Lang, RecordView, Source } from "../engine/types.ts";
-import { NEW_EMPLOYER, validate } from "../engine/validate.ts";
+import { dayKey, NEW_EMPLOYER, validate } from "../engine/validate.ts";
 import type { Draft, Problem } from "../engine/validate.ts";
 import { cardOf, entryCanonical, FIRST_PREV_HASH, readRecord, uuidShape } from "./read.ts";
 
@@ -87,8 +87,26 @@ export async function preview(db: Db, workerId: string, input: unknown, now: Dat
   return made.ok ? { ok: true, text: made.text, say: made.say, draft: made.draft } : made;
 }
 
-export async function prepare(db: Db, workerId: string, input: unknown,
-  opts: { now: Date; source: Source; lang: Lang; conversationId?: string; transcript?: string }):
+type Making = { now: Date; source: Source; lang: Lang; conversationId?: string; transcript?: string };
+
+// Hand entry's आगे. One locked step crosses the card this one replaces and makes the new one. A replaced card that was
+// saved meanwhile makes nothing, and a retried आगे gets back the open card its input already made.
+export async function make(db: Db, workerId: string, input: unknown, opts: Making & { replaces?: string }):
+  Promise<{ ok: true; card: Card } | { ok: false; problems: Problem[] } | { ok: false; reason: "replaced_saved" }> {
+  return locked(db, workerId, async (tx) => {
+    const old = opts.replaces === undefined ? undefined : await cardRow(tx, workerId, opts.replaces);
+    if (old?.status === "saved") return { ok: false, reason: "replaced_saved" };
+    if (old?.status === "open") await tx.update(cards).set({ status: "crossed", decidedAt: opts.now }).where(eq(cards.id, old.id));
+    // ponytail: a retry is matched by its input among the open cards; a request id column would tie it to one form.
+    const open = await tx.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open")));
+    // A worker holds at most 20 waiting cards, so the comparison below stays small and the record can't be filled.
+    if (open.length >= 20) return { ok: false, problems: [{ code: "too_many_waiting" }] };
+    const twin = open.find((c) => canonical(c.draft.input) === canonical(input));
+    return twin ? { ok: true, card: cardOf(twin) } : prepare(tx, workerId, input, opts);
+  });
+}
+
+export async function prepare(db: Db, workerId: string, input: unknown, opts: Making):
   Promise<{ ok: true; card: Card } | { ok: false; problems: Problem[] }> {
   const made = draftCard(await readRecord(db, workerId), input, opts.now, opts.lang);
   if (!made.ok) return made;
@@ -148,11 +166,24 @@ export async function confirm(db: Db, workerId: string,
   });
 }
 
-export async function undo(db: Db, workerId: string, cardId: string, opts: { now: Date }):
-  Promise<{ ok: true; reversed: number[]; card?: Card } | { ok: false; reason: "not_found" | "not_saved" | "too_late" }> {
+// Undo's answers: reversed; already, for a repeat Undo of the same card; day_taken, when a day it would bring back is
+// in effect again; too_late, once UNDO_MS has passed; and nothing_to_undo, when later cards changed all of it.
+export type UndoReply = { ok: true; outcome: "reversed" | "already"; reversed: number[]; card?: Card }
+  | { ok: false; reason: "not_found" | "not_saved" | "too_late" | "nothing_to_undo" }
+  | { ok: false; reason: "day_taken"; problems: Problem[] };
+
+export async function undo(db: Db, workerId: string, cardId: string, opts: { now: Date }): Promise<UndoReply> {
   return locked(db, workerId, async (tx) => {
     const card = await cardRow(tx, workerId, cardId);
     if (!card) return { ok: false, reason: "not_found" };
+    if (card.status === "undone" && card.decidedAt) {
+      // A repeat Undo, as after a lost reply, answers as done, with the card the first one made again if it still
+      // waits. That card was made at the Undo's own time.
+      // ponytail: found by its createdAt; a column naming the undone card would make the link exact.
+      const [again] = await tx.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open"),
+        eq(cards.createdAt, card.decidedAt)));
+      return { ok: true, outcome: "already", reversed: [], ...(again ? { card: cardOf(again) } : {}) };
+    }
     if (card.status !== "saved") return { ok: false, reason: "not_saved" };
     if (!card.decidedAt) throw new Error(`undo: saved card ${card.id} has no decidedAt`);
     if (opts.now.getTime() > card.decidedAt.getTime() + UNDO_MS) return { ok: false, reason: "too_late" };
@@ -169,12 +200,24 @@ export async function undo(db: Db, workerId: string, cardId: string, opts: { now
       return { body: { kind: "fix", of: e.seq, body }, lateByDays: replaced.lateByDays };
     };
     // A base entry or fix that a later card has fixed or removed is left as it is.
-    // ponytail: undo doesn't run validate, so if a second entry for a removed day is saved inside those 15 seconds,
-    // undoing the removal leaves two. Add a duplicate check here if that ever happens.
     const toReverse = view.entries.filter((e) => e.cardId === card.id && (e.body.kind === "removal" || live.has(e.seq)));
+    const reversed = toReverse.map((e) => e.seq);
+    // Later cards fixed or removed all of it, so there is nothing to take back, and the card stays saved.
+    if (reversed.length === 0) return { ok: false, reason: "nothing_to_undo" };
+    // Undoing a removal brings back the entry it removed, and undoing a fix the details it replaced. Neither may put a
+    // day in effect twice, counted as validate counts it, leaving out the entries this Undo reverses.
+    const taken = new Map(inEffect(view.entries).flatMap(({ seq, body }) => !reversed.includes(seq)
+      && (body.kind === "work" || body.kind === "platform_day")
+      ? [[dayKey(body.employerId, body.date, body.kind === "work" ? body.person : undefined), seq] as const] : []));
+    for (const e of toReverse) {
+      const back = e.body.kind === "removal" || e.body.kind === "fix" ? bySeq.get(e.body.of) : undefined;
+      const body = back && carried(back.body);
+      if (body?.kind !== "work" && body?.kind !== "platform_day") continue;
+      const seq = taken.get(dayKey(body.employerId, body.date, body.kind === "work" ? body.person : undefined));
+      if (seq !== undefined) return { ok: false, reason: "day_taken", problems: [{ code: "duplicate", field: "date", seq }] };
+    }
     const reversals = await append(tx, card, view.entries.at(-1), toReverse.map(reversal), opts.now, opts.now);
     await tx.update(cards).set({ status: "undone", decidedAt: opts.now }).where(eq(cards.id, card.id));
-    const reversed = toReverse.map((e) => e.seq);
     // An undone card goes back to waiting: the same input makes a new open card against the record as it now stands,
     // so a wrong undo costs one more tick. Input the record now refuses makes no card. A fix is alone on its card,
     // and the entry it named is no longer in effect, so the card made again names the fix this undo appended.
@@ -182,7 +225,7 @@ export async function undo(db: Db, workerId: string, cardId: string, opts: { now
     const input = { items: card.draft.input.items.map((item) => (item.kind === "fix" && restoring ? { ...item, of: restoring.seq } : item)) };
     const again = await prepare(tx, workerId, input, { now: opts.now, source: card.source, lang: card.lang,
       conversationId: card.conversationId ?? undefined, transcript: card.transcript ?? undefined });
-    return again.ok ? { ok: true, reversed, card: again.card } : { ok: true, reversed };
+    return { ok: true, outcome: "reversed", reversed, ...(again.ok ? { card: again.card } : {}) };
   });
 }
 
@@ -204,7 +247,12 @@ export async function reopen(db: Db, workerId: string, cardId: string, opts: { n
     if (!card) return { ok: false, reason: "not_found" };
     if (card.status !== "open") return { ok: false, reason: "not_open" };
     const made = draftCard(await readRecord(tx, workerId), card.draft.input, opts.now, opts.lang);
-    if (!made.ok) return made;
+    if (!made.ok) {
+      // Input the record now refuses, such as a day saved since, can never be saved, so the card is crossed and the
+      // next waiting card comes up. Cards aren't the record, so nothing is lost.
+      await tx.update(cards).set({ status: "crossed", decidedAt: opts.now }).where(eq(cards.id, card.id));
+      return made;
+    }
     if (made.hash === card.hash) return { ok: true, card: cardOf(card) };
     // Cards aren't the record, so the card is rewritten in place. Its lang goes with its text, so confirm reads it the same way.
     const { draft, text, say, numbers, hash } = made;

@@ -1,5 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-import { freshWorker } from "./helpers";
+import { freshWorker, openTodayCard, TODAY_CARD } from "./helpers";
 
 // Nothing reaches past either side of the window. Fixed and portalled elements, the dock and the sheets, don't widen
 // the page's scroll area, so every element is measured as well as the page.
@@ -56,6 +56,21 @@ test.describe("at 360 by 800", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "सब कुछ" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("hand entry, the card over it and the saved toast don't scroll sideways", async ({ page }) => {
+    await freshWorker(page, "ramesh");
+    await page.goto("/");
+    const { form, card } = await openTodayCard(page);
+    await expect(form).toBeAttached();
+    await expectNoSidewaysScroll(page);
+    await page.goBack();
+    await expect(card).toBeHidden();
+    await expectNoSidewaysScroll(page);
+    await form.getByRole("button", { name: "आगे" }).click();
+    await page.getByRole("dialog", { name: TODAY_CARD }).getByRole("button", { name: "सही" }).click();
+    await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
     await expectNoSidewaysScroll(page);
   });
 

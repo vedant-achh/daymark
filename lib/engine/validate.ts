@@ -22,11 +22,14 @@ export type Draft = { input: CardInput; bodies: EntryBody[]; newEmployer: { name
 export type ProblemCode = "bad_input" | "too_many_items" | "mixed_fix" | "date_invalid" | "future_date"
   | "range_reversed" | "range_too_long" | "rate_required" | "rate_out_of_range" | "amount_invalid"
   | "amount_out_of_range" | "hours_out_of_range" | "employer_unknown" | "name_invalid" | "kind_not_in_pack"
-  | "duplicate" | "not_in_effect" | "reason_required" | "name_taken"; // name_taken: Task 12's employer limits
+  | "duplicate" | "not_in_effect" | "reason_required" | "name_taken" // name_taken: Task 12's employer limits
+  | "too_many_days" | "too_many_waiting" | "transcript_too_long" | "conversation_id_invalid";
 export type Problem = { code: ProblemCode; item?: number; field?: string; seq?: number };
 
 const MAX_ITEMS = 8;
 const MAX_RANGE_DAYS = 31;
+// Day bodies on one card: a month at two employers.
+const MAX_DAYS = 62;
 const MAX_HOURS = 16;
 // Rupee limits for each money field.
 const LIMITS = { rate: [100, 5_000], overtime: [1, 5_000], earned: [1, 20_000], amount: [1, 5_00_000] } as const;
@@ -53,6 +56,15 @@ const isAbsent = (raw: Record<string, unknown>, key: string) => {
 };
 // Text Postgres can store in a text or jsonb column, which takes neither U+0000 nor an unpaired surrogate.
 export const isStorable = (text: string) => text.isWellFormed() && !text.includes("\u0000");
+// What a card carries beside its items, from the agent: its conversation id, at most 128 printable ASCII characters,
+// and what it heard, at most 2,000 characters. Each has a cap, so one request can't fill the record.
+export function metaProblems(conversationId: string | undefined, transcript: string | undefined): Problem[] {
+  const problems: Problem[] = [];
+  if (transcript !== undefined && transcript.length > 2_000) problems.push({ code: "transcript_too_long", field: "transcript" });
+  if (conversationId !== undefined && !/^[!-~]{1,128}$/.test(conversationId))
+    problems.push({ code: "conversation_id_invalid", field: "conversationId" });
+  return problems;
+}
 // An object such as JSON.parse returns: not null, and not an array.
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -69,7 +81,7 @@ export function datesOf(item: { date: string; to?: unknown }): string[] {
 }
 
 // A day of work is one employer, date and person; no person is the worker's own day.
-const dayKey = (employerId: string, date: string, person: string | undefined) =>
+export const dayKey = (employerId: string, date: string, person: string | undefined) =>
   JSON.stringify([employerId, date, person === undefined ? null : normalize(person)]);
 
 // Whether two days are the same person's. No person matches no person.
@@ -255,6 +267,7 @@ export function validate(input: unknown, view: RecordView, now: Date):
     if (body) bodies.push({ kind: "fix", of: replaced.seq, body });
   });
 
+  if (bodies.filter((b) => b.kind === "work" || b.kind === "platform_day").length > MAX_DAYS) problems.push({ code: "too_many_days" });
   if (problems.length > 0) return { ok: false, problems };
   const dates = bodies.flatMap((b) => (b.kind === "fix" ? [b.body.date] : b.kind === "removal" ? [] : [b.date])).sort();
   const [earliest] = dates;

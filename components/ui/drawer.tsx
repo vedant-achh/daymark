@@ -142,6 +142,8 @@ function DrawerContent({
             "data-ending-style:transform-(--closed-transform) data-ending-style:opacity-[0.9999] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*240ms)] data-nested-drawer-swiping:duration-0 data-ending-style:data-nested-drawer-swiping:duration-[calc(var(--drawer-swipe-strength)*240ms)] data-starting-style:transform-(--closed-transform) data-swiping:duration-0 data-ending-style:data-swiping:duration-[calc(var(--drawer-swipe-strength)*240ms)]",
             // Reduced motion: a crossfade in place of the slide.
             "motion-reduce:data-starting-style:transform-none motion-reduce:data-starting-style:opacity-0 motion-reduce:data-ending-style:transform-none motion-reduce:data-ending-style:opacity-0",
+        // Reduced motion: the sheet under a card keeps its place, size and brightness, and only the crossfade is left, short.
+        "motion-reduce:[--stack-step:0] motion-reduce:[--peek:0px] motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:data-nested-drawer-open:brightness-100 motion-reduce:data-[swipe-axis=y]:data-nested-drawer-open:h-(--drawer-content-height)",
             // Axis: y. One centred column, as wide as the app's.
             "data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=y]:mx-auto data-[swipe-axis=y]:max-w-120 data-[swipe-axis=y]:data-nested-drawer-open:h-(--stack-height)",
             // Axis: x.

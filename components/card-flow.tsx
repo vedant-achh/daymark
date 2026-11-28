@@ -9,20 +9,40 @@ import { toast } from "@/components/ui/toast";
 import type { Lang } from "@/lib/engine/types";
 import type { Problem } from "@/lib/engine/validate";
 import { LOCALE, problemLine, screenLang, t } from "@/lib/i18n";
+import type * as record from "@/lib/record/record";
 import type { Card } from "@/lib/record/record";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
 import { ReadbackCard } from "./readback-card";
 
+// What a card route answers: the record function's reply without `ok`, which the status carries, so each field is
+// optional. A route also answers a malformed request with `bad_request`.
+type Fields<R> = { [K in R extends unknown ? Exclude<keyof R, "ok"> : never]?: R extends unknown ? K extends keyof R ? R[K] : never : never };
+type Reply<F extends (...args: never[]) => Promise<unknown>> =
+  { status: number; data: Fields<Awaited<ReturnType<F>> | { ok: false; reason: "bad_request" }> } | null;
+
 // A POST to a card route, `/api/cards` and the paths under it. Null when the network failed or the call was aborted.
-export async function postCard<T>(path: string, body: string | object, signal?: AbortSignal): Promise<{ status: number; data: T } | null> {
+// A body that isn't JSON, such as a server's error page, comes back empty with its status.
+async function post<F extends (...args: never[]) => Promise<unknown>>(path: string, body: string | object,
+  signal?: AbortSignal): Promise<Reply<F>> {
   try {
     const response = await fetch(`/api/cards${path}`, { method: "POST", headers: { "content-type": "application/json" },
       body: typeof body === "string" ? body : JSON.stringify(body), signal });
-    return { status: response.status, data: await response.json() };
+    const data: unknown = await response.json().catch(() => ({}));
+    return { status: response.status, data: typeof data === "object" && data !== null ? data : {} };
   } catch {
     return null;
   }
 }
+
+// One function for each card route, with the answer the route gives. Nothing else knows the transport.
+export const cards = {
+  preview: (body: string, signal: AbortSignal) => post<typeof record.preview>("?preview=1", body, signal),
+  make: (body: string | object) => post<typeof record.make>("", body),
+  confirm: (cardId: string, hash: string) => post<typeof record.confirm>("/confirm", { cardId, hash }),
+  reopen: (cardId: string) => post<typeof record.reopen>("/reopen", { cardId }),
+  cross: (cardId: string) => post<typeof record.cross>("/cross", { cardId }),
+  undo: (cardId: string) => post<typeof record.undo>("/undo", { cardId }),
+};
 
 // How a card's sheet closed: saved by the tick, crossed, sent back to its form by बदलें, or closed without an answer.
 export type Closed = "saved" | "crossed" | "changed" | "dismissed";
@@ -37,10 +57,14 @@ const hasVoice = (bcp47: string) => {
   const language = bcp47.slice(0, 2);
   return "speechSynthesis" in window && speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(language));
 };
-function speak(text: string, bcp47: string) {
+function speak(text: string, bcp47: string, onFail: () => void) {
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = bcp47;
+  // A cancel, from new words or the sheet closing, isn't a failure.
+  utterance.onerror = (event) => {
+    if (event.error !== "canceled" && event.error !== "interrupted") onFail();
+  };
   speechSynthesis.speak(utterance);
 }
 
@@ -52,10 +76,13 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
   const refresh = useRefresh();
   // The card on screen. A stale card comes back rewritten, and Undo brings back a new one.
   const [shown, setShown] = useState(card);
-  const [saving, setSaving] = useState(false);
+  // The button whose answer the card waits for. Nothing shows as done before the server says so.
+  const [pending, setPending] = useState<"save" | "cross" | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [speechFailed, setSpeechFailed] = useState(false);
   // Set at once on a tap, so a second tap in the same frame is ignored.
   const busy = useRef(false);
+  const undoing = useRef(false);
   const closedBy = useRef<Closed | null>(null);
   const toastId = useRef<string | null>(null);
   // Phase 1 reads every card in Hindi or English, Tamil included, so it is spoken in the language it's written in.
@@ -79,7 +106,7 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
   // The card is read out as it opens, and again when its words change.
   useEffect(() => {
     if (!sheet.open || !voice) return;
-    speak(shown.say, voiceLang);
+    speak(shown.say, voiceLang, () => setSpeechFailed(true));
     return () => speechSynthesis.cancel();
   }, [sheet.open, voice, shown.say, voiceLang]);
 
@@ -89,23 +116,34 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
     onClosed(how, shown);
   };
 
-  // A toast with one button, which closes the toast as it runs.
-  const toastWith = (title: string, type: string, timeout: number, action: { label: string; run: () => void }) => {
+  // A toast with one button. The button shows it's working until its answer comes, and then the toast goes.
+  const toastWith = (title: string, type: string, timeout: number, action: { label: string; run: () => Promise<void> }) => {
     const id = toast.add({ title, type, timeout, priority: type === "error" ? "high" : "low",
-      actionProps: { children: action.label, onClick: () => { toast.close(id); action.run(); } } });
+      actionProps: { children: action.label, onClick: () => {
+        toast.update(id, { timeout: 0, actionProps: { children: action.label, disabled: true, "aria-busy": true } });
+        void action.run().finally(() => toast.close(id));
+      } } });
     toastId.current = id;
   };
 
   const undo = async (saved: Card) => {
-    const response = await postCard<{ card?: Card }>("/undo", { cardId: saved.id });
-    // A 409 is the server's answer, such as Undo's time having run out, and asking again can't change it. With no
-    // button to wait for, the toast goes after the usual time.
+    if (undoing.current) return;
+    undoing.current = true;
+    const response = await cards.undo(saved.id);
+    undoing.current = false;
+    // The toast whose Undo was tapped goes as its answer comes, before any card opens.
+    if (toastId.current !== null) toast.close(toastId.current);
+    // A 409 is the server's answer, such as Undo's time having run out or the day having been saved again, and asking
+    // again can't change it. With no button to wait for, the toast goes after the usual time, and Home renders the
+    // record as the server holds it.
     if (response?.status === 409) {
-      toastId.current = toast.add({ title: t(lang, "undoClosed"), type: "error", priority: "high" });
+      const title = t(lang, response.data.reason === "day_taken" ? "undoDayTaken" : "undoClosed");
+      toastId.current = toast.add({ title, type: "error", priority: "high" });
+      refresh();
       return;
     }
     if (response?.status !== 200) {
-      toastWith(t(lang, "notUndone"), "error", 0, { label: t(lang, "undo"), run: () => void undo(saved) });
+      toastWith(t(lang, "notUndone"), "error", 0, { label: t(lang, "undo"), run: () => undo(saved) });
       return;
     }
     toastId.current = toast.add({ title: t(lang, "undone"), type: "undone" });
@@ -120,38 +158,57 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
     sheet.show(null);
   };
 
+  // The first problem the record named, in the worker's words, or the line a card no longer waiting gets.
+  const answered = (problems: Problem[] | undefined) => {
+    refresh();
+    return problems?.[0] ? problemLine(lang, problems[0].code) : t(lang, "cardAnswered");
+  };
+
   const save = async () => {
     if (busy.current) return;
     busy.current = true;
-    setSaving(true);
+    setPending("save");
     setFailed(null);
-    const response = await postCard<{ reason?: string }>("/confirm", { cardId: shown.id, hash: shown.hash });
+    const response = await cards.confirm(shown.id, shown.hash);
     if (response?.status === 200) {
-      setSaving(false);
+      setPending(null);
       close("saved");
       refresh();
       const saved = shown;
-      toastWith(t(lang, "saved"), "saved", 8000, { label: t(lang, "undo"), run: () => void undo(saved) });
+      toastWith(t(lang, "saved"), "saved", 8000, { label: t(lang, "undo"), run: () => undo(saved) });
       return;
     }
     // The record moved on since the card was made, so the card is made again from the same input, to be checked again.
+    // A card whose words changed says so. Input the record now refuses gets its problem, and the server has crossed it.
     if (response?.status === 409 && response.data.reason === "stale") {
-      const again = await postCard<{ card?: Card; problems?: Problem[] }>("/reopen", { cardId: shown.id });
-      const [problem] = again?.status === 422 ? again.data.problems ?? [] : [];
-      if (again?.status === 200 && again.data.card) setShown(again.data.card);
-      else setFailed(problem ? problemLine(lang, problem.code) : t(lang, "notSaved"));
+      const again = await cards.reopen(shown.id);
+      if (again?.status === 200 && again.data.card) {
+        if (again.data.card.hash !== shown.hash) setFailed(t(lang, "cardRemade"));
+        setShown(again.data.card);
+      } else if (again?.status === 422 || again?.status === 409) setFailed(answered(again.data.problems));
+      else setFailed(t(lang, "notSaved"));
+    } else if (response?.status === 409) {
+      // Asking again can't change these: input the record refuses, or a card already crossed, undone or gone.
+      setFailed(answered(response.data.problems));
     } else {
       setFailed(t(lang, "notSaved"));
     }
     busy.current = false;
-    setSaving(false);
+    setPending(null);
   };
 
-  const cross = () => {
+  // The card leaves the screen only once the server has crossed it, so a card it saved never looks discarded.
+  const cross = async () => {
     if (busy.current) return;
-    // Home renders again once the card is crossed, so a banner that listed it lets it go.
-    void postCard("/cross", { cardId: shown.id }).then(refresh);
-    close("crossed");
+    busy.current = true;
+    setPending("cross");
+    setFailed(null);
+    const response = await cards.cross(shown.id);
+    busy.current = false;
+    setPending(null);
+    if (response?.status === 200) close("crossed");
+    else if (response?.status === 409) setFailed(answered(undefined));
+    else setFailed(t(lang, "notSent"));
   };
 
   const change = () => {
@@ -162,8 +219,9 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
   return (
     <Drawer open={sheet.open} onOpenChange={sheet.onOpenChange}
       onOpenChangeComplete={(open) => {
-        // A card closed with no answer, or sent back by बदलें, still waits, so Home renders again to list it.
-        if (open || closedBy.current === "saved" || closedBy.current === "crossed") return;
+        // A card closed with no answer, or sent back by बदलें, still waits, so Home renders again to list it. A crossed
+        // card doesn't, so Home renders again to drop it from the banner.
+        if (open || closedBy.current === "saved") return;
         refresh();
         if (closedBy.current === null) onClosed("dismissed", shown);
       }}>
@@ -172,29 +230,33 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
           <span className="dm-grab" aria-hidden="true" />
           <ReadbackCard card={shown} lang={lang} Title={DrawerTitle}>
             {voice && (
-              <button type="button" className="dm-btn dm-btn-quiet dm-press dm-self-start" onClick={() => speak(shown.say, voiceLang)}>
+              <button type="button" className="dm-btn dm-btn-quiet dm-press dm-self-start" onClick={() => {
+                setSpeechFailed(false);
+                speak(shown.say, voiceLang, () => setSpeechFailed(true));
+              }}>
                 <SpeakerHighIcon className="dm-i" weight="bold" aria-hidden />
                 {t(lang, "hearAgain")}
               </button>
             )}
+            {speechFailed && <p className="dm-note" role="status">{t(lang, "voiceFailed")}</p>}
             <hr className="dm-hr" />
             <div className="dm-confirm">
               <button type="button" className="dm-disc dm-disc-no dm-press" aria-label={t(lang, "no")}
-                aria-disabled={saving} onClick={cross}>
+                disabled={pending !== null} aria-busy={pending === "cross"} onClick={() => void cross()}>
                 <XIcon className="dm-i" weight="bold" aria-hidden />
               </button>
               <button type="button" className="dm-disc dm-disc-yes dm-press" aria-label={t(lang, "yes")}
-                aria-disabled={saving} onClick={() => void save()}>
+                disabled={pending !== null} aria-busy={pending === "save"} onClick={() => void save()}>
                 <CheckIcon className="dm-i" weight="bold" aria-hidden />
               </button>
             </div>
             {failed === null ? (
-              <p className="dm-note dm-center" role="status">{t(lang, saving ? "saving" : "tapToSave")}</p>
+              <p className="dm-note dm-center" role="status">{t(lang, pending === "save" ? "saving" : "tapToSave")}</p>
             ) : (
               <p className="dm-problem dm-center" role="alert">{failed}</p>
             )}
           </ReadbackCard>
-          <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" aria-disabled={saving} onClick={change}>
+          <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" disabled={pending !== null} onClick={change}>
             {t(lang, "change")}
           </button>
         </div>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NEW_EMPLOYER, datesOf, validate } from "./validate.ts";
+import { NEW_EMPLOYER, datesOf, metaProblems, validate } from "./validate.ts";
 import type { Draft, Problem } from "./validate.ts";
 import { entry, now, ramesh, selvi } from "./fixture.ts";
 
@@ -28,6 +28,25 @@ test("a range expands with one rate", () => {
     ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28"]);
   assert.ok(draft.bodies.every((b) => b.kind === "work" && b.ratePaise === 70000 && b.part === "full"));
   assert.deepEqual(draft.remembered, []);
+});
+
+test("62 day bodies on one card, a month at two employers' worth, are fine; 63 → too_many_days", () => {
+  const range = (person: string, to: string) => ({ kind: "work", employer: { id: "e2" }, date: "2026-10-01", to, rate: 700, person });
+  assert.equal(draftOf([range("a", "2026-10-31"), range("b", "2026-10-31")]).bodies.length, 62);
+  assert.deepEqual(problemsOf({ items: [range("a", "2026-10-21"), range("b", "2026-10-21"), range("c", "2026-10-21")] }),
+    [{ code: "too_many_days" }]);
+});
+
+test("a transcript of 2,000 characters is fine; 2,001 → transcript_too_long", () => {
+  assert.deepEqual(metaProblems(undefined, "क".repeat(2_000)), []);
+  assert.deepEqual(metaProblems(undefined, "क".repeat(2_001)), [{ code: "transcript_too_long", field: "transcript" }]);
+});
+
+test("a conversation id of 128 ASCII characters is fine; 129, or one that isn't ASCII → conversation_id_invalid", () => {
+  const invalid = [{ code: "conversation_id_invalid", field: "conversationId" }];
+  assert.deepEqual(metaProblems("c".repeat(128), undefined), []);
+  assert.deepEqual(metaProblems("c".repeat(129), undefined), invalid);
+  assert.deepEqual(metaProblems("बात-1", undefined), invalid);
 });
 
 test("hours 4 → half; hours 9 → full", () => {

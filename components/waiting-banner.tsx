@@ -4,11 +4,10 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
 import { useState } from "react";
 import type { Employer, Worker } from "@/lib/engine/types";
-import type { Problem } from "@/lib/engine/validate";
 import { problemLine, t } from "@/lib/i18n";
 import type { Card } from "@/lib/record/record";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
-import { postCard } from "./card-flow";
+import { cards } from "./card-flow";
 import { HandEntrySheet } from "./hand-entry-sheet";
 
 // Home's banner while cards wait for their tick. A tap opens the oldest, made again against the record as it now
@@ -29,7 +28,7 @@ export function WaitingBanner({ count, cardId, worker, employers }: {
     if (cardId === undefined || opening) return;
     setOpening(true);
     setProblem(null);
-    const response = await postCard<{ card?: Card; problems?: Problem[] }>("/reopen", { cardId });
+    const response = await cards.reopen(cardId);
     setOpening(false);
     const card = response?.status === 200 ? response.data.card : undefined;
     if (card) {
@@ -37,9 +36,14 @@ export function WaitingBanner({ count, cardId, worker, employers }: {
     } else if (response?.status === 409) {
       // The card was answered elsewhere, so Home renders again without it.
       refresh();
-    } else {
-      const [first] = response?.status === 422 ? response.data.problems ?? [] : [];
+    } else if (response?.status === 422) {
+      // The record now refuses the card, so the server crossed it. Its problem shows, and Home renders again so the
+      // banner's next tap opens the next card.
+      const [first] = response.data.problems ?? [];
       setProblem(first ? problemLine(lang, first.code) : t(lang, "notOpened"));
+      refresh();
+    } else {
+      setProblem(t(lang, "notOpened"));
     }
   };
 

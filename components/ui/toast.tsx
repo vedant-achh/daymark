@@ -175,7 +175,8 @@ function ToastIcon({ type }: { type: string | undefined }) {
   )
 }
 
-function ToastList() {
+// A toast that never times out, the failed Undo, also gets a 48 px close button.
+function ToastList({ lang }: { lang: Lang }) {
   const { toasts } = ToastPrimitive.useToastManager()
 
   return toasts.map((toastItem) => (
@@ -187,6 +188,7 @@ function ToastList() {
           <ToastDescription />
         </div>
         <ToastAction />
+        {toastItem.timeout === 0 && <ToastClose aria-label={t(lang, "close")} />}
       </ToastContent>
     </Toast>
   ))
@@ -204,7 +206,7 @@ function Toaster({
       {children}
       <ToastPortal>
         <ToastViewport aria-label={t(lang, "notifications")}>
-          <ToastList />
+          <ToastList lang={lang} />
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>

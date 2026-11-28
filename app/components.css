@@ -57,8 +57,8 @@
   .dm-btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
   .dm-btn-quiet { background: transparent; color: var(--signal); }
   .dm-btn[disabled], .dm-btn[aria-disabled="true"] { background: var(--sunken); color: var(--ink-2); border-color: transparent; cursor: default; }
-  .dm-btn-quiet[aria-disabled="true"] { background: transparent; }
-  .dm-disc[aria-disabled="true"] { background: var(--sunken); color: var(--ink-2); border-color: transparent; cursor: default; }
+  .dm-btn-quiet[disabled], .dm-btn-quiet[aria-disabled="true"] { background: transparent; }
+  .dm-disc[disabled], .dm-disc[aria-disabled="true"] { background: var(--sunken); color: var(--ink-2); border-color: transparent; cursor: default; }
   .dm-disc { width: var(--target-primary); height: var(--target-primary); border-radius: var(--radius-pill); display: inline-grid; place-items: center; border: 1.5px solid transparent; flex: none; }
   .dm-disc-yes { background: var(--signal); color: var(--on-signal); }
   .dm-disc-no { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
@@ -120,7 +120,8 @@
   .dm-mono-6 { background: var(--tint-6-bg); color: var(--tint-6-fg); }
   .dm-chips { display: flex; flex-wrap: wrap; gap: var(--space-3); }
   .dm-chip { font: inherit; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-primary); padding-block: 0; padding-inline: var(--space-3) var(--space-6); border-radius: var(--radius-pill); background: var(--surface); border: 1.5px solid var(--ink-3); font-size: 18px; line-height: 28px; font-weight: 600; color: var(--ink); }
-  .dm-chip[aria-pressed="true"] { background: var(--signal-soft); border-color: var(--signal); }
+  .dm-chip[aria-pressed="true"] { background: var(--signal-soft); border-color: var(--signal); border-width: 2px; }
+.dm-chip-tick { width: 20px; height: 20px; flex: none; }
   .dm-chip-plain { padding-inline: var(--space-6); }
 
   /* DayStrip: one mark per day, grouped by week */
@@ -196,6 +197,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dm-press, .dm-switch::after, .dm-rise { transition: none; }
+    .dm-press, .dm-switch::after { transition: none; }
+    /* A short fade stays, with no movement and no stagger. */
+    .dm-rise { transition: opacity 150ms var(--ease-out); transition-delay: 0ms; }
+    @starting-style { .dm-rise { transform: none; } }
   }
 }

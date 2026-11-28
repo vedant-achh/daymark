@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { type CSSProperties, useEffect, useId, useState, useSyncExternalStore } from "react";
@@ -13,8 +14,8 @@ import { type BaseItem, type Draft, type ItemInput, NEW_EMPLOYER, type Problem, 
 import { problemLine, screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
 import type { Card } from "@/lib/record/record";
-import type { Sheet } from "@/lib/use-sheet";
-import { CardFlow, type Closed, postCard } from "./card-flow";
+import { type Sheet, useRefresh } from "@/lib/use-sheet";
+import { CardFlow, type Closed, cards } from "./card-flow";
 import { Monogram } from "./employer-chip";
 
 // What opens hand entry: a fix of an entry, a kind and employer to start from, a range of days, or a card's own input.
@@ -37,7 +38,8 @@ type Form = {
   amount: string; // the amount, or a platform day's earnings
 };
 
-type Preview = { body: string; ok: true; text: string; draft: Draft } | { body: string; ok: false; problems: Problem[] };
+// A preview that failed, offline or on a server fault, has no problems to show and says so.
+type Preview = { body: string; ok: true; text: string; draft: Draft } | { body: string; ok: false; problems: Problem[]; failed?: true };
 // The rate the card would use for an employer when the form sends none.
 type Usual = { employer: string | null; paise: number | null };
 
@@ -115,6 +117,9 @@ function rateOf(draft: Draft): number | null {
 }
 
 // What's wrong with one field, in words, right under it. The field points at it with aria-describedby.
+// A pressed chip leads with a tick, so its state doesn't rest on colour alone.
+const Tick = ({ on }: { on: boolean }) => (on ? <CheckIcon className="dm-chip-tick" weight="bold" aria-hidden /> : null);
+
 function FieldProblem({ id, code, lang }: { id: string; code: ProblemCode | undefined; lang: Lang }) {
   if (code === undefined) return null;
   return (
@@ -137,8 +142,9 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const kinds = packs[pack].kinds.filter((k): k is BaseBody["kind"] => k !== "fix" && k !== "removal");
   const id = useId();
   const today = useToday();
+  const refresh = useRefresh();
   const [form, setForm] = useState(() => formOf(preset, kinds[0] ?? "work"));
-  const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+  const set = (patch: Partial<Form>) => setForm((was) => ({ ...was, ...patch }));
   // The latest preview, and the rate the card would use, from the last preview that sent no rate.
   const [{ preview, usual }, setPreviewed] = useState<{ preview: Preview | null; usual: Usual | null }>({ preview: null, usual: null });
   const usualRate = usual?.employer === form.employer ? usual.paise : null;
@@ -146,15 +152,23 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const item = itemOf(form, today, rate);
   const body = item === null || today === "" ? null : JSON.stringify({ items: [item] });
   const { employer } = form;
+  // A preview that failed asks again 3 seconds later.
+  const [tries, setTries] = useState(0);
   // The card the form would make, asked for 300 ms after the last change.
   useEffect(() => {
     if (!sheet.open || body === null) return;
     const controller = new AbortController();
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
-      void postCard<{ text: string; draft: Draft; problems?: Problem[] }>("?preview=1", body, controller.signal).then((response) => {
-        if (!response) return;
-        const next: Preview = response.status === 200 ? { body, ok: true, text: response.data.text, draft: response.data.draft }
-          : { body, ok: false, problems: response.data.problems ?? [] };
+      void cards.preview(body, controller.signal).then((response) => {
+        if (controller.signal.aborted) return;
+        if (response === null || (response.status !== 200 && response.status !== 422)) {
+          setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: [], failed: true } }));
+          retry = setTimeout(() => setTries((n) => n + 1), 3000);
+          return;
+        }
+        const { text, draft, problems = [] } = response.data;
+        const next: Preview = text !== undefined && draft !== undefined ? { body, ok: true, text, draft } : { body, ok: false, problems };
         const learnt = rate !== null ? null : next.ok ? { employer, paise: rateOf(next.draft) }
           : next.problems.some((p) => p.code === "rate_required") ? { employer, paise: null } : null;
         setPreviewed((was) => ({ preview: next, usual: learnt ?? was.usual }));
@@ -162,9 +176,10 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
     }, 300);
     return () => {
       clearTimeout(timer);
+      clearTimeout(retry);
       controller.abort();
     };
-  }, [body, sheet.open, rate, employer]);
+  }, [body, sheet.open, rate, employer, tries]);
   const current = body === null ? null : preview;
 
   const problems = current?.ok === false ? current.problems : [];
@@ -191,19 +206,27 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const [crossed, setCrossed] = useState(false);
   const [making, setMaking] = useState(false);
   const [notMade, setNotMade] = useState(false);
+  const [alreadySaved, setAlreadySaved] = useState(false);
 
   const make = async () => {
     if (!ready || making || body === null) return;
     setMaking(true);
     setNotMade(false);
-    const response = await postCard<{ card?: Card; problems?: Problem[] }>("", body);
+    setAlreadySaved(false);
+    // The server crosses the card this one replaces in the same step that makes it.
+    const response = await cards.make(
+      replacing ? { ...(JSON.parse(body) as object), replaces: replacing.id } : body);
     if (response?.status === 200 && response.data.card) {
-      if (replacing) await postCard("/cross", { cardId: replacing.id });
       setReplacing(null);
       setCrossed(false);
       setCard(response.data.card);
+    } else if (response?.status === 409 && response.data.reason === "replaced_saved") {
+      // The card this one replaced was saved meanwhile, so nothing new was made.
+      setReplacing(null);
+      setAlreadySaved(true);
+      refresh();
     } else if (response?.status === 422) {
-      // The record changed since the preview, and now says what's wrong.
+      // The record refused the card and says why: it changed since the preview, or 20 cards already wait.
       setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: response.data.problems ?? [] } }));
     } else {
       setNotMade(true);
@@ -231,8 +254,8 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   return (
     <Drawer open={sheet.open} onOpenChange={sheet.onOpenChange}
       onOpenChangeComplete={(open) => {
+        // The card बदलें sent back stays the one the next card replaces, even after the form closes.
         if (open) return;
-        setReplacing(null);
         setCrossed(false);
       }}>
       <DrawerContent finalFocus={sheet.finalFocus}>
@@ -250,6 +273,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                   {kinds.map((kind) => (
                     <button key={kind} type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.kind === kind}
                       onClick={() => set({ kind })}>
+                      <Tick on={form.kind === kind} />
                       {t(lang, `kind_${kind}`)}
                     </button>
                   ))}
@@ -262,12 +286,14 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                 {employers.map((employer, i) => (
                   <button key={employer.id} type="button" className="dm-chip dm-press" aria-pressed={form.employer === employer.id}
                     onClick={() => set({ employer: employer.id, rate: null })}>
+                    <Tick on={form.employer === employer.id} />
                     <Monogram name={employer.name} tint={(i % 6) + 1} />
                     {employer.name}
                   </button>
                 ))}
                 <button type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.employer === NEW_EMPLOYER}
                   onClick={() => set({ employer: NEW_EMPLOYER, rate: null })}>
+                  <Tick on={form.employer === NEW_EMPLOYER} />
                   <PlusIcon className="dm-i" weight="bold" aria-hidden />
                   {t(lang, "newEmployer")}
                 </button>
@@ -314,6 +340,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                     {(["full", "half", "hours"] as const).map((part) => (
                       <button key={part} type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.part === part}
                         onClick={() => set({ part })}>
+                        <Tick on={form.part === part} />
                         {t(lang, part === "full" ? "fullDay" : part === "half" ? "halfDay" : "hours")}
                       </button>
                     ))}
@@ -349,7 +376,9 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
             )}
             <section className="dm-preview dm-rise" aria-label={t(lang, "previewLabel")} aria-live="polite" style={order(5)}>
               <p className="label dm-2">{t(lang, "previewLabel")}</p>
-              {current?.ok ? <p className="readback">{current.text}</p> : <p className="body dm-2">{t(lang, "previewEmpty")}</p>}
+              {current?.ok ? <p className="readback">{current.text}</p>
+                : current?.failed ? <p className="dm-problem" role="status">{t(lang, "previewFailed")}</p>
+                : <p className="body dm-2">{t(lang, problems.length > 0 ? "previewFix" : "previewEmpty")}</p>}
               {elsewhere.map((code) => <FieldProblem key={code} id={`${id}${code}`} code={code} lang={lang} />)}
             </section>
             <div className="dm-field dm-rise" style={order(6)}>
@@ -357,6 +386,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                 {t(lang, making ? "making" : "next")}
               </button>
               {notMade && <p className="dm-problem" role="alert">{t(lang, "notMade")}</p>}
+              {alreadySaved && <p className="dm-problem" role="alert">{t(lang, "dayAlreadySaved")}</p>}
             </div>
           </div>
         </form>
