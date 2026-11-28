@@ -9,7 +9,7 @@ import { dayPay, type LogRow } from "@/lib/engine/projections";
 import { type BaseBody, type Employer, LATE_AFTER_DAYS, type Lang } from "@/lib/engine/types";
 import { dayPart, screenLang, t } from "@/lib/i18n";
 import { Monogram } from "./employer-chip";
-import { EntryLink, type EntryView } from "./entry-sheet";
+import { EntryLink } from "./entry-sheet";
 
 // Today, yesterday and the day before by name, older days by their date.
 function dayWords(date: string, today: string, lang: Lang): string {
@@ -54,7 +54,7 @@ function labelsOf(row: LogRow, lang: Lang): string[] {
 // One entry in the record. A payment sits on paid with a plus sign; every other kind shows the employer's monogram.
 // In the Log a row also names its kind and its labels, and links to its entry: a fixed one to the entry that fixed it.
 export function LedgerRow({ row, employer, tint, today, lang, entry }: {
-  row: LogRow; employer: Employer; tint: number; today: string; lang: Lang; entry?: { view: EntryView; href: string };
+  row: LogRow; employer: Employer; tint: number; today: string; lang: Lang; entry?: { seq: number; href: string };
 }) {
   const { line, tag, paise } = linesOf(row.body, employer.name, dayWords(row.body.date, today, lang), lang);
   const paid = row.body.kind === "payment";
@@ -85,7 +85,7 @@ export function LedgerRow({ row, employer, tint, today, lang, entry }: {
     <li>
       {/* Clear of the Log's sticky date when focus scrolls a row into view, and its focus ring drawn inside, since the
           list clips what lies outside it. */}
-      <EntryLink view={entry.view} href={entry.href} className={`${className} dm-press scroll-mt-12 focus-visible:-outline-offset-2`}>
+      <EntryLink seq={entry.seq} href={entry.href} className={`${className} dm-press scroll-mt-12 focus-visible:-outline-offset-2`}>
         {content}
       </EntryLink>
     </li>

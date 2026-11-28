@@ -60,15 +60,14 @@ function byDate(rows: LogRow[]): { date: string; rows: LogRow[] }[] {
   return groups;
 }
 
-// A filter that is pressed: a chip or a kind with a tick, styled as a pressed chip. The address says which.
-const CHIP = "dm-chip dm-press aria-[current=page]:border-2 aria-[current=page]:border-signal aria-[current=page]:bg-signal-soft";
+// A filter in force: a chip or a kind with a tick, styled as a pressed chip. The address says which.
+const CHIP = "dm-chip dm-press aria-[current=true]:border-2 aria-[current=true]:border-signal aria-[current=true]:bg-signal-soft";
 
 export default async function Log({ searchParams }: { searchParams: Promise<Params> }) {
   await connection();
   const db = await getDb();
   const worker = await currentWorker(db);
-  const record = await readRecord(db, worker.id);
-  const params = await searchParams;
+  const [record, params] = await Promise.all([readRecord(db, worker.id), searchParams]);
   const { lang } = worker;
   const screen = screenLang(lang);
   const now = new Date();
@@ -114,6 +113,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
     const next = row.fixedBy === undefined ? undefined : rowOf.get(row.fixedBy);
     return next ? latest(next) : row;
   };
+  // Only the open entry's sheet is worked out, and only it goes to the browser.
   const viewOf = (row: LogRow): EntryView => {
     const { entry } = row;
     const removal = row.state === "removed"
@@ -127,13 +127,6 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
       fixOf: row.state === "in_effect" ? { seq: entry.seq, body: entry.body } : null,
     };
   };
-  const views = new Map<number, EntryView>();
-  const viewFor = (row: LogRow) => {
-    const shown = latest(row);
-    const view = views.get(shown.entry.seq) ?? viewOf(shown);
-    views.set(shown.entry.seq, view);
-    return view;
-  };
   const asked = one(params.entry);
   const target = asked !== undefined && /^\d{1,9}$/.test(asked) ? rowOf.get(Number(asked)) : undefined;
 
@@ -146,7 +139,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
         <h1 className="title">{t(lang, "log")}</h1>
       </header>
       <EntrySheet worker={{ lang, pack: worker.pack }} employers={record.employers.map(({ id, name }) => ({ id, name }))}
-        initial={target ? viewFor(target) : null}>
+        open={target ? viewOf(latest(target)) : null}>
         {all.length === 0 ? (
           <p className="body dm-2">{t(lang, hasKey ? "noEntries" : "noEntriesNoKey")}</p>
         ) : (
@@ -158,7 +151,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
                     const on = filter.employerId === employer.id;
                     return (
                       <Link key={employer.id} href={hrefOf({ ...filter, employerId: on ? undefined : employer.id })} prefetch={false}
-                        aria-current={on ? "page" : undefined} className={CHIP}>
+                        aria-current={on ? "true" : undefined} className={CHIP}>
                         {on && <CheckIcon className="dm-chip-tick" weight="bold" aria-hidden />}
                         <Monogram name={employer.name} tint={employerOf(employer.id).tint} />
                         {employer.name}
@@ -172,7 +165,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
                   const on = filter.kind === kind;
                   return (
                     <Link key={kind ?? "all"} href={hrefOf({ ...filter, kind })} prefetch={false}
-                      aria-current={on ? "page" : undefined} className={`${CHIP} dm-chip-plain`}>
+                      aria-current={on ? "true" : undefined} className={`${CHIP} dm-chip-plain`}>
                       {on && <CheckIcon className="dm-chip-tick" weight="bold" aria-hidden />}
                       {kind === undefined ? t(lang, "all") : t(lang, `kind_${kind}`)}
                     </Link>
@@ -214,10 +207,10 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
                   <ul className="dm-list" aria-labelledby={`day-${group.date}`}>
                     {group.rows.map((row) => {
                       const { employer, tint } = employerOf(row.body.employerId);
-                      const view = viewFor(row);
+                      const opens = latest(row).entry.seq;
                       return (
                         <LedgerRow key={row.entry.seq} row={row} employer={employer} tint={tint} today={today} lang={lang}
-                          entry={{ view, href: hrefOf(filter, view.seq) }} />
+                          entry={{ seq: opens, href: hrefOf(filter, opens) }} />
                       );
                     })}
                   </ul>

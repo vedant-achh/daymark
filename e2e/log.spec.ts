@@ -86,11 +86,11 @@ test("kind tabs, the month and search narrow the Log, and the address keeps them
   await expect(page.getByRole("heading", { level: 2 }).filter({ hasNotText: monthName })).toHaveCount(0);
   // A filter the worker doesn't have counts for nothing.
   await page.goto("/log?employer=nobody&kind=fix&month=1999-01&q=%E2%80%AEx");
-  await expect(page.getByRole("link", { name: "सब", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "सब", exact: true })).toHaveAttribute("aria-current", "true");
   await expect(rows).not.toHaveCount(0);
 });
 
-test("an entry's own address opens its sheet once, and Back leaves the plain Log", async ({ page }) => {
+test("an entry's own address opens its sheet, and Back leaves the plain Log", async ({ page }) => {
   await freshWorker(page, "ramesh");
   await page.goto("/log");
   const href = await page.getByRole("listitem").first().getByRole("link").getAttribute("href");
@@ -100,13 +100,36 @@ test("an entry's own address opens its sheet once, and Back leaves the plain Log
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("रसीद कोड");
   await expect(sheet).toContainText("डेमो");
-  await expect(page).toHaveURL((url) => !url.searchParams.has("entry"));
+  await expect(page).toHaveURL((url) => url.search === new URL(href ?? "", url).search);
   await page.goBack();
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL((url) => url.pathname === "/log" && url.search === "");
   await page.reload();
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expect(sheet).toBeHidden();
+});
+
+test("a reload while an entry is open opens it again, beside the filters", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/log");
+  await page.getByRole("link", { name: "शर्मा जी", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.has("employer"));
+  const employer = new URL(page.url()).searchParams.get("employer");
+  await page.getByRole("listitem").first().getByRole("link").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  const title = await sheet.getByRole("heading").first().innerText();
+  await expect(page).toHaveURL((url) => url.searchParams.get("employer") === employer && /^\d+$/.test(url.searchParams.get("entry") ?? ""));
+  const opened = page.url();
+  await page.reload();
+  await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+  expect(page.url()).toBe(opened);
+  // Closing it steps back to the Log it opened over, with the filter still on.
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL((url) => url.searchParams.get("employer") === employer && !url.searchParams.has("entry"));
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === "/log" && url.search === "");
 });
 
 test("fixing from the entry sheet", async ({ page }) => {
@@ -126,9 +149,10 @@ test("back closes the entry sheet first", async ({ page }) => {
   await page.goto("/log");
   await page.getByRole("listitem").first().getByRole("link").click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL((url) => url.searchParams.has("entry"));
   await page.goBack();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page).toHaveURL((url) => url.pathname === "/log" && !url.searchParams.has("sheet"));
+  await expect(page).toHaveURL((url) => url.pathname === "/log" && url.search === "");
   await expect(page.getByRole("listitem").first()).toBeVisible();
 });
 
