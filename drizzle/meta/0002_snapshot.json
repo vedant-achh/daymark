@@ -1,5 +1,5 @@
 {
-  "id": "6ef509c4-6abd-43e5-8a28-32de5ecbf0a6",
+  "id": "1ee15188-6c42-4dd7-8215-54e4cba8b534",
   "prevId": "c86d1f19-7d3b-4e87-b5cf-824a4e407ec9",
   "version": "7",
   "dialect": "postgresql",
@@ -233,7 +233,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "consents_words_kept": {
+          "name": "consents_words_kept",
+          "value": "\"consents\".\"how\" <> 'words' or \"consents\".\"said\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.deletions": {
@@ -296,7 +301,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "deletions_after_request": {
+          "name": "deletions_after_request",
+          "value": "\"deletions\".\"delete_after\" > \"deletions\".\"requested_at\""
+        },
+        "deletions_words_kept": {
+          "name": "deletions_words_kept",
+          "value": "\"deletions\".\"how\" <> 'words' or \"deletions\".\"said\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.documents": {
@@ -385,7 +399,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "documents_covers": {
+          "name": "documents_covers",
+          "value": "(\"documents\".\"covers_from\" is null) = (\"documents\".\"covers_to\" is null) and \"documents\".\"covers_from\" <= \"documents\".\"covers_to\""
+        },
+        "documents_last_receipt": {
+          "name": "documents_last_receipt",
+          "value": "\"documents\".\"last_receipt\" ~ '^[0-9a-f]{8}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.employers": {

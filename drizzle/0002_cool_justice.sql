@@ -8,7 +8,8 @@ CREATE TABLE "consents" (
 	"said" text,
 	"mode" text NOT NULL,
 	"shown" text NOT NULL,
-	"at" timestamp with time zone NOT NULL
+	"at" timestamp with time zone NOT NULL,
+	CONSTRAINT "consents_words_kept" CHECK ("consents"."how" <> 'words' or "consents"."said" is not null)
 );
 --> statement-breakpoint
 CREATE TABLE "deletions" (
@@ -17,7 +18,9 @@ CREATE TABLE "deletions" (
 	"delete_after" timestamp with time zone NOT NULL,
 	"how" text NOT NULL,
 	"said" text,
-	"mode" text NOT NULL
+	"mode" text NOT NULL,
+	CONSTRAINT "deletions_after_request" CHECK ("deletions"."delete_after" > "deletions"."requested_at"),
+	CONSTRAINT "deletions_words_kept" CHECK ("deletions"."how" <> 'words' or "deletions"."said" is not null)
 );
 --> statement-breakpoint
 CREATE TABLE "documents" (
@@ -30,7 +33,9 @@ CREATE TABLE "documents" (
 	"covers_to" date,
 	"last_receipt" text,
 	"model" jsonb NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "documents_covers" CHECK (("documents"."covers_from" is null) = ("documents"."covers_to" is null) and "documents"."covers_from" <= "documents"."covers_to"),
+	CONSTRAINT "documents_last_receipt" CHECK ("documents"."last_receipt" ~ '^[0-9a-f]{8}$')
 );
 --> statement-breakpoint
 CREATE TABLE "pack_answers" (

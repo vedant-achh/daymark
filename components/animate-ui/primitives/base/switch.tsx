@@ -2,24 +2,18 @@
 
 import * as React from 'react';
 // Edited from Animate UI: Base UI under its current package name, which this app already has, and `m` in place of
-// `motion` for the app's LazyMotion.
+// `motion` for the app's LazyMotion. The press state is gone, since all it did was animate the thumb's width, and so
+// are the two `whileTap` labels no variant defined. An icon fades in and out rather than growing from nothing.
 import { Switch as SwitchPrimitives } from '@base-ui/react/switch';
-import {
-  type TargetAndTransition,
-  type VariantLabels,
-  type HTMLMotionProps,
-  type LegacyAnimationControls,
-} from 'motion/react';
+import { type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 
 import { getStrictContext } from '@/lib/get-strict-context';
 import { useControlledState } from '@/hooks/use-controlled-state';
 
 type SwitchContextType = {
-  isChecked: boolean;
+  isChecked: boolean | undefined;
   setIsChecked: SwitchProps['onCheckedChange'];
-  isPressed: boolean;
-  setIsPressed: (isPressed: boolean) => void;
 };
 
 const [SwitchProvider, useSwitch] =
@@ -43,8 +37,7 @@ function Switch({
   inputRef,
   id,
   ...props
-}: SwitchProps) {
-  const [isPressed, setIsPressed] = React.useState(false);
+}: SwitchProps): React.JSX.Element {
   const [isChecked, setIsChecked] = useControlledState({
     value: checked,
     defaultValue: defaultChecked,
@@ -52,9 +45,7 @@ function Switch({
   });
 
   return (
-    <SwitchProvider
-      value={{ isChecked, setIsChecked, isPressed, setIsPressed }}
-    >
+    <SwitchProvider value={{ isChecked, setIsChecked }}>
       <SwitchPrimitives.Root
         name={name}
         defaultChecked={defaultChecked}
@@ -66,17 +57,7 @@ function Switch({
         required={required}
         inputRef={inputRef}
         id={id}
-        render={
-          <m.button
-            data-slot="switch"
-            whileTap="tap"
-            initial={false}
-            onTapStart={() => setIsPressed(true)}
-            onTapCancel={() => setIsPressed(false)}
-            onTap={() => setIsPressed(false)}
-            {...props}
-          />
-        }
+        render={<m.button data-slot="switch" initial={false} {...props} />}
       />
     </SwitchProvider>
   );
@@ -86,30 +67,20 @@ type SwitchThumbProps = Omit<
   React.ComponentProps<typeof SwitchPrimitives.Thumb>,
   'render'
 > &
-  HTMLMotionProps<'div'> & {
-    pressedAnimation?:
-      | TargetAndTransition
-      | VariantLabels
-      | boolean
-      | LegacyAnimationControls;
-  };
+  HTMLMotionProps<'div'>;
 
+// The thumb slides with a layout animation, which motion runs as a transform.
 function SwitchThumb({
-  pressedAnimation,
   transition = { type: 'spring', stiffness: 300, damping: 25 },
   ...props
-}: SwitchThumbProps) {
-  const { isPressed } = useSwitch();
-
+}: SwitchThumbProps): React.JSX.Element {
   return (
     <SwitchPrimitives.Thumb
       render={
         <m.div
           data-slot="switch-thumb"
-          whileTap="tab"
           layout
           transition={transition}
-          animate={isPressed ? pressedAnimation : undefined}
           {...props}
         />
       }
@@ -127,10 +98,10 @@ function SwitchIcon({
   position,
   transition = { type: 'spring', bounce: 0 },
   ...props
-}: SwitchIconProps) {
+}: SwitchIconProps): React.JSX.Element {
   const { isChecked } = useSwitch();
 
-  const isAnimated = React.useMemo(() => {
+  const isShown = React.useMemo(() => {
     if (position === 'right') return !isChecked;
     if (position === 'left') return isChecked;
     if (position === 'thumb') return true;
@@ -140,7 +111,7 @@ function SwitchIcon({
   return (
     <m.div
       data-slot={`switch-${position}-icon`}
-      animate={isAnimated ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
+      animate={{ opacity: isShown ? 1 : 0 }}
       transition={transition}
       {...props}
     />

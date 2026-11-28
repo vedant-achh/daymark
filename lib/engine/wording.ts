@@ -4,8 +4,8 @@
 const plain = (text: string) => text.normalize("NFC").replaceAll("़", "").toLowerCase();
 
 const STEMS = [
-  // proof
-  "proof", "सबूत", "प्रमाण", "ஆதாரம", "சான்ற",
+  // proof (ஆதாரங்க is the plural; a shorter ஆதார would catch ஆதார், Aadhaar)
+  "proof", "सबूत", "प्रमाण", "ஆதாரம", "ஆதாரங்க", "சான்ற",
   // certificate (प्रमाण above covers प्रमाण-पत्र, and சான்ற covers சான்றிதழ்)
   "certificate", "सर्टिफिकेट",
   // legal
@@ -14,16 +14,19 @@ const STEMS = [
   "guarantee", "गारंटी", "உத்தரவாத", "கேரண்டி",
   // you will get
   "you will get", "you'll get", "you’ll get", "मिलेग", "मिलेंग", "கிடைக்கும",
-  // entitled
-  "entitle", "हकदार", "पात्र", "தகுதி",
+  // entitled (not a bare உரிமை, which would catch உரிமைகள், "rights", and உரிமையாளர், "owner")
+  "entitle", "हकदार", "पात्र", "தகுதி", "உரிமையுடைய", "உரிமை பெற", "பெற உரிமை",
 ].map(plain);
 
-// An official form's name keeps its own words (§9), so these are taken out before the check.
+// An official name keeps its own words (§9), so these are taken out before the check. Each one cites where it's from.
 const OFFICIAL_NAMES = [
   "Self Declaration of Employment Certificate", // Delhi e-District's upload slot 5
-  "Employment Certificate",
   "रोजगार संबंधी प्रमाण-पत्र", // Form XXVII, page 2
   "Certificate of Vending", // PM SVANidhi
+  // NALSA, the help screen's legal aid line (domain-rules.md section 8), and DSLSA: bodies the Legal Services
+  // Authorities Act, 1987 sets up (ss. 3 and 6), in English and in the Act's Hindi text
+  "Legal Services Authority",
+  "विधिक सेवा प्राधिकरण",
 ].map(plain);
 
 // The first banned stem in the text, ignoring case, or null.

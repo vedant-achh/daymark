@@ -1,3 +1,4 @@
+import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
@@ -35,11 +36,11 @@ async function signedWorker(db: Db, value: string): Promise<Worker | null> {
 }
 
 // The worker the signed cookie names, or null for a missing, bad or unknown cookie. It never falls back to the demo
-// worker.
-export async function sessionWorker(db: Db): Promise<Worker | null> {
+// worker. Cached per request, so currentWorker and a page that asks for this share one check.
+export const sessionWorker = cache(async (db: Db): Promise<Worker | null> => {
   const value = (await cookies()).get(WORKER_COOKIE.name)?.value;
   return value === undefined ? null : signedWorker(db, value);
-}
+});
 
 // The worker this request is for. A missing, bad or unknown cookie gives the ramesh demo worker. Cached per request,
 // so the layout and the page share one lookup.

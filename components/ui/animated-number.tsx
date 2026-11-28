@@ -1,32 +1,28 @@
 'use client';
+import { NUMBER_SPRING, numberText, type NumberUnit } from '@/lib/animated-number';
 import { cn } from '@/lib/utils';
-import { type SpringOptions, useReducedMotionConfig, useSpring, useTransform } from 'motion/react';
+import { useReducedMotionConfig, useSpring, useTransform } from 'motion/react';
 import * as m from 'motion/react-m';
-import { useEffect, useMemo } from 'react';
+import { type JSX, useEffect, useMemo } from 'react';
 
-// motion-primitives' animated-number, edited: it formats with Intl.NumberFormat in the worker's locale, so Indian
-// grouping (1,25,000) comes out right; it jumps straight to a new value under reduced motion; and it is an `m.span`
-// under the app's LazyMotion. The published `as` prop is gone, since it built a new component on every render.
+// motion-primitives' animated-number, edited: `unit` says what the number is, so money (paise) prints every frame
+// through rupees() and a count through Intl.NumberFormat in the worker's locale, which gets Indian grouping (1,25,000)
+// right; it always rolls on NUMBER_SPRING, which never passes its target, so the published `springOptions` prop is
+// gone; it jumps straight to a new value under reduced motion; and it is an `m.span` under the app's LazyMotion. The
+// published `as` prop is gone too, since it built a new component on every render.
 export type AnimatedNumberProps = {
   value: number;
-  locale: string; // LOCALE[screenLang(worker.lang)]
+  unit: NumberUnit; // a literal, so a server component can pass it
+  locale: string; // LOCALE[screenLang(worker.lang)]; money ignores it, as rupees() does
   className?: string;
-  springOptions?: SpringOptions;
 };
 
-export function AnimatedNumber({
-  value,
-  locale,
-  className,
-  springOptions,
-}: AnimatedNumberProps) {
-  const format = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+export function AnimatedNumber({ value, unit, locale, className }: AnimatedNumberProps): JSX.Element {
+  const text = useMemo(() => numberText(unit, locale), [unit, locale]);
   const reduce = useReducedMotionConfig();
 
-  const spring = useSpring(value, springOptions);
-  const display = useTransform(spring, (current) =>
-    format.format(Math.round(current))
-  );
+  const spring = useSpring(value, NUMBER_SPRING);
+  const display = useTransform(spring, text);
 
   useEffect(() => {
     if (reduce) spring.jump(value);

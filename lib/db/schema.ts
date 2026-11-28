@@ -1,5 +1,7 @@
-import { boolean, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { DocModel } from "../engine/document.ts";
+import { sql } from "drizzle-orm";
+import { boolean, check, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import type { DocKind, DocModel } from "../engine/document.ts";
 import type { Verb } from "../engine/readback.ts";
 import type { EmployerKind, EntryBody, Lang, PackId, Source } from "../engine/types.ts";
 import type { Draft } from "../engine/validate.ts";
@@ -87,7 +89,7 @@ export const packAnswers = pgTable("pack_answers", {
 export const documents = pgTable("documents", {
   id: uuid("id").primaryKey().defaultRandom(),
   workerId: workerId(),
-  kind: text("kind").notNull(),
+  kind: text("kind").$type<DocKind>().notNull(),
   lang: text("lang").$type<Lang>().notNull(),
   title: text("title").notNull(),
   coversFrom: date("covers_from", { mode: "string" }),
@@ -95,7 +97,14 @@ export const documents = pgTable("documents", {
   lastReceipt: text("last_receipt"),
   model: jsonb("model").$type<DocModel>().notNull(),
   createdAt: createdAt(),
-});
+}, (t) => [
+  // The range it covers has both ends or neither, in order (a null compare passes a check, so neither is fine).
+  check("documents_covers", sql`(${t.coversFrom} is null) = (${t.coversTo} is null) and ${t.coversFrom} <= ${t.coversTo}`),
+  check("documents_last_receipt", sql`${t.lastReceipt} ~ '^[0-9a-f]{8}$'`),
+]);
+
+// A choice made in words keeps the words.
+const wordsKept = (t: { how: AnyPgColumn; said: AnyPgColumn }) => sql`${t.how} <> 'words' or ${t.said} is not null`;
 
 // Each change to the consent, appended. The latest row is the consent as it stands.
 export const consents = pgTable("consents", {
@@ -109,7 +118,7 @@ export const consents = pgTable("consents", {
   mode: text("mode").$type<Mode>().notNull(),
   shown: text("shown").$type<"checked" | "translated">().notNull(),
   at: time("at"),
-});
+}, (t) => [check("consents_words_kept", wordsKept(t))]);
 
 // An account waiting to be deleted. The worker's row goes at deleteAfter, and the cascade takes this row with it.
 export const deletions = pgTable("deletions", {
@@ -119,4 +128,7 @@ export const deletions = pgTable("deletions", {
   how: text("how").$type<How>().notNull(),
   said: text("said"),
   mode: text("mode").$type<Mode>().notNull(),
-});
+}, (t) => [
+  check("deletions_after_request", sql`${t.deleteAfter} > ${t.requestedAt}`),
+  check("deletions_words_kept", wordsKept(t)),
+]);

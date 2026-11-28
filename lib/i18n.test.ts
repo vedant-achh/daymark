@@ -41,6 +41,25 @@ test("bannedIn finds a banned word in each script, and leaves an official form's
   assert.equal(bannedIn("ஆதார் எண்ணை இங்கே எழுத வேண்டாம்"), null);
 });
 
+test("bannedIn finds Tamil 'entitled' and 'proofs', and still leaves Aadhaar alone", () => {
+  assert.equal(bannedIn("நீங்கள் இதற்கு உரிமையுடையவர்"), "உரிமையுடைய");
+  assert.equal(bannedIn("நீங்கள் இந்த உரிமை பெறுவீர்கள்"), "உரிமை பெற");
+  assert.equal(bannedIn("பணம் பெற உரிமை உண்டு"), "பெற உரிமை");
+  assert.equal(bannedIn("இவை உங்கள் வேலையின் ஆதாரங்கள்"), "ஆதாரங்க");
+  assert.equal(bannedIn("ஆதார் அட்டையின் நகல்"), null);
+});
+
+test("bannedIn spares only the named bodies: the legal services authorities and slot 5's form", () => {
+  assert.equal(bannedIn("National Legal Services Authority (NALSA): 15100"), null);
+  assert.equal(bannedIn("Delhi State Legal Services Authority"), null);
+  assert.equal(bannedIn("राष्ट्रीय विधिक सेवा प्राधिकरण (NALSA): 15100"), null);
+  assert.equal(bannedIn("दिल्ली राज्य विधिक सेवा प्राधिकरण"), null);
+  assert.equal(bannedIn("National Legal Services Authority gives legal advice"), "legal");
+  assert.equal(bannedIn("यह वैधानिक है"), "वैध");
+  assert.equal(bannedIn("विधिक सलाह"), "विधिक");
+  assert.equal(bannedIn("Your Employment Certificate is ready"), "certificate");
+});
+
 test("no string uses a banned word", () => {
   const tables = new Map<string, Record<string, Message> | null>([["core hi", core.hi], ["core en", core.en], ["core ta", core.ta]]);
   for (const [prefix, file] of Object.entries(files)) {

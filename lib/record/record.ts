@@ -4,7 +4,7 @@ import { cards, employers, entries, workers } from "../db/schema.ts";
 import { checkAnswer } from "../engine/answer.ts";
 import type { Answer, AnswerWhy } from "../engine/answer.ts";
 import { daysBetween, todayIST } from "../engine/dates.ts";
-import { sha256Hex } from "../engine/hash.ts";
+import { receiptCode, sha256Hex } from "../engine/hash.ts";
 import { carried, inEffect } from "../engine/projections.ts";
 import { readBack } from "../engine/readback.ts";
 import type { Verb } from "../engine/readback.ts";
@@ -49,9 +49,8 @@ async function cardRow(db: Db, workerId: string, cardId: string) {
 const nfc = (body: EntryBody): EntryBody =>
   JSON.parse(JSON.stringify(body), (_key, value: unknown) => (typeof value === "string" ? value.normalize("NFC") : value));
 
-// An entry's receipt code is the first 8 characters of its hash.
 const savedOf = ({ seq, hash, lateByDays }: { seq: number; hash: string; lateByDays: number }): Saved =>
-  ({ seq, receipt: hash.slice(0, 8), lateByDays });
+  ({ seq, receipt: receiptCode(hash), lateByDays });
 const undoUntil = (decidedAt: Date) => new Date(decidedAt.getTime() + UNDO_MS).toISOString();
 
 type Appended = { body: EntryBody; lateByDays: number };

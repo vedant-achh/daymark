@@ -82,3 +82,14 @@ test("the list is newest first and carries the share text without the model", as
   assert.deepEqual(rows[0], { id: newer, kind: "record", title: "दूसरा", lang: "hi", coversFrom: "2026-05-11",
     coversTo: "2026-11-28", lastReceipt: "aaaaaaaa", createdAt: now.toISOString(), share: "दूसरा, 11 मई से 28 नवंबर।" });
 });
+
+test("a half or backwards date range, or a receipt that isn't 8 hex characters, doesn't save", async () => {
+  const workerId = await emptyWorker();
+  const save = (change: Partial<DocDraft>) => saveDocument(db, workerId, { ...draft("जाँच"), ...change }, { now });
+  await assert.rejects(save({ coversTo: null }));
+  await assert.rejects(save({ coversFrom: "2026-11-28", coversTo: "2026-05-11" }));
+  await assert.rejects(save({ lastReceipt: "AAAAAAAA" }));
+  await assert.rejects(save({ lastReceipt: "aaaa" }));
+  assert.ok((await save({ coversFrom: null, coversTo: null, lastReceipt: null })).ok);
+  assert.equal((await listDocuments(db, workerId)).length, 1);
+});
