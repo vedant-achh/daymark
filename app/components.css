@@ -26,6 +26,8 @@
   .dm-home { display: flex; flex-direction: column; gap: var(--space-6); }
   .dm-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--signal-soft); }
   .dm-banner > .dm-btn { margin-inline-start: auto; }
+  button.dm-banner { font: inherit; color: var(--ink); border: 0; inline-size: 100%; min-block-size: var(--target-min); flex-wrap: nowrap; text-align: start; }
+  button.dm-banner > :last-child { margin-inline-start: auto; flex-shrink: 0; }
   /* A name to copy, such as a setting's. It stays in the body face, because <code> would otherwise get the monospace
      from Tailwind's preflight. */
   .dm-code { font-family: inherit; font-size: 14px; line-height: 21px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: var(--sunken); color: var(--ink); overflow-wrap: anywhere; }
@@ -55,6 +57,8 @@
   .dm-btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
   .dm-btn-quiet { background: transparent; color: var(--signal); }
   .dm-btn[disabled], .dm-btn[aria-disabled="true"] { background: var(--sunken); color: var(--ink-2); border-color: transparent; cursor: default; }
+  .dm-btn-quiet[aria-disabled="true"] { background: transparent; }
+  .dm-disc[aria-disabled="true"] { background: var(--sunken); color: var(--ink-2); border-color: transparent; cursor: default; }
   .dm-disc { width: var(--target-primary); height: var(--target-primary); border-radius: var(--radius-pill); display: inline-grid; place-items: center; border: 1.5px solid transparent; flex: none; }
   .dm-disc-yes { background: var(--signal); color: var(--on-signal); }
   .dm-disc-no { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
@@ -97,6 +101,12 @@
   .dm-rb .said { color: var(--ink); }
   .dm-rb .now { color: var(--ink); background: var(--signal-soft); border-radius: 6px; padding: 0 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .dm-rb .next { color: var(--ink-2); }
+  /* A card's fields: each label over its value, in a row that wraps. */
+  .dm-fields { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: 0; }
+  .dm-fields > div { display: flex; flex-direction: column; gap: var(--space-1); }
+  .dm-fields dd { margin: 0; }
+  .dm-center { justify-content: center; text-align: center; }
+  .dm-self-start { align-self: flex-start; }
   .dm-memory { text-decoration-line: underline; text-decoration-style: dashed; text-decoration-color: var(--ink-3); text-decoration-thickness: 2px; text-underline-offset: 6px; }
   .dm-note { display: flex; align-items: center; gap: var(--space-2); font-size: 14px; line-height: 21px; color: var(--ink-2); }
 
@@ -140,6 +150,21 @@
   .dm-amt { font-size: 18px; line-height: 28px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
   .dm-struck { text-decoration: line-through; color: var(--ink-2); font-weight: 400; margin-inline-end: var(--space-2); }
 
+  /* Forms: a visible label over each field, and what's wrong with it right under it. */
+  .dm-form { display: flex; flex-direction: column; gap: var(--space-6); }
+  .dm-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; border: 0; margin: 0; padding: 0; }
+  .dm-field > legend { padding: 0; margin-block-end: var(--space-2); }
+  /* A switch with its label, the whole row one target. */
+  .dm-switchrow { font: inherit; color: var(--ink); background: transparent; border: 0; padding: 0; min-height: var(--target-min); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); text-align: start; cursor: pointer; }
+  .dm-input { font: inherit; font-size: 18px; line-height: 28px; min-height: var(--target-min); width: 100%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); border: 1.5px solid var(--ink-3); background: var(--surface); color: var(--ink); }
+  .dm-input:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; border-color: var(--signal); }
+  .dm-input[aria-invalid="true"] { border-color: var(--gap); }
+  .dm-problem { display: flex; align-items: center; gap: var(--space-2); font-size: 15px; line-height: 22px; font-weight: 600; color: var(--gap); }
+  .dm-preview { padding: var(--space-4); border-radius: var(--radius-l); background: var(--sunken); display: flex; flex-direction: column; gap: var(--space-2); }
+  /* The form's parts come in one after another as the sheet opens. */
+  .dm-rise { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); transition-delay: calc(var(--i, 0) * 40ms); }
+  @starting-style { .dm-rise { opacity: 0; transform: translateY(8px); } }
+
   /* Toasts */
   .dm-toast { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--ink); color: var(--canvas); font-size: 15px; line-height: 22px; font-weight: 600; box-shadow: var(--shadow-sheet); }
   .dm-toast .dm-act { margin-inline-start: var(--space-4); text-decoration: underline; text-underline-offset: 3px; }
@@ -147,9 +172,9 @@
   /* Switch (consent) */
   .dm-switch { width: 52px; height: 32px; border-radius: var(--radius-pill); background: var(--sunken); border: 1.5px solid var(--ink-2); position: relative; flex: none; padding: 0; }
   .dm-switch::after { content: ""; position: absolute; inset-block-start: 3.5px; inset-inline-start: 3.5px; width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--ink-2); transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1); }
-  .dm-switch[aria-checked="true"] { background: var(--signal); border-color: var(--signal); }
-  .dm-switch[aria-checked="true"]::after { transform: translateX(20px); background: var(--on-signal); }
-  .dm-switch[aria-checked="true"]:dir(rtl)::after { transform: translateX(-20px); }
+  .dm-switch[aria-checked="true"], [aria-checked="true"] > .dm-switch { background: var(--signal); border-color: var(--signal); }
+  .dm-switch[aria-checked="true"]::after, [aria-checked="true"] > .dm-switch::after { transform: translateX(20px); background: var(--on-signal); }
+  .dm-switch[aria-checked="true"]:dir(rtl)::after, [aria-checked="true"] > .dm-switch:dir(rtl)::after { transform: translateX(-20px); }
   .dm-consent { display: grid; grid-template-columns: 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; }
   .dm-consent + .dm-consent { border-block-start: 1px solid var(--hairline); }
 
@@ -171,6 +196,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dm-press, .dm-switch::after { transition: none; }
+    .dm-press, .dm-switch::after, .dm-rise { transition: none; }
   }
 }

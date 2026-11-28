@@ -1,10 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-
-// Makes a fresh worker from the seed and sets its cookie on the page, so no two tests share a record.
-async function freshWorker(page: Page, as: "ramesh" | "selvi" | "empty") {
-  const response = await page.request.post("/api/test/worker", { data: { as } });
-  expect(response.status()).toBe(200);
-}
+import { freshWorker } from "./helpers";
 
 // Nothing reaches past either side of the window. Fixed and portalled elements, the dock and the sheets, don't widen
 // the page's scroll area, so every element is measured as well as the page.

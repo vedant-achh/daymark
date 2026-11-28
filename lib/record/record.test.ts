@@ -330,13 +330,13 @@ test("tamper: delete one row (the trigger refuses only UPDATE), then verifyChain
   assert.deepEqual(await verifyChain(db, workerId), { ok: false, seq: 5 });
 });
 
-test("preview reads a card back as prepare does, and stores nothing", async (t) => {
+test("preview reads a card back as prepare does, with the same draft, and stores nothing", async (t) => {
   const { db, workerId, e1 } = await start(t);
   const input = { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-28", rate: 700 }] };
   const seen = await preview(db, workerId, input, now, "hi");
   const made = await prepare(db, workerId, input, { now, ...hand });
   assert.ok(made.ok);
-  assert.deepEqual(seen, { ok: true, text: made.card.text, say: made.card.say });
+  assert.deepEqual(seen, { ok: true, text: made.card.text, say: made.card.say, draft: made.card.draft });
   assert.deepEqual(await preview(db, workerId, { items: [] }, now, "hi"), { ok: false, problems: [{ code: "bad_input", field: "items" }] });
   assert.deepEqual((await readRecord(db, workerId)).openCards.map((c) => c.id), [made.card.id]);
 });

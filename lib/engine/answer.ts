@@ -1,4 +1,5 @@
 import { digitsIn, normalize } from "./text.ts";
+import { isPlainObject } from "./validate.ts";
 
 export const VERDICTS = ["yes", "change", "no", "unclear", "other"] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -8,6 +9,23 @@ export type Heard = { text: string; at: number }; // the worker's own words from
 export type Answer = { call: AnswerCall; heard: Heard[] };
 export type OpenCard = { id: string; say: string; numbers: number[]; openedAt: number };
 export type AnswerWhy = "not_yes" | "wrong_card" | "no_quote" | "quote_not_heard" | "echo" | "number_mismatch";
+
+const isVerdict = (value: unknown): value is Verdict => VERDICTS.some((verdict) => verdict === value);
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+// A word the worker said and when: a finite time in ms since the epoch, from 0 on. confirm checks the words from time 0
+// on, so it would leave out a word timed before that.
+const isHeard = (value: unknown): value is Heard =>
+  isPlainObject(value) && typeof value.text === "string" && isFiniteNumber(value.at) && value.at >= 0;
+
+// The agent's answer, or null when the value isn't shaped like one.
+export function answerOf(value: unknown): Answer | null {
+  if (!isPlainObject(value) || !isPlainObject(value.call)) return null;
+  const { cardId, verdict, quote, numbers } = value.call;
+  const { heard } = value;
+  if (typeof cardId !== "string" || !isVerdict(verdict) || typeof quote !== "string" || !Array.isArray(numbers)
+    || !numbers.every(isFiniteNumber) || !Array.isArray(heard) || !heard.every(isHeard)) return null;
+  return { call: { cardId, verdict, quote, numbers }, heard };
+}
 
 // Whether `words` appear in `text` as whole words once both are normalised: the same words, in the same order.
 const appearsIn = (words: string, text: string) => ` ${normalize(text)} `.includes(` ${normalize(words)} `);

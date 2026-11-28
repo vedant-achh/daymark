@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { getDb } from "@/lib/db/client";
-import { isPlainObject, isStorable } from "@/lib/engine/validate";
-import { getWorker } from "@/lib/record/read";
+import { isStorable } from "@/lib/engine/validate";
+import { readJsonObject } from "@/lib/http";
 import { prepare, preview } from "@/lib/record/record";
+import { currentWorker } from "@/lib/session";
 
 // Text Postgres can store, or no value at all.
 const isOptionalText = (value: unknown): value is string | undefined =>
@@ -10,15 +11,14 @@ const isOptionalText = (value: unknown): value is string | undefined =>
 
 export async function POST(request: NextRequest) {
   const now = new Date();
-  const body: unknown = await request.json().catch(() => undefined);
-  if (!isPlainObject(body)) return Response.json({ reason: "bad_request" }, { status: 400 });
+  const body = await readJsonObject(request);
+  if (!body) return Response.json({ reason: "bad_request" }, { status: 400 });
   const { items, source = "hand", conversationId, transcript } = body;
   if ((source !== "hand" && source !== "agent") || !isOptionalText(conversationId) || !isOptionalText(transcript)) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }
   const db = await getDb();
-  const worker = await getWorker(db, "ramesh");
-  if (!worker) throw new Error("demo worker ramesh is missing");
+  const worker = await currentWorker(db);
   // The card's own input goes to the record as it came, and the record says what's wrong with it.
   const { ok, ...rest } = request.nextUrl.searchParams.get("preview") === "1"
     ? await preview(db, worker.id, { items }, now, worker.lang)

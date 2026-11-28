@@ -26,7 +26,7 @@ export function EverythingSheet({ lang, pack }: { lang: Lang; pack: PackId }) {
         {t(lang, "everything")}
         <ListIcon className="dm-i" weight="bold" aria-hidden />
       </DrawerTrigger>
-      <DrawerContent>
+      <DrawerContent finalFocus={sheet.finalFocus}>
         <div className="dm-sheet-body">
           <span className="dm-grab" aria-hidden="true" />
           <DrawerTitle className="title">{t(lang, "everything")}</DrawerTitle>

@@ -1,11 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-
-// Makes a fresh worker from the seed and sets its cookie on the page, so no two tests share a record.
-async function freshWorker(page: Page, as: "ramesh" | "selvi" | "empty") {
-  const response = await page.request.post("/api/test/worker", { data: { as } });
-  expect(response.status()).toBe(200);
-}
+import { expect, type Page, test } from "@playwright/test";
+import { freshWorker, openTodayCard, TODAY_CARD } from "./helpers";
 
 test("Home shows Ramesh's record", async ({ page }) => {
   await freshWorker(page, "ramesh");
@@ -35,6 +30,29 @@ test("Back closes Everything, stays on Home and gives focus back to Everything",
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
   await expect(everything).toBeFocused();
+});
+
+test("a link that names a sheet opens Home with no sheet, and leaves one entry for it", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/?sheet=everything");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("नमस्ते, रमेश");
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
+});
+
+test("a reload with a sheet open shows Home with no sheet, and Home is in history once", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  await page.getByRole("button", { name: "सब कुछ" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("sheet") === "everything");
+  await page.reload();
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("नमस्ते, रमेश");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
 });
 
 test("a failed demo switch stays on Home, says to tap again, and the button works again", async ({ page }) => {
@@ -78,6 +96,336 @@ test("Talk with no key explains, and Escape gives focus back to the mic", async 
   await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
   await expect(mic).toBeFocused();
   // Escape took the sheet's entry off the history, so the next Back leaves Home instead of landing on it again.
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
+});
+
+test("the no-key sheet gives focus back to the mic even when the tap didn't focus it", async ({ page }) => {
+  await freshWorker(page, "empty");
+  const { elevenlabs } = await (await page.request.get("/api/status")).json();
+  test.skip(elevenlabs === true, "this copy has an ElevenLabs key");
+  await page.goto("/");
+  const mic = page.getByRole("button", { name: "बात करें" });
+  // Safari doesn't focus a tapped button. A click event dispatched on the mic does the same.
+  await mic.dispatchEvent("click");
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(mic).toBeFocused();
+});
+
+test("the no-key sheet's हाथ से जोड़ें swaps it for hand entry, and Back goes to Home", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  const { elevenlabs } = await (await page.request.get("/api/status")).json();
+  test.skip(elevenlabs === true, "this copy has an ElevenLabs key");
+  await page.goto("/");
+  await page.getByRole("button", { name: "बात करें" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "हाथ से जोड़ें" }).click();
+  const form = page.getByRole("dialog", { name: "हाथ से जोड़ें" });
+  await expect(form).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page).toHaveURL((url) => url.searchParams.get("sheet") === "hand");
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
+});
+
+test("with a key set, the no-key sheet never opens, even from a link that names it", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  const { elevenlabs } = await (await page.request.get("/api/status")).json();
+  test.skip(elevenlabs !== true, "this copy has no ElevenLabs key");
+  await page.goto("/?sheet=nokey");
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
+  await page.getByRole("button", { name: "बात करें" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a sheet tapped open before the page has dropped a loaded sheet stays open", async ({ page }) => {
+  // The page's timers wait for the clock, so the tap lands before anything the load put off.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  await page.getByRole("button", { name: "हाथ से जोड़ें" }).click();
+  await expect(page).toHaveURL(/[?&]sheet=hand/);
+  await page.clock.runFor(1000);
+  await expect(page).toHaveURL(/[?&]sheet=hand/);
+  await expect(page.getByRole("dialog", { name: "हाथ से जोड़ें" })).toBeVisible();
+});
+
+test("hand entry gives focus back to हाथ से जोड़ें even when the tap didn't focus it", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "हाथ से जोड़ें" });
+  // Safari doesn't focus a tapped button. A click event dispatched on the button does the same.
+  await add.dispatchEvent("click");
+  const form = page.getByRole("dialog", { name: "हाथ से जोड़ें" });
+  await expect(form).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(add).toBeFocused();
+});
+
+// Today in India, read from the time zone database rather than the app's own date code.
+const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
+test("tomorrow can't be picked: the date input's max is today's IST date", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  await page.getByRole("button", { name: "हाथ से जोड़ें" }).click();
+  await expect(page.getByLabel("तारीख")).toHaveAttribute("max", todayInIndia());
+});
+
+test("a typed amount is checked in place, and आगे stays disabled", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  await page.getByRole("button", { name: "हाथ से जोड़ें" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "मिला" }).click();
+  const amount = sheet.getByLabel("रकम, ₹ में");
+  await amount.fill("15OO");
+  await expect(amount).toHaveAccessibleDescription("यह रकम साफ़ नहीं है");
+  await expect(amount).toHaveAttribute("aria-invalid", "true");
+  await expect(sheet.getByRole("button", { name: "आगे" })).toBeDisabled();
+});
+
+test("hand entry saves and Undo takes it back", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  await page.getByRole("button", { name: "हाथ से जोड़ें" }).click();
+  const form = page.getByRole("dialog", { name: "हाथ से जोड़ें" });
+  await form.getByRole("button", { name: "शर्मा जी" }).click();
+  await expect(form.getByLabel("तारीख")).toHaveValue(todayInIndia());
+  await form.getByRole("button", { name: "पूरा दिन" }).click();
+  await expect(form.getByLabel("दिहाड़ी, ₹ में")).toHaveValue("700");
+  const text = "आज शर्मा जी के यहाँ पूरा दिन, ₹700, पिछली बार जैसा। लिख दूँ?";
+  await expect(form.getByRole("region", { name: "कार्ड ऐसा बनेगा" })).toContainText(text);
+  await form.getByRole("button", { name: "आगे" }).click();
+  const card = page.getByRole("dialog", { name: text });
+  await expect(card).toContainText(text);
+  await card.getByRole("button", { name: "सही" }).click();
+  const saved = page.getByRole("dialog", { name: "सहेज लिया" });
+  await expect(saved).toBeVisible();
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+  await expect(page.getByRole("article", { name: "शर्मा जी" })).toContainText("₹4,400 बाकी");
+  await saved.getByRole("button", { name: "वापस लें" }).click();
+  await expect(page.getByText("वापस ले लिया")).toBeVisible();
+  await expect(card.getByRole("button", { name: "सही" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  // Focus goes back to what opened hand entry, the sheet the card first opened over.
+  await expect(page.getByRole("button", { name: "हाथ से जोड़ें" })).toBeFocused();
+  await expect(page.getByText("बोर्ड: 84 / 90 दिन, 6 बाकी")).toBeVisible();
+  await expect(page.getByRole("article", { name: "शर्मा जी" })).toContainText("₹3,700 बाकी");
+  await expect(page.getByText("एक कार्ड आपके ✓ का इंतज़ार कर रहा है")).toBeVisible();
+});
+
+test("a failed save keeps the card on screen, says so, and the next tap saves", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  await page.route("**/api/cards/confirm", (route) => route.abort(), { times: 1 });
+  const tick = card.getByRole("button", { name: "सही" });
+  await tick.click();
+  await expect(card.getByRole("alert")).toHaveText("सहेजा नहीं गया। फिर से दबाइए।");
+  await expect(card).toBeVisible();
+  await tick.click();
+  await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+});
+
+test("a card the record moved past is made again, and the tick saves the new one", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  const reopened = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/cards/reopen");
+  // The answer the server gives when the card on screen is no longer the one it holds.
+  await page.route("**/api/cards/confirm", (route) => route.fulfill({ status: 409, json: { reason: "stale" } }), { times: 1 });
+  await card.getByRole("button", { name: "सही" }).click();
+  expect((await reopened).status()).toBe(200);
+  await card.getByRole("button", { name: "सही" }).click();
+  await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+});
+
+test("an Undo the server refuses says it can't be undone now, with nothing to tap again", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  await card.getByRole("button", { name: "सही" }).click();
+  const saved = page.getByRole("dialog", { name: "सहेज लिया" });
+  // The refusal a late Undo gets once the server's window has passed.
+  await page.route("**/api/cards/undo", (route) => route.fulfill({ status: 409, json: { reason: "too_late" } }));
+  await saved.getByRole("button", { name: "वापस लें" }).click();
+  // An error toast is announced through Base UI's alert copy of it.
+  await expect(page.getByRole("alert").filter({ hasText: "अब वापस नहीं लिया जा सकता।" })).toBeAttached();
+  await expect(page.locator("[data-slot=toast-action]")).toHaveCount(0);
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+});
+
+test("a double tap on सही saves once", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  const confirms: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/cards/confirm") confirms.push(request.url());
+  });
+  // Two taps in one go, quicker than any render between them.
+  await card.getByRole("button", { name: "सही" }).evaluate((tick: HTMLElement) => {
+    tick.click();
+    tick.click();
+  });
+  await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+  expect(confirms).toHaveLength(1);
+});
+
+test("Back from the card shows the filled form, and Back from the form leaves the card waiting on Home", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { form, card } = await openTodayCard(page);
+  await page.goBack();
+  await expect(card).toBeHidden();
+  await expect(page).toHaveURL((url) => url.searchParams.get("sheet") === "hand");
+  await expect(form.getByRole("button", { name: "शर्मा जी" })).toHaveAttribute("aria-pressed", "true");
+  await expect(form.getByRole("region", { name: "कार्ड ऐसा बनेगा" })).toContainText(TODAY_CARD);
+  await page.goBack();
+  await expect(form).toBeHidden();
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
+  await expect(page.getByText("एक कार्ड आपके ✓ का इंतज़ार कर रहा है")).toBeVisible();
+});
+
+test("a save closes the card and the form in one step back, and Back then leaves Home", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { form, card } = await openTodayCard(page);
+  await card.getByRole("button", { name: "सही" }).click();
+  await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  await expect(card).toBeHidden();
+  await expect(form).toBeHidden();
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
+});
+
+test("the cross goes back to the filled form under क्या गलत है?", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { card } = await openTodayCard(page);
+  await card.getByRole("button", { name: "नहीं, गलत है" }).click();
+  await expect(card).toBeHidden();
+  const wrong = page.getByRole("dialog", { name: "क्या गलत है?" });
+  await expect(wrong.getByRole("button", { name: "शर्मा जी" })).toHaveAttribute("aria-pressed", "true");
+  await expect(wrong.getByRole("region", { name: "कार्ड ऐसा बनेगा" })).toContainText(TODAY_CARD);
+});
+
+test("बदलें, a new rate and a save leave the old card off Home's banner", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const { form, card } = await openTodayCard(page);
+  await card.getByRole("button", { name: "बदलें" }).click();
+  await expect(card).toBeHidden();
+  await form.getByLabel("दिहाड़ी, ₹ में").fill("800");
+  await expect(form.getByRole("region", { name: "कार्ड ऐसा बनेगा" })).toContainText("₹800");
+  await form.getByRole("button", { name: "आगे" }).click();
+  await page.getByRole("dialog", { name: /₹800/ }).getByRole("button", { name: "सही" }).click();
+  await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+  await expect(page.getByText("एक कार्ड आपके ✓ का इंतज़ार कर रहा है")).toBeHidden();
+});
+
+// Makes a card and leaves it waiting: Back from the card, then Back from the form.
+async function leaveTodayCardWaiting(page: Page) {
+  await openTodayCard(page);
+  await page.goBack();
+  await page.goBack();
+  const banner = page.getByRole("button", { name: "एक कार्ड आपके ✓ का इंतज़ार कर रहा है" });
+  await expect(banner).toBeVisible();
+  return banner;
+}
+
+test("Home's banner opens the waiting card, and its tick saves it", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const banner = await leaveTodayCardWaiting(page);
+  await banner.click();
+  await page.getByRole("dialog", { name: TODAY_CARD }).getByRole("button", { name: "सही" }).click();
+  await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+  await expect(banner).toBeHidden();
+});
+
+test("बदलें on the banner's card opens hand entry filled from it, and the changed card replaces it", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const banner = await leaveTodayCardWaiting(page);
+  await banner.click();
+  await page.getByRole("dialog", { name: TODAY_CARD }).getByRole("button", { name: "बदलें" }).click();
+  const form = page.getByRole("dialog", { name: "हाथ से जोड़ें" });
+  await expect(form.getByRole("button", { name: "शर्मा जी" })).toHaveAttribute("aria-pressed", "true");
+  await form.getByLabel("दिहाड़ी, ₹ में").fill("800");
+  await expect(form.getByRole("region", { name: "कार्ड ऐसा बनेगा" })).toContainText("₹800");
+  await form.getByRole("button", { name: "आगे" }).click();
+  await page.getByRole("dialog", { name: /₹800/ }).getByRole("button", { name: "सही" }).click();
+  await expect(page.getByRole("dialog", { name: "सहेज लिया" })).toBeVisible();
+  await expect(page.getByText("बोर्ड: 85 / 90 दिन, 5 बाकी")).toBeVisible();
+  await expect(banner).toBeHidden();
+});
+
+test("the cross on the banner's card opens hand entry under क्या गलत है?, and the card stops waiting", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const banner = await leaveTodayCardWaiting(page);
+  await banner.click();
+  await page.getByRole("dialog", { name: TODAY_CARD }).getByRole("button", { name: "नहीं, गलत है" }).click();
+  const wrong = page.getByRole("dialog", { name: "क्या गलत है?" });
+  await expect(wrong.getByRole("button", { name: "शर्मा जी" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(wrong).toBeHidden();
+  await expect(banner).toBeHidden();
+  await expect(page.getByText("बोर्ड: 84 / 90 दिन, 6 बाकी")).toBeVisible();
+});
+
+// Android's Back reaches an open sheet as a close request on Base UI's CloseWatcher, not as a history step. The
+// CloseWatcher API, which TypeScript 5.9's DOM types don't declare yet:
+type Watcher = { requestClose: () => void };
+type Watched = { CloseWatcher: new (options?: object) => Watcher; closeWatchers: Watcher[] };
+
+test("Android's Back on the card lands on the form, and history holds no extra step", async ({ page }) => {
+  // Keep each CloseWatcher the page makes, so the test can send the close request a hardware Back sends.
+  await page.addInitScript(() => {
+    const w = window as unknown as Watched;
+    const Native = w.CloseWatcher;
+    const made: Watcher[] = [];
+    w.closeWatchers = made;
+    w.CloseWatcher = class extends Native {
+      constructor(options?: object) {
+        super(options);
+        made.push(this);
+      }
+    };
+  });
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  // Base UI makes the watcher only on Android, which this project's Pixel 7 is.
+  expect(await page.evaluate(() => navigator.userAgent.includes("Android"))).toBe(true);
+  const { form, card } = await openTodayCard(page);
+  // The newest watcher is the card's: Base UI gives one only to the topmost sheet.
+  await page.evaluate(() => {
+    const watcher = (window as unknown as Watched).closeWatchers.at(-1);
+    if (!watcher) throw new Error("Base UI made no CloseWatcher for the card");
+    watcher.requestClose();
+  });
+  await expect(card).toBeHidden();
+  await expect(form).toBeVisible();
+  await expect(page).toHaveURL((url) => url.searchParams.get("sheet") === "hand");
+  await page.goBack();
+  await expect(form).toBeHidden();
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
   await page.goBack();
   await expect(page).toHaveURL("about:blank");
 });

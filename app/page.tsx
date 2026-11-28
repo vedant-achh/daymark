@@ -1,10 +1,10 @@
-import { HourglassMediumIcon } from "@phosphor-icons/react/dist/ssr/HourglassMedium";
 import { connection } from "next/server";
 import { BalanceCard } from "@/components/balance-card";
 import { DayStrip } from "@/components/day-strip";
 import { DemoBanner } from "@/components/demo-banner";
 import { LedgerRow } from "@/components/ledger-row";
 import { TopBar } from "@/components/top-bar";
+import { WaitingBanner } from "@/components/waiting-banner";
 import { getDb } from "@/lib/db/client";
 import { addDays, fyOf, mondayOf, todayIST } from "@/lib/engine/dates";
 import { aggregatorDays, balances, boardDays, dayMarks, filterLog, monthMarks } from "@/lib/engine/projections";
@@ -54,20 +54,14 @@ export default async function Home() {
   // The employer who owes the most comes first.
   const cards = balances(record).byEmployer.toSorted((a, b) => b.owedPaise - a.owedPaise);
   const recent = filterLog(record, {}).filter((row) => row.state === "in_effect").slice(0, 5);
-  const waiting = record.openCards.length;
 
   return (
     <>
       <TopBar worker={worker} />
       <main className="dm-home">
         {worker.demo && <DemoBanner lang={lang} other={worker.slug === "ramesh" ? "selvi" : "ramesh"} />}
-        {waiting > 0 && (
-          // Opening the waiting card comes with the card sheet.
-          <p className="dm-banner">
-            <HourglassMediumIcon className="dm-i dm-i-signal" weight="bold" aria-hidden />
-            <span className="body">{t(lang, "cardWaiting", { count: waiting })}</span>
-          </p>
-        )}
+        <WaitingBanner count={record.openCards.length} cardId={record.openCards[0]?.id}
+          worker={{ lang, pack: worker.pack }} employers={record.employers} />
         <section className="dm-stack">
           <p className="body dm-strong">{boardLine(record, today)}</p>
           <DayStrip marks={monthMarks(record, month, today, { kind: counted })} today={today} lang={lang} span="month" />

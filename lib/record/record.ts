@@ -80,10 +80,11 @@ async function append(tx: Db, card: typeof cards.$inferSelect, last: Entry | und
   return rows.map(savedOf);
 }
 
+// The draft comes too, so hand entry can show the rate the card would remember.
 export async function preview(db: Db, workerId: string, input: unknown, now: Date, lang: Lang):
-  Promise<{ ok: true; text: string; say: string } | { ok: false; problems: Problem[] }> {
+  Promise<{ ok: true; text: string; say: string; draft: Draft } | { ok: false; problems: Problem[] }> {
   const made = draftCard(await readRecord(db, workerId), input, now, lang);
-  return made.ok ? { ok: true, text: made.text, say: made.say } : made;
+  return made.ok ? { ok: true, text: made.text, say: made.say, draft: made.draft } : made;
 }
 
 export async function prepare(db: Db, workerId: string, input: unknown,

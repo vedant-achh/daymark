@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswer } from "./answer.ts";
+import { answerOf, checkAnswer } from "./answer.ts";
 import type { AnswerCall, Heard, OpenCard } from "./answer.ts";
 
 // The one open card: a full day today at शर्मा जी for ₹700, read back at 1000.
@@ -122,4 +122,23 @@ test("refused, card read again, a bare हाँ saves", () => {
   // Reading the card again opens it again, so only the words after that count.
   const reread = { ...card, openedAt: 2000 };
   assert.deepEqual(checkAnswer(reread, yes("हाँ"), [...refused, { text: "हाँ", at: 2500 }]), { save: true });
+});
+
+// An answer as the confirm route's JSON body carries it, with the heard word's time written as JSON text.
+const sent = (at: string): unknown =>
+  JSON.parse(`{"call":{"cardId":"c1","verdict":"yes","quote":"हाँ जी","numbers":[700]},"heard":[{"text":"हाँ जी","at":${at}}]}`);
+
+test("an answer whose word was heard at time 0 is taken as it came", () => {
+  assert.deepEqual(answerOf(sent("0")), {
+    call: { cardId: "c1", verdict: "yes", quote: "हाँ जी", numbers: [700] },
+    heard: [{ text: "हाँ जी", at: 0 }],
+  });
+});
+
+test("an answer with a word heard at time -1 is refused", () => {
+  assert.equal(answerOf(sent("-1")), null);
+});
+
+test("an answer with a word heard at time -1e999, which JSON reads as -Infinity, is refused", () => {
+  assert.equal(answerOf(sent("-1e999")), null);
 });

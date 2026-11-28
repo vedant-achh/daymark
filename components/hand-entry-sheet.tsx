@@ -1,0 +1,367 @@
+"use client";
+
+import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
+import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
+import { type CSSProperties, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { todayIST } from "@/lib/engine/dates";
+import { parseRupees } from "@/lib/engine/money";
+import { carried } from "@/lib/engine/projections";
+import { asciiDigits } from "@/lib/engine/text";
+import type { BaseBody, Employer, Entry, Lang, Worker } from "@/lib/engine/types";
+import { type BaseItem, type Draft, type ItemInput, NEW_EMPLOYER, type Problem, type ProblemCode } from "@/lib/engine/validate";
+import { problemLine, screenLang, t } from "@/lib/i18n";
+import { packs } from "@/lib/packs";
+import type { Card } from "@/lib/record/record";
+import type { Sheet } from "@/lib/use-sheet";
+import { CardFlow, type Closed, postCard } from "./card-flow";
+import { Monogram } from "./employer-chip";
+
+// What opens hand entry: a fix of an entry, a kind and employer to start from, a range of days, or a card's own input.
+// With `card`, that card shows first, over the closed form, as if आगे had made it.
+export type HandEntryPreset = {
+  fixOf?: Entry; kind?: BaseBody["kind"]; employerId?: string; range?: boolean; item?: ItemInput; card?: Card;
+};
+
+type Form = {
+  of: number | null; // the seq of the entry a fix replaces
+  kind: BaseBody["kind"];
+  employer: string | null; // an employer's id, or NEW_EMPLOYER, or null until one is picked
+  newName: string;
+  date: string | null; // null is today
+  range: boolean;
+  to: string;
+  part: "full" | "half" | "hours";
+  hours: string;
+  rate: string | null; // null until the worker types one
+  amount: string; // the amount, or a platform day's earnings
+};
+
+type Preview = { body: string; ok: true; text: string; draft: Draft } | { body: string; ok: false; problems: Problem[] };
+// The rate the card would use for an employer when the form sends none.
+type Usual = { employer: string | null; paise: number | null };
+
+// Today in India, read again on every render, so a sheet left open past midnight moves on when it next renders.
+const noSubscribe = () => () => {};
+const useToday = () => useSyncExternalStore(noSubscribe, () => todayIST(new Date()), () => "");
+
+const rupeesText = (paise: number) => (paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2));
+const textOf = (value: string | number | undefined) => (value === undefined ? "" : String(value));
+// The place of a part of the form in its entrance, one after another.
+const order = (i: number) => ({ "--i": i }) as CSSProperties;
+
+function fromBody(body: BaseBody): Partial<Form> {
+  const common = { kind: body.kind, employer: body.employerId, date: body.date };
+  if (body.kind === "work") return { ...common, ...(body.hours === undefined ? { part: body.part } : { part: "hours", hours: String(body.hours) }) };
+  if (body.kind === "platform_day") return { ...common, amount: body.earnedPaise === undefined ? "" : rupeesText(body.earnedPaise) };
+  return { ...common, amount: rupeesText(body.amountPaise) };
+}
+
+function fromItem(item: BaseItem): Partial<Form> {
+  const employer = "id" in item.employer ? { employer: item.employer.id } : { employer: NEW_EMPLOYER, newName: item.employer.newName };
+  const common = { kind: item.kind, ...employer, date: item.date };
+  if (item.kind === "work") {
+    return { ...common, range: item.to !== undefined, to: textOf(item.to), rate: item.rate === undefined ? null : String(item.rate),
+      ...(item.hours === undefined ? { part: item.part ?? "full" } : { part: "hours", hours: String(item.hours) }) };
+  }
+  if (item.kind === "platform_day") return { ...common, range: item.to !== undefined, to: textOf(item.to), amount: textOf(item.earned) };
+  return { ...common, amount: String(item.amount) };
+}
+
+// The form a preset fills. A removal isn't a form, so its card's input opens a blank one.
+function formOf(preset: HandEntryPreset, first: BaseBody["kind"]): Form {
+  const blank: Form = { of: null, kind: preset.kind ?? first, employer: preset.employerId ?? null, newName: "", date: null,
+    range: preset.range ?? false, to: "", part: "full", hours: "", rate: null, amount: "" };
+  const fixed = preset.fixOf && carried(preset.fixOf.body);
+  if (preset.fixOf && fixed) return { ...blank, ...fromBody(fixed), of: preset.fixOf.seq };
+  const { item } = preset;
+  if (!item || item.kind === "removal") return blank;
+  return { ...blank, ...fromItem(item.kind === "fix" ? item.item : item), of: item.kind === "fix" ? item.of : null };
+}
+
+// The worker's rate, when it differs from the one the card would use anyway, so the card can say "same as last time".
+function rateToSend(form: Form, usualRate: number | null): string | null {
+  const typed = form.kind === "work" ? form.rate?.trim() ?? "" : "";
+  if (typed === "") return null;
+  const paise = parseRupees(typed);
+  return paise === null || paise !== usualRate ? typed : null;
+}
+
+// The one item the form sends, as the worker filled it. Null while घंटे is picked and blank: validate reads blank hours
+// as none, which would make a full day.
+function itemOf(form: Form, today: string, rate: string | null): object | null {
+  const employer = form.employer === null ? undefined : form.employer === NEW_EMPLOYER ? { newName: form.newName } : { id: form.employer };
+  const common = { kind: form.kind, employer, date: form.date ?? today };
+  const to = form.range && form.of === null && form.to !== "" ? { to: form.to } : {};
+  let base: object;
+  if (form.kind === "work") {
+    if (form.part === "hours" && form.hours.trim() === "") return null;
+    const hours = Number(asciiDigits(form.hours.trim()));
+    base = { ...common, ...to, ...(form.part === "hours" ? { hours: Number.isFinite(hours) ? hours : form.hours } : { part: form.part }),
+      ...(rate === null ? {} : { rate }) };
+  } else if (form.kind === "platform_day") {
+    base = { ...common, ...to, ...(form.amount.trim() === "" ? {} : { earned: form.amount }) };
+  } else {
+    base = { ...common, amount: form.amount };
+  }
+  return form.of === null ? base : { kind: "fix", of: form.of, item: base };
+}
+
+// The rate a draft's work carries: the one the card would remember, or the one a fix keeps.
+function rateOf(draft: Draft): number | null {
+  const [body] = draft.bodies;
+  const work = body?.kind === "fix" ? body.body : body;
+  return work?.kind === "work" ? work.ratePaise : null;
+}
+
+// What's wrong with one field, in words, right under it. The field points at it with aria-describedby.
+function FieldProblem({ id, code, lang }: { id: string; code: ProblemCode | undefined; lang: Lang }) {
+  if (code === undefined) return null;
+  return (
+    <p id={id} className="dm-problem">
+      <WarningCircleIcon className="dm-i" weight="fill" aria-hidden />
+      {problemLine(lang, code)}
+    </p>
+  );
+}
+
+const FORM_FIELDS: ReadonlySet<string> = new Set(["employer", "date", "to", "hours", "rate", "amount", "earned"]);
+
+// Hand entry: a short form that makes a card, with the card's text below it as the worker types, and आगे opens the
+// card over it. The caller owns the sheet. The form keeps its values while the component stays mounted, a save
+// included, so a caller keys it to start a new one.
+export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
+  worker: Pick<Worker, "lang" | "pack">; employers: Employer[]; preset?: HandEntryPreset; sheet: Sheet;
+}) {
+  const { lang, pack } = worker;
+  const kinds = packs[pack].kinds.filter((k): k is BaseBody["kind"] => k !== "fix" && k !== "removal");
+  const id = useId();
+  const today = useToday();
+  const [form, setForm] = useState(() => formOf(preset, kinds[0] ?? "work"));
+  const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+  // The latest preview, and the rate the card would use, from the last preview that sent no rate.
+  const [{ preview, usual }, setPreviewed] = useState<{ preview: Preview | null; usual: Usual | null }>({ preview: null, usual: null });
+  const usualRate = usual?.employer === form.employer ? usual.paise : null;
+  const rate = rateToSend(form, usualRate);
+  const item = itemOf(form, today, rate);
+  const body = item === null || today === "" ? null : JSON.stringify({ items: [item] });
+  const { employer } = form;
+  // The card the form would make, asked for 300 ms after the last change.
+  useEffect(() => {
+    if (!sheet.open || body === null) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void postCard<{ text: string; draft: Draft; problems?: Problem[] }>("?preview=1", body, controller.signal).then((response) => {
+        if (!response) return;
+        const next: Preview = response.status === 200 ? { body, ok: true, text: response.data.text, draft: response.data.draft }
+          : { body, ok: false, problems: response.data.problems ?? [] };
+        const learnt = rate !== null ? null : next.ok ? { employer, paise: rateOf(next.draft) }
+          : next.problems.some((p) => p.code === "rate_required") ? { employer, paise: null } : null;
+        setPreviewed((was) => ({ preview: next, usual: learnt ?? was.usual }));
+      });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [body, sheet.open, rate, employer]);
+  const current = body === null ? null : preview;
+
+  const problems = current?.ok === false ? current.problems : [];
+  const filled: Record<string, boolean> = {
+    employer: form.employer !== null && (form.employer !== NEW_EMPLOYER || form.newName.trim() !== ""),
+    date: true, to: form.range, rate: true,
+    hours: form.hours.trim() !== "", amount: form.amount.trim() !== "", earned: form.amount.trim() !== "",
+  };
+  // A field's problem shows once the worker has filled it. Problems with no field on the form show by the preview.
+  const problemAt = (field: string) => (filled[field] ? problems.find((p) => p.field === field)?.code : undefined);
+  const elsewhere = [...new Set(problems.filter((p) => p.field === undefined || !FORM_FIELDS.has(p.field)).map((p) => p.code))];
+  const described = (field: string) => {
+    const code = problemAt(field);
+    return { "aria-invalid": code !== undefined, "aria-describedby": code === undefined ? undefined : `${id}${field}-problem` };
+  };
+  const moneyField = form.kind === "platform_day" ? "earned" : "amount";
+  const noun = packs[pack].employerNoun[screenLang(lang)];
+  const ready = current?.ok === true && current.body === body;
+
+  // The card आगे made, kept after a save so its Undo can bring it back.
+  const [card, setCard] = useState<Card | null>(preset.card ?? null);
+  // The card the next one replaces, once the worker went back to the form from it. It is crossed when that one comes.
+  const [replacing, setReplacing] = useState<Card | null>(null);
+  const [crossed, setCrossed] = useState(false);
+  const [making, setMaking] = useState(false);
+  const [notMade, setNotMade] = useState(false);
+
+  const make = async () => {
+    if (!ready || making || body === null) return;
+    setMaking(true);
+    setNotMade(false);
+    const response = await postCard<{ card?: Card; problems?: Problem[] }>("", body);
+    if (response?.status === 200 && response.data.card) {
+      if (replacing) await postCard("/cross", { cardId: replacing.id });
+      setReplacing(null);
+      setCrossed(false);
+      setCard(response.data.card);
+    } else if (response?.status === 422) {
+      // The record changed since the preview, and now says what's wrong.
+      setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: response.data.problems ?? [] } }));
+    } else {
+      setNotMade(true);
+    }
+    setMaking(false);
+  };
+
+  const cardClosed = (how: Closed, closed: Card) => {
+    if (how === "saved") {
+      sheet.onOpenChange(false);
+      return;
+    }
+    // Back from the card leads to the form under it, and closing that leaves the card waiting.
+    if (how === "dismissed") {
+      if (sheet.open) setReplacing(closed);
+      return;
+    }
+    // The cross and बदलें go back to the form, filled, and open it when the card came alone (from Undo or Home's banner).
+    // A crossed card is already closed, so only बदलें leaves one for the next card to replace.
+    setReplacing(how === "changed" ? closed : null);
+    setCrossed(how === "crossed");
+    if (!sheet.open) sheet.show(null);
+  };
+
+  return (
+    <Drawer open={sheet.open} onOpenChange={sheet.onOpenChange}
+      onOpenChangeComplete={(open) => {
+        if (open) return;
+        setReplacing(null);
+        setCrossed(false);
+      }}>
+      <DrawerContent finalFocus={sheet.finalFocus}>
+        <form className="dm-sheet-body" onSubmit={(event) => {
+          event.preventDefault();
+          void make();
+        }}>
+          <span className="dm-grab" aria-hidden="true" />
+          <DrawerTitle className="title">{t(lang, crossed ? "whatsWrong" : "addByHand")}</DrawerTitle>
+          <div className="dm-form">
+            {form.of === null && (
+              <fieldset className="dm-field dm-rise" style={order(0)}>
+                <legend className="label">{t(lang, "whatKind")}</legend>
+                <div className="dm-chips">
+                  {kinds.map((kind) => (
+                    <button key={kind} type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.kind === kind}
+                      onClick={() => set({ kind })}>
+                      {t(lang, `kind_${kind}`)}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <fieldset className="dm-field dm-rise" style={order(1)}>
+              <legend className="label">{t(lang, "whichEmployer", { noun })}</legend>
+              <div className="dm-chips">
+                {employers.map((employer, i) => (
+                  <button key={employer.id} type="button" className="dm-chip dm-press" aria-pressed={form.employer === employer.id}
+                    onClick={() => set({ employer: employer.id, rate: null })}>
+                    <Monogram name={employer.name} tint={(i % 6) + 1} />
+                    {employer.name}
+                  </button>
+                ))}
+                <button type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.employer === NEW_EMPLOYER}
+                  onClick={() => set({ employer: NEW_EMPLOYER, rate: null })}>
+                  <PlusIcon className="dm-i" weight="bold" aria-hidden />
+                  {t(lang, "newEmployer")}
+                </button>
+              </div>
+              {form.employer === NEW_EMPLOYER ? (
+                <label className="dm-field">
+                  <span className="label">{t(lang, "newName")}</span>
+                  <input className="dm-input" autoComplete="off" value={form.newName} {...described("employer")}
+                    onChange={(event) => set({ newName: event.target.value })} />
+                </label>
+              ) : null}
+              <FieldProblem id={`${id}employer-problem`} code={problemAt("employer")} lang={lang} />
+            </fieldset>
+            <div className="dm-field dm-rise" style={order(2)}>
+              <label className="dm-field">
+                <span className="label">{t(lang, "date")}</span>
+                <input className="dm-input" type="date" max={today} value={form.date ?? today} {...described("date")}
+                  onChange={(event) => set({ date: event.target.value || null })} />
+              </label>
+              <FieldProblem id={`${id}date-problem`} code={problemAt("date")} lang={lang} />
+              {form.of === null && form.kind !== "payment" && form.kind !== "advance" && form.kind !== "deduction" && (
+                <button type="button" role="switch" aria-checked={form.range} className="dm-switchrow"
+                  onClick={() => set({ range: !form.range })}>
+                  <span className="label">{t(lang, "severalDays")}</span>
+                  <span className="dm-switch" aria-hidden="true" />
+                </button>
+              )}
+              {form.range && form.of === null && (
+                <>
+                  <label className="dm-field">
+                    <span className="label">{t(lang, "until")}</span>
+                    <input className="dm-input" type="date" min={form.date ?? today} max={today} value={form.to} {...described("to")}
+                      onChange={(event) => set({ to: event.target.value })} />
+                  </label>
+                  <FieldProblem id={`${id}to-problem`} code={problemAt("to")} lang={lang} />
+                </>
+              )}
+            </div>
+            {form.kind === "work" ? (
+              <>
+                <fieldset className="dm-field dm-rise" style={order(3)}>
+                  <legend className="label">{t(lang, "howMuch")}</legend>
+                  <div className="dm-chips">
+                    {(["full", "half", "hours"] as const).map((part) => (
+                      <button key={part} type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.part === part}
+                        onClick={() => set({ part })}>
+                        {t(lang, part === "full" ? "fullDay" : part === "half" ? "halfDay" : "hours")}
+                      </button>
+                    ))}
+                  </div>
+                  {form.part === "hours" && (
+                    <label className="dm-field">
+                      <span className="label">{t(lang, "howManyHours")}</span>
+                      <input className="dm-input" inputMode="decimal" autoComplete="off" value={form.hours} {...described("hours")}
+                        onChange={(event) => set({ hours: event.target.value })} />
+                    </label>
+                  )}
+                  <FieldProblem id={`${id}hours-problem`} code={problemAt("hours")} lang={lang} />
+                </fieldset>
+                <div className="dm-field dm-rise" style={order(4)}>
+                  <label className="dm-field">
+                    <span className="label">{t(lang, "rate")}</span>
+                    <input className="dm-input" inputMode="decimal" autoComplete="off" {...described("rate")}
+                      value={form.rate ?? (usualRate === null ? "" : rupeesText(usualRate))}
+                      onChange={(event) => set({ rate: event.target.value })} />
+                  </label>
+                  <FieldProblem id={`${id}rate-problem`} code={problemAt("rate")} lang={lang} />
+                </div>
+              </>
+            ) : (
+              <div className="dm-field dm-rise" style={order(3)}>
+                <label className="dm-field">
+                  <span className="label">{t(lang, form.kind === "platform_day" ? "earnings" : "amount")}</span>
+                  <input className="dm-input" inputMode="decimal" autoComplete="off" value={form.amount} {...described(moneyField)}
+                    onChange={(event) => set({ amount: event.target.value })} />
+                </label>
+                <FieldProblem id={`${id}${moneyField}-problem`} code={problemAt(moneyField)} lang={lang} />
+              </div>
+            )}
+            <section className="dm-preview dm-rise" aria-label={t(lang, "previewLabel")} aria-live="polite" style={order(5)}>
+              <p className="label dm-2">{t(lang, "previewLabel")}</p>
+              {current?.ok ? <p className="readback">{current.text}</p> : <p className="body dm-2">{t(lang, "previewEmpty")}</p>}
+              {elsewhere.map((code) => <FieldProblem key={code} id={`${id}${code}`} code={code} lang={lang} />)}
+            </section>
+            <div className="dm-field dm-rise" style={order(6)}>
+              <button type="submit" className="dm-btn dm-btn-primary dm-btn-lg dm-btn-block dm-press" disabled={!ready || making}>
+                {t(lang, making ? "making" : "next")}
+              </button>
+              {notMade && <p className="dm-problem" role="alert">{t(lang, "notMade")}</p>}
+            </div>
+          </div>
+        </form>
+      </DrawerContent>
+      {card && <CardFlow key={card.id} card={card} lang={lang} onClosed={cardClosed} />}
+    </Drawer>
+  );
+}

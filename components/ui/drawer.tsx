@@ -9,6 +9,9 @@ type DrawerContextProps = {
   modal: DrawerPrimitive.Root.Props["modal"]
   showSwipeHandle: boolean
   swipeDirection: NonNullable<DrawerPrimitive.Root.Props["swipeDirection"]>
+  open: boolean | undefined
+  // Nested in a drawer that is closed, so it shows on its own.
+  alone: boolean
 }
 
 const DrawerContext = React.createContext<DrawerContextProps | null>(null)
@@ -33,9 +36,14 @@ function Drawer({
   showSwipeHandle?: boolean
 }) {
   const hasSnapPoints = snapPoints != null && snapPoints.length > 0
+  // Base UI gives a nested drawer no backdrop of its own, since the drawer under it has one. One nested in a closed
+  // drawer still needs it.
+  const parent = React.useContext(DrawerContext)
+  const alone = parent !== null && parent.open !== true
+  const { open } = props
   const contextValue = React.useMemo(
-    () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection }),
-    [hasSnapPoints, modal, showSwipeHandle, swipeDirection]
+    () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection, open, alone }),
+    [hasSnapPoints, modal, showSwipeHandle, swipeDirection, open, alone]
   )
 
   return (
@@ -101,14 +109,14 @@ function DrawerContent({
   children,
   ...props
 }: DrawerPrimitive.Popup.Props) {
-  const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
+  const { hasSnapPoints, modal, showSwipeHandle, swipeDirection, alone } = useDrawer()
   const swipeAxis =
     swipeDirection === "down" || swipeDirection === "up" ? "y" : "x"
 
   return (
     <DrawerPortal data-slot="drawer-portal">
       {modal === true && (
-        <DrawerOverlay data-snap-points={hasSnapPoints ? "" : undefined} />
+        <DrawerOverlay forceRender={alone} data-snap-points={hasSnapPoints ? "" : undefined} />
       )}
       <DrawerPrimitive.Viewport
         data-slot="drawer-viewport"

@@ -1,16 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Devanagari, Anek_Latin, Anek_Tamil } from "next/font/google";
 import { connection } from "next/server";
 import { Dock } from "@/components/dock";
 import { MotionShell } from "@/components/motion-shell";
+import { Toaster } from "@/components/ui/toast";
 import { getDb } from "@/lib/db/client";
 import { screenLang } from "@/lib/i18n";
+import { listEmployers } from "@/lib/record/read";
 import { currentWorker } from "@/lib/session";
+import { fonts } from "./fonts";
 import "./globals.css";
-
-const anekLatin = Anek_Latin({ subsets: ["latin"], axes: ["wdth"], variable: "--font-anek-latin" });
-const anekDevanagari = Anek_Devanagari({ subsets: ["devanagari"], axes: ["wdth"], variable: "--font-anek-devanagari" });
-const anekTamil = Anek_Tamil({ subsets: ["tamil"], axes: ["wdth"], variable: "--font-anek-tamil", preload: false });
 
 export const metadata: Metadata = {
   title: "Daymark",
@@ -27,17 +25,20 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await connection();
-  const worker = await currentWorker(await getDb());
+  const db = await getDb();
+  const worker = await currentWorker(db);
+  const employers = await listEmployers(db, worker.id);
   // Checked on every request, so setting the key and restarting is enough. The browser never sees the key itself.
   const hasKey = Boolean(process.env.ELEVENLABS_API_KEY);
   return (
     // lang is the language the strings are in. No Phase 1 script reads right to left.
-    <html lang={screenLang(worker.lang)} dir="ltr" className={`${anekLatin.variable} ${anekDevanagari.variable} ${anekTamil.variable}`}>
+    <html lang={screenLang(worker.lang)} dir="ltr" className={fonts}>
       <body>
         <MotionShell>
           <div className="dm-screen">{children}</div>
-          <Dock lang={worker.lang} hasKey={hasKey} />
+          <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
         </MotionShell>
+        <Toaster lang={worker.lang} />
       </body>
     </html>
   );

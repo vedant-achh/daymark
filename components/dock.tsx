@@ -3,19 +3,28 @@
 import { KeyboardIcon } from "@phosphor-icons/react/dist/ssr/Keyboard";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/ssr/Microphone";
 import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
-import type { Lang } from "@/lib/engine/types";
+import { type MouseEvent, useRef } from "react";
+import type { Employer, Worker } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
-import { useSheet } from "@/lib/use-sheet";
+import { useRendered, useSheet } from "@/lib/use-sheet";
+import { HandEntrySheet } from "./hand-entry-sheet";
 import { NoKeySheet } from "./no-key-sheet";
 
 // The dock at the foot of every screen: Type on the start side, the 96 px mic (Talk) in the middle and Add by hand on
 // the end side. It's a named landmark, so a screen reader's list of landmarks reaches it. With no key, Type and Talk
-// explain what's missing. The agent and hand entry aren't wired yet, so with a key Type and Talk do nothing, and Add
-// by hand does nothing either way.
-export function Dock({ lang, hasKey }: { lang: Lang; hasKey: boolean }) {
+// explain what's missing. The agent isn't wired yet, so with a key Type and Talk do nothing.
+export function Dock({ worker, employers, hasKey }: { worker: Pick<Worker, "lang" | "pack">; employers: Employer[]; hasKey: boolean }) {
+  const { lang } = worker;
   const noKey = useSheet("nokey");
-  const needsKey = () => {
-    if (!hasKey) noKey.onOpenChange(true);
+  const hand = useSheet("hand");
+  // The button that opened the no-key sheet. Hand entry takes its place when the sheet swaps for hand entry.
+  const keyOpener = useRef<HTMLElement | null>(null);
+  // The layout makes the list anew on each server render, so this marks a refresh landing.
+  useRendered(employers);
+  const needsKey = (event: MouseEvent<HTMLButtonElement>) => {
+    if (hasKey) return;
+    keyOpener.current = event.currentTarget;
+    noKey.show(event.currentTarget);
   };
   return (
     <section className="dm-dockbar" aria-label={t(lang, "newEntry")}>
@@ -29,11 +38,15 @@ export function Dock({ lang, hasKey }: { lang: Lang; hasKey: boolean }) {
         </span>
         <span className="label">{t(lang, "talk")}</span>
       </button>
-      <button type="button" className="dm-dock-btn dm-press">
+      <button type="button" className="dm-dock-btn dm-press" onClick={(event) => hand.show(event.currentTarget)}>
         <PlusCircleIcon className="dm-i dm-i-28" weight="bold" aria-hidden />
         <span className="label">{t(lang, "addByHand")}</span>
       </button>
-      <NoKeySheet lang={lang} open={noKey.open} onOpenChange={noKey.onOpenChange} />
+      <NoKeySheet lang={lang} sheet={noKey} onAddByHand={() => {
+        noKey.onOpenChange(false);
+        hand.show(keyOpener.current);
+      }} />
+      <HandEntrySheet worker={worker} employers={employers} sheet={hand} />
     </section>
   );
 }
