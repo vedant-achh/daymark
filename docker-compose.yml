@@ -14,8 +14,7 @@ services:
       retries: 20
 
   app:
-    # Compose pulls this image first and builds from source if it is not found.
-    image: ghcr.io/vedant-achh/daymark:latest
+    # There's no published image. Compose builds the app from this checkout on first start.
     build: .
     ports:
       - "3000:3000"
