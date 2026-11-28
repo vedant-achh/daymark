@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { VERDICTS } from "../engine/answer.ts";
+import { api } from "./api.ts";
 import { ITEMS_PER_CALL } from "./config.ts";
 import { PROCEDURES, START_PROCEDURES } from "./procedures.ts";
 import { TOOLS } from "./tools.ts";
@@ -56,4 +57,22 @@ test("each procedure name appears once, and START_PROCEDURES names only listed p
   assert.equal(new Set(names).size, 10);
   assert.equal(names.length, 10);
   for (const name of START_PROCEDURES) assert.ok(names.includes(name), name);
+});
+
+test("a 2xx answer that isn't JSON throws with the method, the path and the status", async (t) => {
+  const key = process.env.ELEVENLABS_API_KEY;
+  t.after(() => {
+    if (key === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = key;
+  });
+  process.env.ELEVENLABS_API_KEY = "canary-not-a-key-7f3a";
+  // A page from something in the way, such as a proxy, longer than the start of a body an error may quote.
+  const page = `<html>${"x".repeat(300)}</html>`;
+  t.mock.method(globalThis, "fetch", async () => new Response(page, { status: 200 }));
+  await assert.rejects(api("/v1/convai/agents", { method: "POST" }), (error: Error) => {
+    assert.match(error.message, /^POST \/v1\/convai\/agents 200 /);
+    assert.doesNotMatch(error.message, /canary/);
+    assert.ok(!error.message.includes(page), "only the start of the body");
+    return true;
+  });
 });
