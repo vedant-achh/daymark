@@ -32,6 +32,7 @@ All pairs below were checked for WCAG 2 contrast on 26 Nov (script in the sessio
 | `paid-soft` | `#dff6f2` | `#122f2b` | Paid row background |
 | `gap` | `#c22826` | `#ed756a` | A mismatch: days or money that do not add up. 5.8:1 on surface light |
 | `gap-soft` | `#ffeae7` | `#3f221f` | Gap row background, drawn with a hatch |
+| `scrim` | `rgb(18 25 38 / .32)` | `rgb(0 0 0 / .6)` | The backdrop behind an open sheet |
 
 Rules:
 - `signal` means "live or act now". The mic, the confirm tick and the focus ring use it. Nothing decorative does.
@@ -86,6 +87,7 @@ Rules:
 
 - Spacing steps on a 4px base: 4, 8, 12, 16, 24, 32, 48, 64.
 - Touch targets: `target-min` 48px, `target-primary` 64px for the tick, the cross and employer chips, `target-mic` 96px for the mic.
+- `dock-h` is the dock's height above the safe area, 139px: 8px of padding, the 96px mic, a 4px gap, its 22px label, 8px and the 1px rule. A screen pads its foot by `dock-h`, the safe area and 24px, so nothing sits under the dock.
 - Primary actions sit in the bottom third of the screen, where a thumb reaches.
 - Shape rule, applied everywhere: buttons and chips are full pills; cards and sheets use 20px corners; small surfaces (toasts, inputs, tags) use 12px; the mic is a circle.
 - Elevation is mostly flat with hairlines. One shadow, `shadow-sheet`, lifts sheets, the read-back card and the mic: `0 1px 2px rgba(18,25,38,0.06), 0 12px 32px -8px rgba(18,25,38,0.18)` in light, `0 1px 2px rgba(0,0,0,0.3), 0 16px 40px -8px rgba(0,0,0,0.55)` in dark.
@@ -143,7 +145,7 @@ Fixed spoken phrases ("सुन रहा हूँ", "सही है?") are 
 
 Phosphor Icons, `@phosphor-icons/react` 2.1.10 (MIT, about 1,500 icons, six weights).
 
-- Import by name with the `Icon` suffix (`MicrophoneIcon`); the bare names are deprecated in 2.1. Server Components import from `@phosphor-icons/react/ssr`.
+- Import by name with the `Icon` suffix (`MicrophoneIcon`); the bare names are deprecated in 2.1. Import each icon from its own file under `@phosphor-icons/react/dist/ssr/`, as in `import { MicrophoneIcon } from "@phosphor-icons/react/dist/ssr/Microphone"`. The `ssr` files use no React context, so they render in Server Components, and since Daymark sets no `IconContext`, Client Components use them too and lose nothing. One file per icon means only the icons in use get compiled. Phosphor's README and the Next.js local development guide both advise this, and Next.js doesn't optimise this package's barrel import by default.
 - Worker app: `bold` at 24px for chrome, `fill` at 28 to 32px for state glyphs. Insights and pitch: `regular`.
 - One family ships. shadcn, ElevenLabs UI and Magic UI files arrive with lucide imports. Swap them for Phosphor when each file is added (a few icons each). Check at build time whether the shadcn CLI's `iconLibrary` setting can do this on install. If it cannot, edit by hand.
 - Never hand-draw an icon. If Phosphor lacks one, compose from what it has.
@@ -169,6 +171,15 @@ Phosphor Icons, `@phosphor-icons/react` 2.1.10 (MIT, about 1,500 icons, six weig
 | Android install button | `DownloadSimpleIcon` |
 | Microphone blocked | `MicrophoneSlashIcon` |
 | Change language | `TranslateIcon` |
+| Type (the dock) | `KeyboardIcon` |
+| Add by hand (the dock) | `PlusCircleIcon` |
+| Everything (the list of screens) | `ListIcon` |
+| Log (all entries) | `ListBulletsIcon` |
+| Employers | `UsersThreeIcon` |
+| Board (the days a board counts) | `CertificateIcon` |
+| Open a screen (a row's caret) | `CaretRightIcon` (mirrored in right-to-left scripts) |
+| Cards waiting for a tick | `HourglassMediumIcon` |
+| Key not set | `WarningCircleIcon` (fill) |
 
 ## Components
 
@@ -313,6 +324,8 @@ Copied into `app/globals.css` when the build starts. shadcn's variable names map
   --signal: #2f59df; --on-signal: #fafcfe; --signal-soft: #e5efff;
   --paid: #00736a; --paid-soft: #dff6f2; --gap: #c22826; --gap-soft: #ffeae7;
   --shadow-sheet: 0 1px 2px rgb(18 25 38 / .06), 0 12px 32px -8px rgb(18 25 38 / .18);
+  --scrim: rgb(18 25 38 / .32);
+  --dock-h: 139px; /* the dock above the safe area */
 
   /* shadcn names */
   --background: var(--canvas); --foreground: var(--ink);
@@ -332,6 +345,7 @@ Copied into `app/globals.css` when the build starts. shadcn's variable names map
   --signal: #729afb; --on-signal: #090f1d; --signal-soft: #222d47;
   --paid: #5cd5c7; --paid-soft: #122f2b; --gap: #ed756a; --gap-soft: #3f221f;
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / .3), 0 16px 40px -8px rgb(0 0 0 / .55);
+  --scrim: rgb(0 0 0 / .6);
 }
 
 @theme inline {

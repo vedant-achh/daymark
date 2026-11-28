@@ -1,24 +1,30 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { Lang } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
 
 // On a demo copy: says so, and moves this browser to the other demo worker. Only the cookie changes, never a record.
+// If the switch fails, Home stays as it was, a line says to tap again, and the button works again.
 export function DemoBanner({ lang, other }: { lang: Lang; other: "ramesh" | "selvi" }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
   const switchDemo = () => {
     if (pending) return;
+    setFailed(false);
     startTransition(async () => {
+      // A refusal and a dropped connection end the same way.
       const response = await fetch("/api/demo", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ slug: other }),
-      });
-      // A refusal here is a bug, so it goes to the error screen rather than passing in silence.
-      if (!response.ok) throw new Error(`/api/demo answered ${response.status}`);
+      }).catch(() => null);
+      if (!response?.ok) {
+        setFailed(true);
+        return;
+      }
       // Inside its own transition, so the button reads "opening" until the other worker's Home is on screen.
       startTransition(() => router.refresh());
     });
@@ -29,6 +35,7 @@ export function DemoBanner({ lang, other }: { lang: Lang; other: "ramesh" | "sel
       <button type="button" className="dm-btn dm-btn-secondary dm-press" aria-disabled={pending} onClick={switchDemo}>
         {pending ? t(lang, "opening") : t(lang, "otherDemo")}
       </button>
+      {failed && <p className="body dm-strong basis-full" role="alert">{t(lang, "demoFailed")}</p>}
     </div>
   );
 }

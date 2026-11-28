@@ -29,6 +29,11 @@ export function datesFrom(from: string, to: string): string[] {
   return Array.from({ length: Math.max(0, daysBetween(from, to) + 1) }, (_, i) => addDays(from, i));
 }
 
+// The Monday that starts the week a date is in.
+export function mondayOf(date: string): string {
+  return addDays(date, -((new Date(toMs(date)).getUTCDay() + 6) % 7));
+}
+
 export function fyOf(date: string): { start: string; end: string } {
   const year = Number(date.slice(0, 4));
   const start = Number(date.slice(5, 7)) >= 4 ? year : year - 1;

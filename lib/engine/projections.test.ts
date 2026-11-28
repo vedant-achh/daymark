@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { addDays } from "./dates.ts";
-import { aggregatorDays, balances, boardDays, filterLog, inEffect, monthMarks } from "./projections.ts";
+import { aggregatorDays, balances, boardDays, dayMarks, filterLog, inEffect, monthMarks } from "./projections.ts";
 import type { BaseBody, Employer, Entry, EntryBody, RecordView } from "./types.ts";
 
 const e1: Employer = { id: "e1", name: "शर्मा जी", aliases: ["Sharma ji"], phone: null, site: null, kind: "construction" };
@@ -231,9 +231,38 @@ test("monthMarks for 2026-11 with today 2026-11-28: the 29th and 30th are future
 
 test("monthMarks narrows to one employer", () => {
   const v = view([work("2026-11-03"), work("2026-11-04", 50000, { employerId: "e2" })]);
-  const m = monthMarks(v, "2026-11", "2026-11-28", "e2");
+  const m = monthMarks(v, "2026-11", "2026-11-28", { employerId: "e2" });
   assert.equal(m[2]!.mark, "none");
   assert.equal(m[3]!.mark, "full");
+});
+
+test("monthMarks narrows to one kind of employer, so a strip marks only the days its line counts", () => {
+  const v = view([work("2026-11-02"), work("2026-11-03", 60000, { employerId: "eo" }), day("p1", "2026-11-04")]);
+  const marks = (kind: Employer["kind"]) => monthMarks(v, "2026-11", "2026-11-28", { kind }).slice(1, 4).map((d) => d.mark);
+  assert.deepEqual(marks("construction"), ["full", "none", "none"]);
+  assert.deepEqual(marks("platform"), ["none", "none", "full"]);
+});
+
+test("dayMarks: four Monday-start weeks across a month's end, with the days after today future", () => {
+  const v = view([work("2026-11-09"), work("2026-11-30", 60000, { part: "half" }), day("p1", "2026-12-01")]);
+  const m = dayMarks(v, "2026-11-09", "2026-12-06", "2026-12-03");
+  assert.equal(m.length, 28);
+  assert.deepEqual([m[0], m[21], m[22], m[23], m[24], m[25], m[27]], [
+    { date: "2026-11-09", mark: "full" },
+    { date: "2026-11-30", mark: "half" },
+    { date: "2026-12-01", mark: "full" },
+    { date: "2026-12-02", mark: "none" },
+    { date: "2026-12-03", mark: "none" },
+    { date: "2026-12-04", mark: "future" },
+    { date: "2026-12-06", mark: "future" },
+  ]);
+});
+
+test("monthMarks still gives every date of its month, as dayMarks from the 1st to the last", () => {
+  const v = view([work("2026-11-03"), work("2027-02-28", 60000, { part: "half" })]);
+  assert.deepEqual(monthMarks(v, "2026-11", "2026-11-28"), dayMarks(v, "2026-11-01", "2026-11-30", "2026-11-28"));
+  assert.deepEqual(["2026-12", "2027-02", "2028-02"].map((month) => monthMarks(v, month, "2028-12-31").length), [31, 28, 29]);
+  assert.deepEqual(monthMarks(v, "2027-02", "2028-12-31").at(-1), { date: "2027-02-28", mark: "half" });
 });
 
 test("filterLog: a fixed entry shows fixed with fixedBy, its fix row is in_effect, a removed entry shows removed with its reason", () => {

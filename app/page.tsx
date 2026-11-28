@@ -6,8 +6,8 @@ import { DemoBanner } from "@/components/demo-banner";
 import { LedgerRow } from "@/components/ledger-row";
 import { TopBar } from "@/components/top-bar";
 import { getDb } from "@/lib/db/client";
-import { fyOf, todayIST } from "@/lib/engine/dates";
-import { aggregatorDays, balances, boardDays, filterLog, monthMarks } from "@/lib/engine/projections";
+import { addDays, fyOf, mondayOf, todayIST } from "@/lib/engine/dates";
+import { aggregatorDays, balances, boardDays, dayMarks, filterLog, monthMarks } from "@/lib/engine/projections";
 import type { RecordView } from "@/lib/engine/types";
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
@@ -38,6 +38,12 @@ export default async function Home() {
   const { lang } = worker;
   const today = todayIST(new Date());
   const month = today.slice(0, 7);
+  // The board line's strip marks only the days the line counts: platform days on the gig pack, and otherwise own work
+  // at construction employers.
+  const counted = packs[worker.pack].counter === "aggregator_days" ? "platform" : "construction";
+  // A card's strip: the four weeks, Monday to Sunday, that end with this one.
+  const thisMonday = mondayOf(today);
+  const fourWeeks = { from: addDays(thisMonday, -21), to: addDays(thisMonday, 6) };
   // Tints follow the order employers were added, so each keeps its colour.
   const employers = new Map(record.employers.map((employer, i) => [employer.id, { employer, tint: (i % 6) + 1 }]));
   const employerOf = (id: string) => {
@@ -64,7 +70,7 @@ export default async function Home() {
         )}
         <section className="dm-stack">
           <p className="body dm-strong">{boardLine(record, today)}</p>
-          <DayStrip marks={monthMarks(record, month, today)} today={today} lang={lang} />
+          <DayStrip marks={monthMarks(record, month, today, { kind: counted })} today={today} lang={lang} span="month" />
         </section>
         <div className="dm-stack">
           {cards.length === 0 ? (
@@ -74,7 +80,7 @@ export default async function Home() {
               const { employer, tint } = employerOf(balance.employerId);
               return (
                 <BalanceCard key={employer.id} employer={employer} tint={tint} balance={balance}
-                  marks={monthMarks(record, month, today, employer.id)} today={today} lang={lang} />
+                  marks={dayMarks(record, fourWeeks.from, fourWeeks.to, today, { employerId: employer.id })} today={today} lang={lang} />
               );
             })
           )}

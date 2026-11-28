@@ -15,9 +15,40 @@ test("Home shows Ramesh's record", async ({ page }) => {
   await expect(page.getByRole("article", { name: "शर्मा जी" })).toContainText("₹3,700 बाकी");
   await expect(page.getByRole("article", { name: "गुप्ता जी" })).toContainText("हिसाब पूरा");
   await expect(page.getByRole("list", { name: "हाल की एंट्री" }).getByRole("listitem")).toHaveCount(5);
+  // The dock is a named landmark, so a screen reader's landmark list reaches it. axe's region rule alone can't show
+  // this: it lets a button stand outside a landmark, and the dock holds only buttons.
+  await expect(page.getByRole("region", { name: "नई एंट्री" }).getByRole("button")).toHaveCount(3);
   const { violations } = await new AxeBuilder({ page }).analyze();
-  const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  expect(bad, JSON.stringify(bad.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })))).toEqual([]);
+  // Nothing serious or critical, and no content outside a landmark.
+  const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical" || v.id === "region");
+  expect(bad, JSON.stringify(bad.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })))).toEqual([]);
+});
+
+test("Back closes Everything, stays on Home and gives focus back to Everything", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  const everything = page.getByRole("button", { name: "सब कुछ" });
+  await everything.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL((url) => url.searchParams.get("sheet") === "everything");
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
+  await expect(everything).toBeFocused();
+});
+
+test("a failed demo switch stays on Home, says to tap again, and the button works again", async ({ page }) => {
+  await page.route("**/api/demo", (route) => route.fulfill({ status: 500 }));
+  await page.goto("/");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("नमस्ते, रमेश");
+  const button = page.getByRole("button", { name: "दूसरा डेमो देखें" });
+  await button.click();
+  await expect(page.getByRole("alert").filter({ hasText: "दूसरा डेमो नहीं खुला। फिर से दबाइए।" })).toBeVisible();
+  await expect(heading).toHaveText("नमस्ते, रमेश");
+  await page.unroute("**/api/demo");
+  await button.click();
+  await expect(heading).toContainText("செல்வி");
 });
 
 test("the demo switch goes to the other demo worker and back", async ({ page }) => {
@@ -41,9 +72,14 @@ test("Talk with no key explains, and Escape gives focus back to the mic", async 
   const sheet = page.getByRole("dialog");
   await expect(sheet).toContainText("key not set");
   await expect(sheet).toContainText("ELEVENLABS_API_KEY");
+  await expect(page).toHaveURL((url) => url.searchParams.get("sheet") === "nokey");
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL((url) => url.pathname === "/" && !url.searchParams.has("sheet"));
   await expect(mic).toBeFocused();
+  // Escape took the sheet's entry off the history, so the next Back leaves Home instead of landing on it again.
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
 });
 
 test("a changed signature falls back to the demo", async ({ page, context }) => {

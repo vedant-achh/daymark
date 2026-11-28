@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, datesFrom, dateLabel, dayOfMonth, daysBetween, fyOf, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
+import { addDays, datesFrom, dateLabel, dayOfMonth, daysBetween, fyOf, mondayOf, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
 
 test("todayIST is the date in India", () => {
   assert.equal(todayIST(new Date("2026-11-29T19:00:00Z")), "2026-11-30"); // 00:30 IST
@@ -65,6 +65,14 @@ test("words for a range of dates name the month once when both dates share it", 
   assert.equal(rangePhrase("2026-11-23", "2026-11-28", "en", false), "from 23 to 28 November");
   assert.equal(rangePhrase("2026-11-23", "2026-11-28", "en", true), "from twenty-third to twenty-eighth November");
   assert.equal(rangePhrase("2026-12-28", "2027-01-02", "en", false), "from 28 December to 2 January");
+});
+
+test("mondayOf is the Monday that starts the week, across a month's and a year's end", () => {
+  assert.equal(mondayOf("2026-11-28"), "2026-11-23"); // a Saturday
+  assert.equal(mondayOf("2026-11-23"), "2026-11-23"); // a Monday starts its own week
+  assert.equal(mondayOf("2026-11-29"), "2026-11-23"); // a Sunday ends it
+  assert.equal(mondayOf("2026-12-03"), "2026-11-30");
+  assert.equal(mondayOf("2027-01-01"), "2026-12-28");
 });
 
 test("the day never shifts with the machine's time zone", () => {

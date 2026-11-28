@@ -36,7 +36,9 @@ export type Balance = { employerId: string; workedPaise: number; overtimePaise: 
   earnedPaise: number; platformDays: number; ratePaise: number | null;
   lastPayment: { date: string; amountPaise: number } | null; periods: RatePeriod[] };
 
-const dayPay = (w: Work) => (w.part === "full" ? w.ratePaise : Math.round(w.ratePaise / 2));
+// A day's pay at its own rate: the whole rate for a full day, half of it, rounded, for a half day. Overtime isn't in
+// it; the balances count overtime on its own.
+export const dayPay = (w: Work) => (w.part === "full" ? w.ratePaise : Math.round(w.ratePaise / 2));
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const distinct = (xs: string[]) => [...new Set(xs)].sort();
 const byDateThenSeq = (a: InEffect, b: InEffect) =>
@@ -126,21 +128,32 @@ export function aggregatorDays(view: RecordView, fy: { start: string; end: strin
 }
 
 export type DayMark = { date: string; mark: "full" | "half" | "none" | "future" };
+// Which days a strip marks: one employer's, or those at one kind of employer, the days its line counts.
+type MarksOf = { employerId?: string; kind?: Employer["kind"] };
 
-export function monthMarks(view: RecordView, month: string, today: string, employerId?: string): DayMark[] {
-  const [year, mon] = month.split("-").map(Number);
-  if (year === undefined || mon === undefined) throw new Error(`monthMarks: month "${month}" is not YYYY-MM`);
-  const last = `${month}-${String(new Date(Date.UTC(year, mon, 0)).getUTCDate()).padStart(2, "0")}`;
+// A mark for each date from `from` to `to`, both included. A co-worker's day isn't the worker's own, so it marks
+// nothing.
+export function dayMarks(view: RecordView, from: string, to: string, today: string, only: MarksOf = {}): DayMark[] {
+  const kindOf = new Map(view.employers.map((e) => [e.id, e.kind]));
   const live = inEffect(view.entries)
     .map((x) => x.body)
-    .filter((b) => (employerId === undefined || b.employerId === employerId) && !(b.kind === "work" && b.person !== undefined));
-  return datesFrom(`${month}-01`, last).map((date) => {
+    .filter((b) => (only.employerId === undefined || b.employerId === only.employerId)
+      && (only.kind === undefined || kindOf.get(b.employerId) === only.kind)
+      && !(b.kind === "work" && b.person !== undefined));
+  return datesFrom(from, to).map((date) => {
     if (date > today) return { date, mark: "future" };
-    const that = live.filter((b) => "date" in b && b.date === date);
+    const that = live.filter((b) => b.date === date);
     const full = that.some((b) => b.kind === "platform_day" || (b.kind === "work" && b.part === "full"));
     const half = that.some((b) => b.kind === "work" && b.part === "half");
     return { date, mark: full ? "full" : half ? "half" : "none" };
   });
+}
+
+export function monthMarks(view: RecordView, month: string, today: string, only: MarksOf = {}): DayMark[] {
+  const [year, mon] = month.split("-").map(Number);
+  if (year === undefined || mon === undefined) throw new Error(`monthMarks: month "${month}" is not YYYY-MM`);
+  const last = `${month}-${String(new Date(Date.UTC(year, mon, 0)).getUTCDate()).padStart(2, "0")}`;
+  return dayMarks(view, `${month}-01`, last, today, only);
 }
 
 export type LogFilter = { employerId?: string; kind?: BaseBody["kind"]; month?: string; q?: string };

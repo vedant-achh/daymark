@@ -1,4 +1,4 @@
-import type { Lang } from "./engine/types.ts";
+import type { Lang, Work } from "./engine/types.ts";
 
 // The language a screen is written in. Tamil reads in English until its own strings arrive.
 export type ScreenLang = "hi" | "en";
@@ -14,6 +14,7 @@ const hi = {
   log: "सारी एंट्री",
   employers: "{noun}",
   board: "बोर्ड",
+  newEntry: "नई एंट्री",
   type: "लिखें",
   talk: "बात करें",
   addByHand: "हाथ से जोड़ें",
@@ -23,6 +24,7 @@ const hi = {
   demo: "यह डेमो है",
   otherDemo: "दूसरा डेमो देखें",
   opening: "खुल रहा है…",
+  demoFailed: "दूसरा डेमो नहीं खुला। फिर से दबाइए।",
   cardWaiting: { one: "एक कार्ड आपके ✓ का इंतज़ार कर रहा है", other: "{count} कार्ड आपके ✓ का इंतज़ार कर रहे हैं" },
   boardLeft: "बोर्ड: {count} / {need} दिन, {left} बाकी",
   boardDone: "बोर्ड: {count} / {need} दिन, गिनती पूरी",
@@ -39,11 +41,13 @@ const hi = {
   noEntries: "अभी कुछ नहीं लिखा। माइक दबाकर बोलिए: “आज शर्मा जी के यहाँ पूरा दिन, 700।”",
   fullDay: "पूरा दिन",
   halfDay: "आधा दिन",
+  personPart: "{person} का {part}",
   dayAndPart: "{day}, {part}",
   receivedFrom: "{employer} से मिले",
   advanceFrom: "{employer} से एडवांस मिला",
   deductedBy: "{employer} ने काटे",
   stripLabel: "{month} में {count} दिन काम",
+  stripWeeks: "{weeks} हफ़्ते में {count} दिन काम",
 } satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof hi;
@@ -54,6 +58,7 @@ const en: Record<MessageKey, Message> = {
   log: "All entries",
   employers: "Your {noun}s",
   board: "Board",
+  newEntry: "New entry",
   type: "Type",
   talk: "Talk",
   addByHand: "Add by hand",
@@ -63,6 +68,7 @@ const en: Record<MessageKey, Message> = {
   demo: "This is a demo",
   otherDemo: "See the other demo",
   opening: "Opening…",
+  demoFailed: "The other demo didn't open. Tap again.",
   cardWaiting: { one: "A card is waiting for your ✓", other: "{count} cards are waiting for your ✓" },
   boardLeft: "Board: {count} / {need} days, {left} to go",
   boardDone: "Board: {count} / {need} days, count complete",
@@ -79,11 +85,13 @@ const en: Record<MessageKey, Message> = {
   noEntries: "Nothing recorded yet. Press the mic and say: “Full day at Sharma ji’s today, 700.”",
   fullDay: "full day",
   halfDay: "half day",
+  personPart: "{person}'s {part}",
   dayAndPart: "{day}, {part}",
   receivedFrom: "Received from {employer}",
   advanceFrom: "Advance from {employer}",
   deductedBy: "Deducted by {employer}",
   stripLabel: { one: "{count} day worked in {month}", other: "{count} days worked in {month}" },
+  stripWeeks: { one: "{count} day worked in {weeks} weeks", other: "{count} days worked in {weeks} weeks" },
 };
 
 // A message in the worker's screen language, with each {name} filled in. Numbers go through Intl.NumberFormat.
@@ -97,4 +105,11 @@ export function t(lang: Lang, key: MessageKey, vars: Record<string, string | num
     const value = vars[name];
     return value === undefined ? placeholder : typeof value === "number" ? numbers.format(value) : value;
   });
+}
+
+// A work day's part, full or half. A co-worker's day names the person, as the read-back does, so it doesn't read as
+// the worker's own.
+export function dayPart(lang: Lang, work: Pick<Work, "part" | "person">): string {
+  const part = t(lang, work.part === "full" ? "fullDay" : "halfDay");
+  return work.person === undefined ? part : t(lang, "personPart", { person: work.person, part });
 }

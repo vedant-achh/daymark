@@ -42,6 +42,20 @@ test.describe("at 360 by 800", () => {
     });
   }
 
+  test("each balance card's strip is four Monday-start weeks, its 28 marks on one row", async ({ page }) => {
+    await freshWorker(page, "ramesh");
+    await page.goto("/");
+    const cards = await page.getByRole("article").all();
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      await expect(card.locator(".dm-week")).toHaveCount(4);
+      const days = card.locator(".dm-day");
+      await expect(days).toHaveCount(28);
+      const tops = await days.evaluateAll((marks) => new Set(marks.map((mark) => Math.round(mark.getBoundingClientRect().top))).size);
+      expect(tops).toBe(1);
+    }
+  });
+
   test("Home with Everything open doesn't scroll sideways", async ({ page }) => {
     await freshWorker(page, "ramesh");
     await page.goto("/");

@@ -14,7 +14,7 @@ export function NoKeySheet({ lang, open, onOpenChange }: { lang: Lang; open: boo
           <span className="dm-grab" aria-hidden="true" />
           <DrawerTitle className="readback">{t(lang, "noKey")}</DrawerTitle>
           <p className="dm-note">
-            <WarningCircleIcon className="dm-i" weight="bold" aria-hidden />
+            <WarningCircleIcon className="dm-i" weight="fill" aria-hidden />
             <span lang="en">{t(lang, "keyNotSet")}</span>
             <code className="dm-code">ELEVENLABS_API_KEY</code>
           </p>

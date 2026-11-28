@@ -15,8 +15,8 @@ function Figure({ paise, word }: { paise: number; word: string }) {
   );
 }
 
-// One employer: what they owe, or that the account is settled, and their days this month. A platform shows what was
-// earned there instead, because what's owed leaves earnings out.
+// One employer: what they owe, or that the account is settled, and the last four weeks of days there. A platform shows
+// what was earned there instead, because what's owed leaves earnings out.
 export function BalanceCard({ employer, tint, balance, marks, today, lang }:
   { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang }) {
   const id = `employer-${employer.id}`;
@@ -45,7 +45,7 @@ export function BalanceCard({ employer, tint, balance, marks, today, lang }:
       ) : (
         <Figure paise={-owed} word={t(lang, "moreThanOwed")} />
       )}
-      <DayStrip marks={marks} today={today} lang={lang} />
+      <DayStrip marks={marks} today={today} lang={lang} span="weeks" />
     </article>
   );
 }
