@@ -21,7 +21,7 @@ import { Monogram } from "./employer-chip";
 // What opens hand entry: a fix of an entry, a kind and employer to start from, a range of days, or a card's own input.
 // With `card`, that card shows first, over the closed form, as if आगे had made it.
 export type HandEntryPreset = {
-  fixOf?: Entry; kind?: BaseBody["kind"]; employerId?: string; range?: boolean; item?: ItemInput; card?: Card;
+  fixOf?: Pick<Entry, "seq" | "body">; kind?: BaseBody["kind"]; employerId?: string; range?: boolean; item?: ItemInput; card?: Card;
 };
 
 type Form = {
@@ -136,7 +136,7 @@ const FORM_FIELDS: ReadonlySet<string> = new Set(["employer", "date", "to", "hou
 // card over it. The caller owns the sheet. The form keeps its values while the component stays mounted, a save
 // included, so a caller keys it to start a new one.
 export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
-  worker: Pick<Worker, "lang" | "pack">; employers: Employer[]; preset?: HandEntryPreset; sheet: Sheet;
+  worker: Pick<Worker, "lang" | "pack">; employers: Pick<Employer, "id" | "name">[]; preset?: HandEntryPreset; sheet: Sheet;
 }) {
   const { lang, pack } = worker;
   const kinds = packs[pack].kinds.filter((k): k is BaseBody["kind"] => k !== "fix" && k !== "removal");
