@@ -60,6 +60,7 @@ Every rule in plan 01's and plan 03's Global Constraints binds, S1 to S18 and th
 - Design: targets of 48, 64 and 96 px with 8 px between; logical CSS properties; Phosphor icons only; a reduced-motion version of every animation; transform and opacity only; nothing loops unless something is live.
 - `<html lang>` is the language the strings are actually in.
 - Executors don't run git. The controller commits by explicit path. The shell is PowerShell.
+- `.superpowers/quality-skills.md` heads every task below. The implementer and the reviewer read it before the task starts and work with the skills and live docs it names.
 
 **Added by this plan**
 
@@ -686,10 +687,11 @@ e2e/settings.spec.ts
 - Consumes:
   - from this plan, `LANGUAGES` and `clearOfflineCopies` (Task 1);
   - from Phase 1, `WORKER_COOKIE` and `workerCookie`;
-  - from plan 03, `speak`, `noticeRows`, `noticeText`, `noticeHash` and `setConsent`.
+  - from plan 03, `speak`, `noticeRows`, `noticeText`, `noticeHash` and `setConsent`;
+  - from plan 01's Task 12b, `TrustLine`, and from plan 03's Task 9, the `/restore` page, each once it has merged.
 - Produces:
   - `type FirstRunStep = "welcome" | "language" | "age" | "consent" | "mic" | "voice" | "name" | "work" | "place" | "employer" | "entry" | "install"`, with `FIRST_RUN_STEPS` in that order and `back(step)`. `mic` and `voice` are Task 11's.
-  - **welcome:** one button, "शुरू करें", whose tap also unlocks audio.
+  - **welcome:** one button, "शुरू करें", whose tap also unlocks audio. Below it are `TrustLine` and a link to `/restore`, "पुराना रिकॉर्ड वापस लाएँ" (bring back my old record), which is the only way into `/restore` (B24).
   - **Every step** speaks its prompt in the chosen language where the device has a voice, and has a back button.
   - **language:** the 23 rows in their own scripts.
     - A spoken sample (`startSample`) plays where a voice exists, with a small level meter on that row.
@@ -733,7 +735,7 @@ e2e/start.spec.ts
 - Strings: `lib/i18n/start.ts`
 
 **Interfaces:**
-- Consumes: from this task's chain, `checkSetting` (Task 9) where it's merged, else Task 10's own checks; from Phase 1, the hand entry sheet and the card flow; from Task 9, `signCard` and `openCard`; from plan 02, `<FirstRunVoice onDone />` when it exists.
+- Consumes: from this task's chain, `checkSetting` (Task 9) where it's merged, else Task 10's own checks; from Phase 1, the hand entry sheet and the card flow; from Task 9, `signCard` and `openCard`; from plan 02, `<FirstRunVoice onDone />` when it exists; from plan 03's Task 9, `RestoreCodeSheet` where it's merged.
 - Produces (plan 02's contract):
   - `type FirstRunField = "name" | "work" | "state" | "city" | "employer"`.
   - `setFirstRunField(db, worker, field, value, lang, via: "tap" | "voice"): Promise<{ say: string; next: FirstRunField | null; card?: AgentCard } | { say: string; problem: MessageKey }>`.
@@ -748,7 +750,8 @@ e2e/start.spec.ts
     2. **voice:** `<FirstRunVoice onDone />` when plan 02's component exists and the key is set, with "टैप से भरें" (fill by tap) beside it. Otherwise this step is skipped.
     3. **name, work, place (state and city), employer:** one per screen, by tap.
     4. **entry:** the hand entry sheet opens with the first employer and today. The saved card folds into the day strip, with no fold under reduced motion.
-    5. **install:** only after that first entry. Chrome's `beforeinstallprompt`, or Safari's "Share, then Add to Home Screen" steps, and "बाद में" (later), which goes Home.
+    5. **restore code:** `RestoreCodeSheet` shows the worker's code once, after the first entry saves (B24).
+    6. **install:** only after that first entry. Chrome's `beforeinstallprompt`, or Safari's "Share, then Add to Home Screen" steps, and "बाद में" (later), which goes Home.
 
 - [ ] **Step 1: Write the failing tests.**
 
@@ -759,6 +762,7 @@ lib/record/first-run.test.ts (freshDb, a worker from Task 10's route function)
 e2e/start-profile.spec.ts
   "the tap path from name to Home": after consent -> रमेश -> निर्माण -> दिल्ली -> शर्मा जी -> today, full day, ₹700 -> हाँ -> the install offer -> बाद में -> Home shows शर्मा जी and the entry
   "the install offer never comes before the first entry"
+  "the restore code shows once, between the first entry and the install offer" (after plan 03's Task 9 merges)
   "a refused mic keeps the tap path"
   axe on each step finds no serious or critical violation
 ```
