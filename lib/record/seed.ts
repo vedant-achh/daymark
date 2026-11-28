@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { employers, workers } from "../db/schema.ts";
-import { addDays, datesFrom, fyOf, todayIST } from "../engine/dates.ts";
+import { addDays, datesFrom, demoWeek, fyOf, todayIST } from "../engine/dates.ts";
 import type { Employer, Lang, Worker } from "../engine/types.ts";
 import type { ItemInput } from "../engine/validate.ts";
 import { confirm, prepare } from "./record.ts";
@@ -37,7 +37,7 @@ const people: Record<Who, { worker: Omit<Worker, "id" | "slug" | "demo">; employ
 const ist = (date: string, time = "19:00") => new Date(`${date}T${time}:00+05:30`);
 const mondayOf = (date: string) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 
-// 28 full weeks before the current one, oldest first: Gupta at ₹650 for 12, then Sharma at ₹600 for 8 and ₹700 for 8,
+// 28 full weeks before the demo week, oldest first: Gupta at ₹650 for 12, then Sharma at ₹600 for 8 and ₹700 for 8,
 // on Mondays, Wednesdays and Fridays. Each Saturday pays that week, except the two most recent, and the last brings a
 // ₹500 advance. One Monday three weeks back is saved late. Five Tuesdays at Vikas's house, one removed and the other
 // four paid.
@@ -47,7 +47,7 @@ function rameshHistory(today: string, idOf: (name: string) => string): Planned[]
   const vikas = idOf("विकास जी (घर का काम)");
   const plan: Planned[] = [];
   for (let back = 28; back >= 1; back--) {
-    const monday = addDays(mondayOf(today), -7 * back);
+    const monday = addDays(demoWeek(today).monday, -7 * back);
     const employer = back > 16 ? gupta : sharma;
     const rate = back > 16 ? 650 : back > 8 ? 600 : 700;
     for (const offset of [0, 2, 4]) {
