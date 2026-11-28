@@ -16,5 +16,7 @@ export type ProcedureDecl = { name: ProcedureName; trigger: string; content: str
 // The agent's procedures, one file each. Sync writes those with content and skips the rest.
 export const PROCEDURES: readonly ProcedureDecl[] = [catchUp, fixMistake, moneyQuestions, unpaidWages, anythingElse,
   firstConversation, settingsAndPrivacy, settlement, firstRun, boardPack];
-// The procedures every session starts with.
-export const START_PROCEDURES: readonly ProcedureName[] = [];
+// The procedures every session starts with: the four the demo uses, and fix_mistake. Preloaded, they skip the model
+// call that loads them. ElevenLabs keeps at most five loaded, and sync leaves out any that has no content yet.
+export const START_PROCEDURES: readonly ProcedureName[] = ["money_questions", "settlement", "board_pack",
+  "first_conversation", "fix_mistake"];

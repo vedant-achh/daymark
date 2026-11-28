@@ -75,7 +75,8 @@ export const TOOLS: readonly ToolDecl[] = [
     entry_seq: seq,
     reason: text("Why the entry goes, in the worker's words."),
   }, ["entry_seq", "reason"])),
-  tool("prepare_employer", "Makes a card that adds an employer.", fields({
+  tool("prepare_employer", "Opens the employers screen with the add sheet filled in, and the worker taps save. It "
+    + "makes no card.", fields({
     name: text("The employer's name as the worker said it."),
     phone: text("The employer's phone number, if the worker gave one."),
     site: text("Where the work is, if the worker said."),
