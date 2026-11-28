@@ -1087,7 +1087,7 @@ Tamil is the third checked language because it's one of the three that are safe 
 | Documents | HTML pages with print CSS. The phone's print dialog saves the PDF. | The browser shapes Devanagari and the other Indian scripts properly. A PDF made on the server would need its own font-shaping step. |
 | Container | `node:26.13.1-slim` running the standalone build as `USER node`, beside Postgres 17 in Compose. Node 26 is the current LTS (26.13.1, released 10 Nov 2026), and the image installs pnpm 11.11.0 with npm | §8.5 |
 | Checks | `node --test` for the engine and `answer_card`'s code checks, with no key; the golden set through `pnpm agent:test` or ElevenLabs agent tests (§7.2, §11); plus one smoke test in `@playwright/test` 1.65.1 and an accessibility check with `@axe-core/playwright` 4.14.1 in CI | |
-| CI | GitHub Actions builds the image, runs `docker compose up`, waits for health, then fetches `/` and `/api/status` | The clean-machine test |
+| CI | GitHub Actions runs `docker compose up` on an amd64 and an arm64 runner, waits for health, then fetches `/` and `/api/status` | The clean-machine test |
 
 ### 8.5 Starting with no keys
 
@@ -1095,7 +1095,7 @@ Tamil is the third checked language because it's one of the three that are safe 
 - No environment variable is read when a module loads. Provider clients are created inside handlers, and the build needs no keys.
 - `GET /api/status` reports whether the ElevenLabs key is set, and the settings screen shows the same.
 - The record is all in Postgres, so nothing needs a storage token. The same code runs on Neon for the live link.
-- Compose builds the app from the clone, and there's no published image to pull. A judge's first `docker compose up` runs the Next.js build, and CI's whole compose job, build included, ran in under two minutes. A start built from the clone can't run a stale image or stop at a private one. That matters more than a faster start, because the organisers said on 28 Nov that a project whose `docker compose up` fails isn't scored. The README gives that one command. The owner said yes to the public repo on 27 Nov (§15).
+- Compose builds the app from the clone, and there's no published image to pull. A judge's first `docker compose up` runs the Next.js build, and CI's whole compose job, build included, took about two minutes on each runner (102 s on amd64, 121 s on arm64). A start built from the clone can't run a stale image or stop at a private one. That matters more than a faster start, because the organisers said on 28 Nov that a project whose `docker compose up` fails isn't scored. The README gives that one command. The owner said yes to the public repo on 27 Nov (§15).
 - Nothing runs on a timer, because the build has no cron job. At start, and on requests at most once a minute, the server deletes every account whose 7-day wait has ended, along with its ElevenLabs conversations. The live link's 24-hour copies go through the same function. So an account goes at the first start after its wait ends, or within a minute of the first request.
 - CI: the `compose` job in `.github/workflows/ci.yml` runs the judges' command, `docker compose up` (with `--wait`), on a clean amd64 runner and a clean arm64 runner, since Apple Silicon machines build for arm64. It waits for health, then fetches `/` and `/api/status`, and checks that the seeded worker's name is on the main screen.
 - The image copies `public` and `.next/static` next to the standalone server, sets `HOSTNAME=0.0.0.0` and `PORT=3000`, runs as `USER node` and starts with `node server.js`.
