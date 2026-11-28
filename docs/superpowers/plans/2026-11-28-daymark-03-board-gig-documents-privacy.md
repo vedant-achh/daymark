@@ -18,19 +18,21 @@ Each task runs in its own worktree. A task depends on another only where it call
 
 | Task | Hours | Wave | Needs | Shared files it edits |
 |---|---|---|---|---|
-| 0 Shared base | 2.5 | 0 | Phase 1 Tasks 11 and 12 merged | `lib/i18n.ts`, `lib/db/schema.ts` (and the one generated migration), `lib/http.ts`, `lib/session.ts`, `components/card-flow.tsx`, `components/everything-sheet.tsx`, `app/api/test/worker/route.ts`, `e2e/helpers.ts`, `playwright.config.ts`, `components.json` and the three copied UI parts |
+| 0 Shared base | 2.75 | 0 | Phase 1 Tasks 11 and 12 merged | `lib/i18n.ts`, `lib/db/schema.ts` (and the one generated migration), `lib/http.ts`, `lib/session.ts`, `components/card-flow.tsx`, `components/everything-sheet.tsx`, `app/api/test/worker/route.ts`, `e2e/helpers.ts`, `playwright.config.ts`, `components.json` and the three copied UI parts |
 | 1 The A4 page and the full record | 2 | 1 | 0 | none |
-| 2 Delhi pack: the copy sheet | 2.5 | 1 | 0 (its PDF only renders once 1 merges) | `app/board/page.tsx`, `lib/record/seed.ts` |
+| 2 Delhi pack: the copy sheet | 2.5 | 1 | 0 (its PDF only renders once 1 merges), and plan 01's Task 12b for the trust line | `app/board/page.tsx`, `lib/record/seed.ts` |
 | 3 Who signs, the pages to sign, the age affidavit | 2 | 2 | 1, 2 | `components/board-pack.tsx` and `lib/record/board-docs.ts` (both Task 2's) |
 | 4 The Self Declaration review | 2 | 2 | 1, 2 | none |
 | 5 The gig pack in Tamil | 2 | 1 | 0 | `lib/i18n.ts` (three lines), `lib/engine/readback.ts`, `lib/engine/dates.ts`, `components/hand-entry-sheet.tsx`, `components/readback-card.tsx`, `components/card-flow.tsx` |
 | 6 The Documents screen | 1.5 | 2 | 1, 2 (`boardPackFor`) | none |
 | 7 The core of Privacy | 2 | 2 | 1 | `app/layout.tsx`, `instrumentation.ts`, `lib/session.ts`, `app/api/cards/confirm/route.ts` |
 | 8 The general pack for other states | 2 | 3 | 2, 3, 4 | `lib/packs/board.ts` (one line, Task 2's) |
+| 9 The restore code (B24) | 1.5 | 3 | 0, 7 | `app/privacy/page.tsx` (one row, Task 7's) |
+| 10 Co-worker references (B25) | 1.25 | 3 | 0, 4, Phase 1 Task 12 | `app/employer/[id]/page.tsx` (one mount), and Task 4's `lib/engine/declaration.ts`, `lib/record/declaration.ts` and `app/board/pack/declaration/page.tsx` (one block each) |
 
-Total: 18.5 implementer-hours. The longest chain is 0, 2, 3 or 4, then 8, about 9 hours. Task 0 is the riskiest: every wave waits on it, and the other plans reuse it. No two tasks in the same wave edit the same file.
+Total: 21.5 implementer-hours. The longest chain is 0, 2, 3 or 4, then 8, about 9 hours. Task 0 is the riskiest: every wave waits on it, and the other plans reuse it. No two tasks in the same wave edit the same file. Tasks 9 and 10 are 28 Nov additions and come after the video's beats. If time runs short, Task 10 is cut first, then plan 01's outbox, then Task 9 (spec §11).
 
-- **Migrations.** Only Task 0 runs `pnpm db:generate`. Two worktrees that each generate a migration both write index 2 into `drizzle/meta/_journal.json`. The other plans share this hazard: a plan that needs a table either adds it to Task 0 before Task 0 runs, or generates its own migration after Task 0 merges.
+- **Migrations.** Only Task 0 runs `pnpm db:generate`. Two worktrees that each generate a migration both write index 2 into `drizzle/meta/_journal.json`. The other plans share this hazard: a plan that needs a table either adds it to Task 0 before Task 0 runs, or generates its own migration after Task 0 merges. Task 0 carries the schema for the 28 Nov additions (Tasks 9 and 10 here, plan 02's Task 15, plan 01's Task 14), so none of them generates one.
 - **Copied UI parts.** Only Task 0 runs the shadcn CLI, so `package.json`, the lockfile and `components.json` change in one worktree. No later task runs it.
 - **Ports.** Playwright reuses any server already on its port, so two worktrees on port 3000 would test each other's code. After Task 0, each worktree runs its tests on its own port, for example `$env:PORT = "3102"; pnpm e2e`.
 - **Strings.** Each task writes only to its own `lib/i18n/<file>.ts`, which Task 0 creates and wires. No feature task opens the table in `lib/i18n.ts`, except Task 5's three lines.
@@ -52,6 +54,7 @@ Every rule in plan 01's Global Constraints still binds. The ones these tasks lea
 - `<html lang>` is the language the strings are actually in.
 - Never ask for, show or store Aadhaar or bank numbers.
 - Executors don't run git. The controller commits by explicit path, and commit messages end with the session's two attribution lines. The shell is PowerShell. There's no local Docker, so CI checks the compose start.
+- `.superpowers/quality-skills.md` heads every task below. The implementer and the reviewer read it before the task starts and work with the skills and live docs it names.
 
 **Security rules S1 to S18**, copied verbatim from the security audit (its file is gitignored). They apply to every task.
 
@@ -97,7 +100,7 @@ Also tested where they belong: an employer with no phone shows "नंबर न
 
 ```
 lib/i18n/                 one strings file per task (Task 0 creates all of them)
-  print.ts board-pack.ts signers.ts declaration.ts gig.ts core-ta.ts documents.ts privacy.ts general.ts
+  print.ts board-pack.ts signers.ts declaration.ts gig.ts core-ta.ts documents.ts privacy.ts general.ts restore.ts coworkers.ts
 lib/engine/document.ts    DocModel and DocDraft: the frozen shape every document takes (Task 0)
 lib/engine/wording.ts     bannedIn: the §9 wording check over strings and pages (Task 0)
 lib/engine/record-doc.ts  the full record as a document (Task 1)
@@ -130,7 +133,7 @@ app/privacy/page.tsx      Privacy (Task 7)
 Everything two worktrees would otherwise both edit: the strings registry, the one migration, `sameOrigin`, `sessionWorker`, `speak`, the document core, the Everything rows, the test route's `state` and the e2e port.
 
 **Files:**
-- Create: `lib/i18n/print.ts`, `lib/i18n/board-pack.ts`, `lib/i18n/signers.ts`, `lib/i18n/declaration.ts`, `lib/i18n/gig.ts`, `lib/i18n/core-ta.ts`, `lib/i18n/documents.ts`, `lib/i18n/privacy.ts`, `lib/i18n/general.ts`, `lib/engine/document.ts`, `lib/engine/wording.ts`, `lib/record/documents.ts`, `lib/record/documents.test.ts`, `lib/speak.ts`, the migration `pnpm db:generate` writes under `drizzle/`, and the three parts §6.10 names, copied with the shadcn CLI wherever it puts them (skip any that Phase 1 already added)
+- Create: `lib/i18n/print.ts`, `lib/i18n/board-pack.ts`, `lib/i18n/signers.ts`, `lib/i18n/declaration.ts`, `lib/i18n/gig.ts`, `lib/i18n/core-ta.ts`, `lib/i18n/documents.ts`, `lib/i18n/privacy.ts`, `lib/i18n/general.ts`, `lib/i18n/restore.ts`, `lib/i18n/coworkers.ts`, `lib/engine/document.ts`, `lib/engine/wording.ts`, `lib/record/documents.ts`, `lib/record/documents.test.ts`, `lib/speak.ts`, the migration `pnpm db:generate` writes under `drizzle/`, and the three parts §6.10 names, copied with the shadcn CLI wherever it puts them (skip any that Phase 1 already added)
 - Modify: `lib/i18n.ts` (imports and the merge only; its table stays as it is), `lib/i18n.test.ts`, `lib/db/schema.ts`, `lib/http.ts`, `lib/http.test.ts`, `lib/session.ts`, `components/card-flow.tsx`, `components/everything-sheet.tsx`, `app/api/test/worker/route.ts`, `e2e/helpers.ts`, `playwright.config.ts`
 
 **Interfaces:**
@@ -139,12 +142,13 @@ Everything two worktrees would otherwise both edit: the strings registry, the on
   - **Strings.**
     - `lib/i18n.ts` exports `type Message`, renames its own key type to `CoreKey` (`const en: Record<CoreKey, Message>`) and exports `MessageKey = CoreKey | keyof typeof print.hi | …` over every file below.
     - `t(lang, key, vars)` looks up the merged table for `screenLang(lang)`. The merged `ta` table exists only when `core-ta.ts`'s `ta` isn't null, which is Task 5's job. `screenLang` is unchanged here.
-    - Each file and its prefix: `print.ts` `print` (Task 1), `board-pack.ts` `pack` (Task 2), `signers.ts` `sign` (Task 3), `declaration.ts` `decl` (Task 4), `gig.ts` `gig` (Task 5), `documents.ts` `docs` (Task 6), `privacy.ts` `priv` (Task 7), `general.ts` `gen` (Task 8).
+    - Each file and its prefix: `print.ts` `print` (Task 1), `board-pack.ts` `pack` (Task 2), `signers.ts` `sign` (Task 3), `declaration.ts` `decl` (Task 4), `gig.ts` `gig` (Task 5), `documents.ts` `docs` (Task 6), `privacy.ts` `priv` (Task 7), `general.ts` `gen` (Task 8), `restore.ts` `rest` (Task 9), `coworkers.ts` `cow` (Task 10).
     - `core-ta.ts` exports `ta: Record<CoreKey, Message> | null = null`.
     - Files import siblings with relative `.ts` paths and take `Message` and `CoreKey` with `import type` from `"../i18n.ts"`.
     - Task 0 already fills these keys in hi, en and ta, because more than one task needs them:
       - `print.ts`: `printTagRecord` "आपके रिकॉर्ड से"; `printTagSaid` "आपने कहा"; `printTagPortal` "पोर्टल पर भरें"; `printReceipt` "आखिरी रसीद: {code}"; `printNoEntries` "अभी कोई एंट्री नहीं".
-      - `print.ts`, `printFooter`: "यह आपका अपना रखा हुआ रिकॉर्ड है। इसे लेबर ऑफ़िस, हेल्पलाइन या बोर्ड को दिखा सकते हैं। इसे किसी सरकारी दफ़्तर ने न बनाया है, न जाँचा है।" In English: "This is a record you kept yourself. You can show it to a labour office, a helpline or the board. No government office made it or checked it."
+      - `print.ts`, `printFooter`: "यह आपका अपना रखा हुआ रिकॉर्ड है। इसे लेबर ऑफ़िस, हेल्पलाइन या बोर्ड को दिखा सकते हैं। यह सरकारी दस्तावेज़ नहीं है।" In English: "This is a record you kept yourself. You can show it to a labour office, a helpline or the board. It is not a government document."
+      - The trust line, "Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।", isn't in these files. It's plan 01 Task 12b's `TrustLine` and its `trustLine` key, which Task 2 mounts on the pack and Task 4 on the review. No screen claims that no one sees the record.
       - `documents.ts`: `docsTitle` "कागज़ात" (Documents).
       - `privacy.ts`: `privTitle` "निजता" (Privacy).
   - **Tables** in `lib/db/schema.ts`, all with `workerId()`, which cascades on delete:
@@ -152,10 +156,17 @@ Everything two worktrees would otherwise both edit: the strings registry, the on
     - `documents`: `id uuid` default random, `workerId`, `kind text`, `lang text`, `title text`, `coversFrom date` null, `coversTo date` null, `lastReceipt text` null, `model jsonb`, `createdAt()`.
     - `consents`: `id uuid`, `workerId`, `on boolean`, `noticeVersion text`, `noticeHash text`, `how text` ("tap" | "words"), `said text` null, `mode text` ("tap" | "voice" | "chat"), `shown text` ("checked" | "translated"), `at timestamptz`.
     - `deletions`: `workerId` primary key, `requestedAt timestamptz`, `deleteAfter timestamptz`, `how text`, `said text` null, `mode text`.
+    - For the 28 Nov additions, so their tasks need no migration of their own:
+      - `consents` also gets `recordings boolean` not null, default true (plan 02's Task 15, B22).
+      - `entries` gets `clipSha256 text` null (plan 02's Task 15, B22). It's set when the row is inserted, which the trigger on `UPDATE` allows, so the chain check still has it after a clip is deleted.
+      - `clips` (plan 02's Task 15, B22): `id uuid` default random, `workerId`, `cardId uuid` not null and unique, referencing `cards.id` on delete cascade, `sha256 text`, `mime text`, `ms integer`, `bytes` as `bytea` through drizzle's `customType` (PGlite gives back a `Uint8Array` and `postgres` a `Buffer`), and `createdAt()`.
+      - `restoreCodes` (`restore_codes`, Task 9, B24): `workerId` primary key, `hash text` not null and unique, `createdAt()`.
+      - `coworkers` (Task 10, B25): `id uuid` default random, `workerId`, `employerId uuid` not null, referencing `employers.id` on delete cascade, `name text`, `phone text` null, `createdAt()`.
+      - `cards` gets `clientKey text` null, with a unique index on (`worker_id`, `client_key`) (plan 01's Task 14, B26).
   - `sameOrigin(request: Request): boolean` in `lib/http.ts`. Add it only if Hardening hasn't. It's false for an Origin whose host differs from the request's Host header, and false for `Sec-Fetch-Site: cross-site`. An absent Origin passes. Routes answer 403 `{ reason: "cross_site" }` when it's false.
   - `sessionWorker(db: Db): Promise<Worker | null>` in `lib/session.ts`: the signed cookie's worker, or null. It never falls back to the demo worker.
   - `speak(text: string, bcp47: string, onFail: () => void, onEnd?: () => void): void` moves to `lib/speak.ts`. `card-flow.tsx` imports it. Behaviour is unchanged, and `onEnd` fires on the utterance's `end`.
-  - `bannedIn(text: string): string | null` in `lib/engine/wording.ts` returns the first banned stem it finds, ignoring case, or null. Its list holds §9's English words, from plan 01's Global Constraints, with their Hindi and Tamil stems. An official form's name stays allowed (§9).
+  - `bannedIn(text: string): string | null` in `lib/engine/wording.ts` returns the first banned stem it finds, ignoring case, or null. Its list holds §9's English words, from plan 01's Global Constraints, with their Hindi and Tamil stems, and "eligible" and "पात्र" from plan 02's Global Constraints. An official form's name stays allowed (§9).
   - **Copied parts**, for Tasks 4, 6 and 7: motion-primitives `animated-number`, edited to format with `Intl.NumberFormat` in the worker's locale and to skip the roll under reduced motion; Magic UI `animated-list`; and Animate UI's `switch`. Each gets `motion.` swapped for `m.`. Afterwards `package.json` still pins exact versions, since the CLI may try to add `motion` again.
   - **The document shape** in `lib/engine/document.ts`:
 
@@ -188,8 +199,8 @@ Everything two worktrees would otherwise both edit: the strings registry, the on
 ```
 lib/i18n.test.ts
   "no key is defined in two places": the keys of lib/i18n.ts's own hi and of every lib/i18n/*.ts hi are all distinct
-  "every feature key starts with its file's prefix": print, pack, sign, decl, gig, docs, priv, gen
-  "no string uses a banned word": bannedIn(value) is null for every string in every table, hi, en and ta, both forms of a plural
+  "every feature key starts with its file's prefix": print, pack, sign, decl, gig, docs, priv, gen, rest, cow
+  "no string uses a banned word": bannedIn(value) is null for every string in every table, hi, en and ta, both forms of a plural. `bannedIn` is the one list from here on: plan 01 Task 12b's test drops its own list and calls it.
 lib/http.test.ts (sameOrigin)
   Origin https://evil.example, Host localhost:3000 -> false
   no Origin, Sec-Fetch-Site cross-site -> false
@@ -204,7 +215,7 @@ lib/record/documents.test.ts (freshDb, seeded ramesh)
 ```
 
 - [ ] **Step 2: Run `pnpm test`.** Expected: FAIL. `sameOrigin` and `saveDocument` don't exist yet.
-- [ ] **Step 3: Implement.** Add the four tables, then run `pnpm db:generate` once. Then wire the strings files and the merge, and add `sameOrigin`, `sessionWorker`, `speak`, `bannedIn`, the document core, the Everything rows, the test route's `state`, the port in the Playwright config and the three copied parts.
+- [ ] **Step 3: Implement.** Add the four tables and the 28 Nov schema, then run `pnpm db:generate` once. Then wire the strings files and the merge, and add `sameOrigin`, `sessionWorker`, `speak`, `bannedIn`, the document core, the Everything rows, the test route's `state`, the port in the Playwright config and the three copied parts.
 - [ ] **Step 4: Run `pnpm typecheck; pnpm lint; pnpm test; pnpm e2e`.** Expected: PASS, with every Phase 1 journey unchanged.
 - [ ] **Step 5: Commit** `feat: shared base for the board pack, documents and privacy`.
 
@@ -356,7 +367,7 @@ Manual step, once, on an Android phone in Chrome:
     - `packDelhiTitle` "बोर्ड पैक, दिल्ली".
     - `packDelhiAsOf` "Form XXVII (2013) और e-District गाइड (2019-20) के हिसाब से। नया पोर्टल आने वाला है, बदलाव CSC पर पूछें।" In English: "Delhi board: Form XXVII (printed 2013) and the e-District guide (screens from December 2019 and June 2020). A new portal is planned. Ask at the CSC if anything has changed."
     - `packBring` "साथ ले जाएँ: हर अपलोड का असली कागज़, और फ़ीस नकद में".
-    - `packGo` "कहाँ जाएँ: अपने ज़िले का CSC काउंटर".
+    - `packGo` "कहाँ जाएँ: अपने ज़िले का CSC काउंटर". Under it, above the buttons, the screen mounts plan 01 Task 12b's `TrustLine`.
     - `packProgress` "{total} में से {filled} भरे".
     - `packLeft` "90 के लिए {n} दिन और".
     - `packNumberRefused` "आधार या बैंक नंबर यहाँ न लिखें".
@@ -578,7 +589,7 @@ the affidavit comes only without papers: part 4 -> नहीं -> fill the six 
     - "स्व-घोषणा: जाँच लें"; "क्यों: {reason}"; "पिछले 12 महीने: {total} दिन".
     - Each employer with an `animated-number` for its days, "इनमें देर से लिखे: {lateDays}", and the phone or "नंबर नहीं लिखा", which opens that employer on Phase 1 Task 12's employer screen to add it.
     - "रिकॉर्ड शुरू: {महीना साल}", then "देर से लिखी एंट्री: {n} देखें ›", which opens a list with each entry linked to `/log?entry=<seq>`.
-    - "बोर्ड इन नंबरों पर फ़ोन करके पूछ सकता है".
+    - "बोर्ड इन नंबरों पर फ़ोन करके पूछ सकता है", then plan 01 Task 12b's `TrustLine`. Task 10 adds each employer's co-workers under that employer.
     - The warning, which fades in: "जानकारी गलत निकली तो बोर्ड कार्रवाई कर सकता है और दिए गए लाभ वापस ले सकता है". In English: "If the information turns out to be false, the board can take action and take back any benefit given."
     - The buttons "[ठीक करें]", which goes to `/log`, and "[मैंने जाँच लिया]" at 64 px.
   - **The gate.**
@@ -755,12 +766,14 @@ axe on /documents finds no serious or critical violation
       - with a key, "ElevenLabs: बातचीत, सुनना और बोलना" and "Claude (Anthropic): ElevenLabs में चलकर बात समझता है";
       - with no key, the single row "अभी कोई बात बाहर नहीं जाती" (nothing you say leaves this server);
       - "Vercel, Neon: रिकॉर्ड रखते हैं" on the live link, "आपका अपना Postgres: रिकॉर्ड रखता है" with `DATABASE_URL`, and "यही सर्वर: रिकॉर्ड रखता है" on PGlite.
+    - **The recordings:** with a key, plan 02 Task 15's two lines, in hi, en and ta as that task gives them: Daymark keeps a recording of each entry the worker speaks, which Privacy can turn off, and a recording may catch someone nearby. They're in the notice from the start, so `NOTICE_VERSION` stays "1". If plan 02's Task 15 is cut, they come out before anyone consents.
     - **The contact:** "सवाल या शिकायत: github.com/vedant-achh/daymark/issues". Then: "जवाब न मिले तो Data Protection Board of India में शिकायत कर सकते हैं।"
     - `noticeText(config, lang): string` joins what's shown. `noticeHash(config, lang) = sha256Hex(noticeText(...))`.
   - **Consent and deletion** in `lib/record/privacy.ts`:
     - `readConsent(db, workerId): Promise<boolean>`: the latest row's `on`. No row means off.
-    - `setConsent(db, workerId, input: { on: boolean; how: "tap" | "words"; said?: string; mode: "tap" | "voice" | "chat"; noticeHash: string; shown: "checked" | "translated" }, { now, config, lang })`. It returns `Promise<{ ok: true } | { ok: false; reason: "notice_changed" | "tap_only" }>`.
-      - It appends a row.
+    - `readRecordings(db, workerId): Promise<boolean>`: the latest row's `recordings` while `on` is true, and false otherwise (B22).
+    - `setConsent(db, workerId, input: { on: boolean; recordings?: boolean; how: "tap" | "words"; said?: string; mode: "tap" | "voice" | "chat"; noticeHash: string; shown: "checked" | "translated" }, { now, config, lang })`. It returns `Promise<{ ok: true } | { ok: false; reason: "notice_changed" | "tap_only" }>`.
+      - It appends a row. A missing `recordings` carries the latest row's value, which starts as true.
       - Turning consent on needs `how: "tap"` (§9: given only by a tap on its switch). Words can only turn it off.
       - A hash that isn't the current notice's is `notice_changed`.
     - `startDeletion(db, workerId, input: { how: "tap" | "words"; said?: string; mode: "tap" | "voice" | "chat" }, { now })`. It returns `Promise<{ ok: true; deleteAfter: Date } | { ok: false; reason: "shared_demo" }>`.
@@ -776,7 +789,7 @@ axe on /documents finds no serious or critical violation
     - Neither a GET nor a layout ever sweeps (S3).
     - Instead, `currentWorker` treats a worker whose `deleteAfter` has passed as an unknown cookie, which is a read: a page past the date renders as gone without writing.
   - **Routes.**
-    - `POST /api/consent` takes `{ on, noticeHash }`. The server sets `how: "tap"`, `mode: "tap"`, and `shown: "checked"` for hi, en and ta. It answers 200 `{ on }`, 409 `{ reason: "notice_changed" }` or 403.
+    - `POST /api/consent` takes `{ on, noticeHash, recordings? }`. The server sets `how: "tap"`, `mode: "tap"`, and `shown: "checked"` for hi, en and ta. It answers 200 `{ on }`, 409 `{ reason: "notice_changed" }` or 403.
     - `POST /api/account/delete`, then `sessionWorker`. No session gives 401 `{ reason: "no_session" }`, the shared demo gives 403 `{ reason: "shared_demo" }`, and otherwise it answers 200 `{ deleteAfter }`.
     - `POST /api/account/stop`, again with `sessionWorker`, answers 200 `{}`.
   - **`/privacy`** (the §6.5 row and the §6.9 wireframe):
@@ -788,7 +801,7 @@ axe on /documents finds no serious or critical violation
       - Under it: "ब्राउज़र का डेटा मिटाने से यह फ़ोन आपके रिकॉर्ड से कट जाएगा।"
       - The CSV button joins here in the third plan.
     - **"[खाता मिटाएँ]" (delete the account)** opens the two-step `DeleteSheet` (§6.10 rules out a hold gesture):
-      - **Step one** is "खाता मिटाएँ?" and "ये मिटेंगे: सारी एंट्री, कागज़ात, प्रोफ़ाइल, और ElevenLabs की बातचीत।", with "[पहले अपना रिकॉर्ड लें]", then "7 दिन बाद सब मिट जाएगा। तब तक ऐप खोलकर रोक सकते हैं।" and "आगे".
+      - **Step one** is "खाता मिटाएँ?" and "ये मिटेंगे: सारी एंट्री, कागज़ात, प्रोफ़ाइल, साथ काम करने वालों के नाम, आवाज़ की रिकॉर्डिंग, रिकॉर्ड वापस लाने का कोड, और ElevenLabs की बातचीत।" (a phrase comes out if its 28 Nov feature is cut), with "[पहले अपना रिकॉर्ड लें]", then "7 दिन बाद सब मिट जाएगा। तब तक ऐप खोलकर रोक सकते हैं।" and "आगे".
       - **Step two** is "(रद्द)" and a red "(हाँ, मिटाएँ)".
       - On the shared demo the button is replaced by "यह साझा डेमो है, इसे मिटाया नहीं जा सकता।"
   - **After a start**, the client deletes every key in `caches` when the service worker exists. The layout then shows `DeletionBanner` on every screen: "{n} दिन बाद मिट जाएगा" with "रोकें" (stop), where n is the days left, 7 on the first day. It uses the `dm-banner` class, so Task 1's print rules hide it.
@@ -803,6 +816,7 @@ lib/privacy-notice.test.ts
 lib/record/privacy.test.ts (freshDb)
   "no consent row means off; a tap turns it on; words only turn it off": setConsent on by words -> tap_only
   "a stale notice is refused": noticeHash "x" -> notice_changed
+  "recordings start on and carry over": consent on with no recordings -> readRecordings true; recordings false -> false; a later change without recordings -> still false; consent off -> false
   "delete waits exactly 7 days": start at 2026-11-28T10:00:00Z; sweep at 2026-12-05T09:59:59.999Z -> the worker is there; at 2026-12-05T10:00:00Z -> the worker, its entries and its documents are gone
   "stop cancels": start, stop, sweep 8 days later -> still there
   "the shared demo can't be deleted": the slugged ramesh -> shared_demo
@@ -889,6 +903,150 @@ a Maharashtra worker leads with the pages to sign: state MH -> part 1 is the pag
 
 ---
 
+### Task 9: The restore code (B24)
+
+Opus builds this task. Before it merges, a reviewer who didn't write it checks the diff against S1, S5, S8, S11, S12, S13 and S18 and against the tests below.
+
+A worker who changes phones, or clears the browser, loses the cookie that ties the phone to the record. This code brings the record back.
+
+**Files:**
+- Create: `lib/record/restore.ts`, `lib/record/restore.test.ts`, `app/api/restore/route.ts`, `app/api/restore/new/route.ts`, `app/restore/page.tsx`, `components/restore-code-sheet.tsx`, `components/restore-form.tsx`, `e2e/restore.spec.ts`
+- Strings: `lib/i18n/restore.ts`
+- Shared:
+  - `app/privacy/page.tsx`: one row, separate from plan 02 Task 15's two mounts;
+  - plan 04's first run, two lines the controller adds when those tasks run, since plan 04's text isn't changed this round: a link "पुराना रिकॉर्ड वापस लाएँ" to `/restore` on Task 10's welcome step, and a mount of `RestoreCodeSheet` in Task 11's flow after the first entry saves and before the install offer.
+
+**Interfaces:**
+- Consumes: Task 0's `restoreCodes` table, `sameOrigin` and `sessionWorker`; Phase 1's `readJsonObject`, `WORKER_COOKIE` and `workerCookie`; `sha256Hex`; `speak`.
+- Produces:
+  - **The code** in `lib/record/restore.ts`:
+    - `newRestoreCode(db, workerId): Promise<{ ok: true; code: string } | { ok: false; reason: "demo" }>`. It draws 16 digits with `randomInt(0, 10)` from `node:crypto`, which is 53 bits. It formats them as four groups of four ("4821 0937 5512 6604") and stores only `sha256Hex` of the 16 digits, replacing the worker's old row in one statement. A worker with a slug or with `demo` set, which covers the shared demo and plan 04's visitor copies, gets none.
+    - `restoreCodeDigits(typed: string): string | null` takes out spaces and hyphens and turns Devanagari and Tamil digits into Latin ones. It gives the 16 digits, or null for anything else.
+    - `restoreRecord(db, currentWorkerId: string | null, typed: string): Promise<{ ok: true; workerId: string; code: string } | { ok: false; reason: "bad_code" | "no_match" | "has_entries" }>`.
+      - It finds the row by the hash's index, then compares the two 32-byte digests with `timingSafeEqual`.
+      - A match rotates the code: the old hash goes, and the new code comes back so the screen can show it.
+      - If the phone's current worker is a real record (no slug, `demo` not set) that already has entries, the answer is `has_entries` and nothing moves. Daymark never merges two records. A demo or visitor copy doesn't count, so the live link's copy never blocks a restore.
+    - `hasRestoreCode(db, workerId): Promise<boolean>`, which Privacy's row reads.
+    - B24 keeps a plain SHA-256. Keying it with the cookie secret (HMAC-SHA-256) is a one-line change, and the security review decides.
+  - **Routes**, POST only, in S1's order, each answering with `cache-control: no-store`:
+    - `POST /api/restore/new` takes `{}` and uses `sessionWorker`, so there's no demo fallback. It answers 200 `{ code }`, 401, or 403 `{ reason: "demo" }`.
+    - `POST /api/restore` takes `{ code }`, a string of at most 40 characters, and gets the phone's current worker from `sessionWorker`, which is null on a new phone. S1's `currentWorker()` would fall back to the demo Ramesh, who has entries. On a match it sets the found worker's cookie with `WORKER_COOKIE` and `workerCookie`, as plan 04's `POST /api/start` does, and answers 200 `{ code }` with the new code. Otherwise it answers 422 `{ reason }`.
+    - The code travels only in these POST bodies. It never goes in a URL, a log line, an error, a page's props or the RSC payload, and no route logs a body (S8, S11).
+  - **No rate limit in app code.** The limit is a Vercel firewall rule on `POST /api/restore` keyed by IP, for example 10 requests a minute, which the controller adds with the live link. The firewall doesn't bill the requests it blocks.
+  - **Showing the code**, in `RestoreCodeSheet`:
+    - First run opens it once, after the worker's first entry saves (see Shared above). Home never opens it, so the seeded and test workers in every other journey never see it. It posts `/api/restore/new` when it opens and keeps the code only in its own state, which it clears on close.
+    - It shows "आपका रिकॉर्ड वापस लाने का कोड" and the four groups in large Latin digits (`tabular-nums`, `user-select: all`). A 48 px "सुनें" reads the digits one at a time through `speak`.
+    - Then the PIN line, as B24 gives it: "इसे PIN की तरह संभालकर रखें। जिसके पास यह कोड होगा, वह आपका रिकॉर्ड खोल सकता है।" In English: "Keep it like a PIN. Anyone who has this code can open your record."
+    - Then "इसे लिख लें। फ़ोन बदले या खो जाए, तो इसी कोड से रिकॉर्ड वापस आएगा।" and a 64 px "मैंने लिख लिया".
+    - Privacy's row "रिकॉर्ड वापस लाने का कोड" has "[नया कोड बनाएँ]", with "पुराना कोड काम करना बंद कर देगा।" under it. A tap makes a new code, which replaces the old one, and shows it in the same sheet. With no code yet, the button reads "[कोड बनाएँ]" and the line under it goes. On a demo record the row reads "यह डेमो रिकॉर्ड है, इसका कोड नहीं बनता।" Task 7's line under "अपना रिकॉर्ड लें" gains a second sentence: "कोड डालकर यह फ़ोन फिर जुड़ जाएगा।"
+  - **Using the code**, on `/restore`:
+    - `RestoreForm` has one field with `inputmode="numeric"`, `autocomplete="off"` and `spellcheck="false"`, which groups the digits in fours as they're typed, and a 64 px "वापस लाएँ".
+    - On a match, `RestoreCodeSheet` shows the new code, then Home opens on the old record.
+    - The errors: `no_match` "यह कोड किसी रिकॉर्ड से नहीं मिला। अंक फिर से देखें।"; `bad_code` "कोड में 16 अंक होते हैं।"; `has_entries` "इस फ़ोन पर पहले से एंट्री हैं, इसलिए यहाँ पुराना रिकॉर्ड नहीं आ सकता।"
+  - A restore doesn't sign the old phone out. A PIN for a shared or lost phone stays F11.
+  - Deleting the account deletes the code, through `workerId()`'s cascade.
+
+- [ ] **Step 1: Write the failing tests.**
+
+```
+lib/record/restore.test.ts (freshDb)
+  "a new code is 16 Latin digits in four groups of four": /^\d{4} \d{4} \d{4} \d{4}$/
+  "only the hash is stored": the row's hash is sha256Hex of the 16 digits, and no column of restore_codes holds the digits
+  "spaces, hyphens and Devanagari or Tamil digits read as the same code"
+  "a new code replaces the old one": newRestoreCode twice -> the first code gives no_match
+  "a match moves to that record and rotates the code": the code -> ok with the worker's id; the old code again -> no_match; the returned code -> ok
+  "a phone that already has entries keeps its own record": has_entries, and the code still works afterwards
+  "a demo or visitor copy doesn't block a restore": current worker with demo set and seeded entries -> ok
+  "a demo record gets no code": the slugged ramesh -> demo; a worker with demo set -> demo
+  "deleting the worker deletes its code"
+```
+```
+e2e/restore.spec.ts
+the sheet shows a code once: the test route's "empty" worker (no slug, so not a demo) with one hand entry -> /privacy -> कोड बनाएँ -> four groups of four and सुनें -> मैंने लिख लिया -> reload -> no code on the page
+another phone gets the record back: a second context with no cookie -> /restore -> the code -> Home shows that worker's entry, and the sheet a different code; a third context with the old code -> "यह कोड किसी रिकॉर्ड से नहीं मिला"
+a phone that holds another record keeps it: a context on a test copy of ramesh -> /restore -> the code -> "इस फ़ोन पर पहले से एंट्री हैं…", and Home still shows रमेश
+the shared demo can't make a code: no cookie -> POST /api/restore/new -> 401; the slugged ramesh -> 403 demo
+the code shows up nowhere outside its sheet: no request URL, and no page.content() of /, /privacy or /restore after the sheet closes, holds its 16 digits
+Privacy makes a new code: नया कोड बनाएँ -> a new code; the old one -> no_match
+a cross-site restore is refused: Origin https://evil.example -> 403
+axe on the sheet and on /restore finds no serious or critical violation
+```
+
+- [ ] **Step 2: Run `pnpm test; pnpm e2e e2e/restore.spec.ts`.** Expected: FAIL.
+- [ ] **Step 3: Implement the code functions, the two routes, the sheet, the form and Privacy's row.** First run's link and sheet go in once plan 04's Tasks 10 and 11 are in, with a journey there: "first run's first entry opens the code sheet before the install offer".
+- [ ] **Step 4: Run them again, then the security review.** Expected: PASS, and the reviewer's findings fixed or written down for the owner.
+- [ ] **Step 5: Commit** `feat: the restore code, shown once and kept only as a hash`.
+
+**First if time runs short:** making the code, using it, and Privacy's row. Then first run's sheet and link. The speaker button goes last.
+
+---
+
+### Task 10: Co-worker references (B25)
+
+The board may phone someone who worked beside the worker. This task lets the worker name up to two people for each employer, and the Self Declaration lists them.
+
+**Files:**
+- Create: `lib/record/coworkers.ts`, `lib/record/coworkers.test.ts`, `app/api/coworkers/route.ts`, `app/api/coworkers/remove/route.ts`, `components/coworkers-panel.tsx`, `e2e/coworkers.spec.ts`
+- Strings: `lib/i18n/coworkers.ts`
+- Shared:
+  - `app/employer/[id]/page.tsx` (Phase 1 Task 12's employer screen): one mount of `CoworkersPanel`, under the employer's phone;
+  - Task 4's `lib/engine/declaration.ts`: the review's employers carry their co-workers, the hash covers them, and the document's employer table gets a column;
+  - Task 4's `lib/record/declaration.ts`: `readDeclarationReview` and `makeDeclaration` read each employer's co-workers in the same read as the days;
+  - Task 4's `app/board/pack/declaration/page.tsx`: one block under each employer.
+
+**Interfaces:**
+- Consumes: Task 0's `coworkers` table and `sameOrigin`; Phase 1's `currentWorker`, `readJsonObject` and `isStorable`; the 12-digit rule in Global Constraints.
+- Produces:
+  - **The rows** in `lib/record/coworkers.ts`:
+    - `addCoworker(db, workerId, employerId, input: { name: string; phone?: string }): Promise<{ ok: true; id: string } | { ok: false; reason: "too_many" | "bad_name" | "bad_phone" | "looks_like_id" | "no_employer" }>`.
+      - The employer is looked up with `and(eq(employers.id, id), eq(employers.workerId, workerId))` (S18), so another worker's employer is `no_employer`.
+      - Two per employer at most (`MAX_COWORKERS = 2`); a third is `too_many`.
+      - The name is 1 to 60 characters once trimmed, passes `isStorable`, and holds no Bidi or control character (S4). A run of 12 or more digits in it is `looks_like_id`, and nothing is stored.
+      - The phone is optional. With spaces, hyphens and a leading +91 or 0 taken out, it must be 10 digits starting with 6, 7, 8 or 9, and it's stored as those 10. Anything else is `bad_phone`, a 12-digit Aadhaar number included.
+    - `listCoworkers(db, workerId, employerId): Promise<{ id: string; name: string; phone: string | null }[]>`, oldest first.
+    - `removeCoworker(db, workerId, id): Promise<boolean>`, a hard delete scoped by the worker.
+  - **Routes**, POST only, in S1's order: `POST /api/coworkers` takes `{ employerId, name, phone? }` and answers 200 `{ id }` or 422 `{ reason }`; `POST /api/coworkers/remove` takes `{ id }` and answers 200 `{}`.
+  - **`CoworkersPanel({ employerId, rows })`** on the employer screen, though not on a platform's:
+    - The heading "साथ काम करने वाले", then each row: the name, the phone or "नंबर नहीं", and a 48 px "हटाएँ" that asks "हटाएँ?" in place, with "हाँ, हटाएँ" and "रहने दें".
+    - "+ साथ काम करने वाला जोड़ें" (48 px) opens a sheet. It's gone once there are two.
+    - The sheet has "नाम", "फ़ोन (अगर हो)" with `inputmode="tel"`, then "पहले उनसे पूछ लें: बोर्ड उन्हें फ़ोन कर सकता है" right above a 64 px "जोड़ें". The line shows every time, and it isn't a checkbox. In English: "Ask them first: the board may phone them."
+    - Under the panel: "Daymark इन्हें किसी को नहीं भेजता। ये सिर्फ़ आपकी स्व-घोषणा में छपते हैं।"
+  - **On the review and the declaration** (Task 4's files):
+    - Under each employer the review shows "साथ काम करने वाले: सुरेश 99xxxxxx07, रमेश (नंबर नहीं)", with the middle six digits hidden on screen.
+    - The declaration document lists them in a column "साथ काम करने वाले" with the full numbers, since the board would call them. Its `share` text leaves them out.
+    - `reviewHash`'s canonical adds each employer's co-worker ids. Adding or removing one after the review opened brings the review back with the new list, as a changed day does.
+  - Nothing else carries them: no tool, share or export, only the declaration document the worker makes. Deleting the employer or the account deletes them by cascade.
+
+- [ ] **Step 1: Write the failing tests.**
+
+```
+lib/record/coworkers.test.ts (freshDb, seeded ramesh)
+  "two per employer, and a third is refused": too_many
+  "a phone is kept as its 10 digits": "+91 98765-43210" -> "9876543210"; "098765 43210" -> "9876543210"
+  "a 12-digit number is refused as a phone and not stored": "1234 5678 9012" -> bad_phone; listCoworkers is empty
+  "a name holding a run of 12 digits is refused and not stored": looks_like_id
+  "another worker's employer is refused": no_employer
+  "removing one deletes it, and deleting the worker deletes the rest"
+  "the review lists each employer's co-workers, and adding one changes the review hash"
+```
+```
+e2e/coworkers.spec.ts
+the ask line shows before saving, and the review lists the co-worker: /employer/<sharma> -> the add sheet shows "पहले उनसे पूछ लें: बोर्ड उन्हें फ़ोन कर सकता है" -> सुरेश, 9988776607 -> जोड़ें -> /board/pack/declaration shows "सुरेश 99xxxxxx07"
+the declaration document carries the full number: the gate opens as in Task 4's journey -> मैंने जाँच लिया -> /documents/<id> shows "सुरेश" and "9988776607", and its share text holds neither
+after two, the add button is gone
+a cross-site add is refused: Origin https://evil.example -> 403
+axe on the panel and on the open sheet finds no serious or critical violation
+```
+
+- [ ] **Step 2: Run `pnpm test; pnpm e2e e2e/coworkers.spec.ts`.** Expected: FAIL.
+- [ ] **Step 3: Implement the rows, the routes, the panel, the review's block and the document's column.**
+- [ ] **Step 4: Run them again, with Task 4's tests.** Expected: PASS.
+- [ ] **Step 5: Commit** `feat: co-worker references on the employer screen and the Self Declaration`.
+
+**First if time runs short:** the panel and the review's list. Then the document's column. The in-place confirm on "हटाएँ" goes last.
+
+---
+
 ## Interfaces for Phase 2
 
 Plan 02 doesn't name these functions yet. Its `open_screen` enum has only `home` and `employer`, and needs `board_pack` and `declaration_review`. The controller checks each row against plan 02's contract.
@@ -929,7 +1087,7 @@ Help and the case PDF (B13); the languages beyond the beat's Tamil (B15); the hi
 
 ## Questions the spec doesn't settle, with the answers this plan takes
 
-- **The footer.** The research wording uses banned words. This plan's text: "This is a record you kept yourself. You can show it to a labour office, a helpline or the board. No government office made it or checked it."
+- **The footer.** The research wording uses banned words. This plan's text: "This is a record you kept yourself. You can show it to a labour office, a helpline or the board. It is not a government document." The last sentence changed on 28 Nov, from the pain-point audit.
 - **A pack under 90 days.** It opens at any count and says how many are left, with nothing that suggests adding days.
 - **A phone that can't speak the warning.** The button opens on the speech's end, on its failure, or after 20 seconds, and the document says whether the warning was spoken or shown.
 - **The consent default.** No row means off, the demo workers included. The presenter taps the switch once before a voice demo.

@@ -29,7 +29,7 @@
 - The entry kinds are `work`, `platform_day`, `payment`, `advance`, `deduction`, `fix` and `removal`, and there are no others. The 25 Nov list of ten was cut in its §17.
 - The rate is frozen on each work entry. The standing rate is derived, never stored.
 - An entry saved more than 7 days after its date gets the late label (`LATE_AFTER_DAYS = 7`).
-- The hash's canonical key list is fixed now: `body, cardId, confirmedAt, conversationId, lateByDays, prevHash, receivedAt, seq, source, transcript, workerId`. Keys are sorted, strings are NFC, and times are written with `Date#toISOString()`. The first entry's `prevHash` is 64 zeros. The receipt code is the hash's first 8 hex characters.
+- The hash's canonical key list is fixed now: `body, cardId, confirmedAt, conversationId, lateByDays, prevHash, receivedAt, seq, source, transcript, workerId`. Keys are sorted, strings are NFC, and times are written with `Date#toISOString()`. The first entry's `prevHash` is 64 zeros. The receipt code is the hash's first 8 hex characters. Plan 02's Task 15 (B22) adds one key, `clipSha256`, only on an entry whose card has the worker's recording, so every other entry hashes exactly as before.
 - A card saves only through `confirm()` with the card's id and read-back hash. Nothing in the record changes before that.
 - Code and UI use the glossary's words: entry (never event), card, record, employer and worker.
 
@@ -51,6 +51,7 @@
 **Process**
 - Executors don't run git. The controller commits each task's files by explicit path after review, never with `git add -A` or `git add docs`. Commit messages end with the two attribution lines.
 - The shell is PowerShell on Windows, because the profile breaks Bash. There's no local Docker, so CI checks Task 3.
+- `.superpowers/quality-skills.md` heads every task below. The implementer and the reviewer read it before the task starts and work with the skills and live docs it names.
 
 ## Review Focus
 
@@ -106,6 +107,8 @@ e2e/  smoke.spec.ts  record.spec.ts
 - Tasks 8 and 9 both need Task 7 and run in parallel, since they touch no file in common.
 - Task 10 needs Tasks 8 and 9. Tasks 11 and 12 follow Task 10 and run in parallel.
 - Task 5b follows Task 5's review and comes before Task 7. Task 13 follows Task 12.
+- Task 12b (about 1.5 hours) follows Task 12 and runs beside Task 13, since they share no file. It's from the 28 Nov pain-point audit, and plan 03's Task 2 waits for its trust line.
+- Task 14 (about 2 hours) is a 28 Nov addition. It needs Tasks 9, 10 and 12b (its journey reads 12b's board line, and both edit `lib/i18n.ts`) and plan 03's Task 0, which carries its column, and it comes after the video's beats. If time runs short, it's cut after co-worker references and before the restore code (spec §11).
 
 Push to `origin build` three times: after Task 3 (CI's first run), after Task 8, and at the end of the phase.
 
@@ -798,7 +801,7 @@ confirm with a good answer → saved
   - The dock sits fixed at the bottom with the safe-area padding. "लिखें" (Type) is on the start side, the 96 px mic "बात करें" (Talk) in the middle, and "हाथ से जोड़ें" (Add by hand), which opens hand entry, on the end side (§6.4).
   - With no key, Type and Talk open the no-key sheet; Phase 2 wires them. The layout checks key presence per request and passes down a boolean.
 - **No-key sheet** (§6.5):
-  - Hindi: "बात करने और टाइप करने के लिए ElevenLabs की key चाहिए, जो इस कॉपी में नहीं है। बाकी सब चलता है।"
+  - Hindi: "बात करने और टाइप करने के लिए ElevenLabs की key चाहिए, जो इस कॉपी में नहीं है। हाथ से जोड़ना और सारी स्क्रीन चलती हैं।" (बाकी is for money only, Task 12b.)
   - English: "Talking and typing to Daymark need a key that isn't set in this copy. Everything else works."
   - Then "key not set", the name `ELEVENLABS_API_KEY`, and the buttons "बंद करें" and "हाथ से जोड़ें".
 - **Everything sheet:** Log, the pack's employer noun, and Board. Phase 3 adds the other screens.
@@ -807,7 +810,7 @@ confirm with a good answer → saved
   - On a demo worker, the demo banner with "दूसरा डेमो देखें", which posts to `/api/demo` with the other slug and refreshes. "अपना शुरू करें" waits for first run in Phase 3.
   - While a card waits, the banner "एक कार्ड आपके ✓ का इंतज़ार कर रहा है", which opens it through `reopen`.
   - The board line over this month's DayStrip:
-    - construction: "बोर्ड: 84 / 90 दिन, 6 बाकी", becoming "बोर्ड: 90 / 90 दिन, गिनती पूरी" at 90 or more;
+    - construction: "बोर्ड: 84 / 90 दिन, 6 दिन और", becoming "बोर्ड: 90 / 90 दिन, गिनती पूरी" at 90 or more (बाकी is for money only, Task 12b);
     - gig: "प्लेटफ़ॉर्म दिन, इस साल: 125" in Hindi and "Platform days this year: 125" in English.
   - A BalanceCard for each employer, with "₹3,700 बाकी", "हिसाब पूरा" or "₹X ज़्यादा मिले", and that employer's DayStrip for the month.
   - The last five entries as LedgerRows.
@@ -816,7 +819,7 @@ confirm with a good answer → saved
 
 - [ ] **Step 1: Write the failing tests** in `e2e/record.spec.ts`. Each test starts with `page.request.post("/api/test/worker", { data: { as } })`, except the demo switch, which starts with no cookie as the slugged Ramesh and changes nothing in the record.
 ```
-Home shows Ramesh's record: "नमस्ते, रमेश"; "बोर्ड: 84 / 90 दिन, 6 बाकी"; शर्मा जी's card says "₹3,700 बाकी" and गुप्ता जी's "हिसाब पूरा"; five ledger rows; axe has no serious or critical violation
+Home shows Ramesh's record: "नमस्ते, रमेश"; "बोर्ड: 84 / 90 दिन, 6 दिन और"; शर्मा जी's card says "₹3,700 बाकी" and गुप्ता जी's "हिसाब पूरा"; five ledger rows; axe has no serious or critical violation
 the demo switch: on a slugged demo, "दूसरा डेमो देखें" → "செல்வி" is on screen with "125"; switching back shows रमेश again
 Talk with no key explains (skipped when /api/status reports a key): "बात करें" → a sheet with "key not set" and "ELEVENLABS_API_KEY"; Escape closes it and focus returns to the mic
 ```
@@ -860,8 +863,8 @@ Talk with no key explains (skipped when /api/status reports a key): "बात �
 ```
 hand entry saves and Undo takes it back:
   हाथ से जोड़ें → शर्मा जी → today → पूरा दिन → the rate field shows 700 → the preview reads "आज शर्मा जी के यहाँ पूरा दिन, ₹700, पिछली बार जैसा। लिख दूँ?"
-  → आगे → the card shows the same text → सही → toast "सहेज लिया" → Home shows "बोर्ड: 85 / 90 दिन, 5 बाकी" and शर्मा जी "₹4,400 बाकी"
-  → वापस लें → "वापस ले लिया", and the card is back with its tick → close the sheet → "बोर्ड: 84 / 90 दिन, 6 बाकी", "₹3,700 बाकी", and the waiting-card banner lists the card
+  → आगे → the card shows the same text → सही → toast "सहेज लिया" → Home shows "बोर्ड: 85 / 90 दिन, 5 दिन और" and शर्मा जी "₹4,400 बाकी"
+  → वापस लें → "वापस ले लिया", and the card is back with its tick → close the sheet → "बोर्ड: 84 / 90 दिन, 6 दिन और", "₹3,700 बाकी", and the waiting-card banner lists the card
 a typed amount is checked in place: हाथ से जोड़ें → मिला → amount "15OO" → the amount field says it isn't clear, and आगे stays disabled
 tomorrow can't be picked: the date input's max is today's IST date
 a double tap on सही saves once: two quick taps, then Home shows 85, not 86
@@ -945,24 +948,25 @@ undo after a removal: save today's Sharma day, open it → हटाएँ → "
     - A platform shows earnings and days in place of owed.
   - **Board, construction** (the §6.5 row).
     - The count against 90, with the window's dates ("27 नवंबर 2025 से 27 नवंबर 2026") and twelve monthly DayStrips.
-    - The checklist:
+    - The board's conditions, under "बोर्ड की शर्तें". Each has its own mark, a Phosphor icon with a word (हाँ, नहीं or पता नहीं), and no line gives a verdict for the whole:
       - age 18 to 60, once the date of birth is known ("उम्र 38");
       - the 90 days;
       - days at sites that may not count, from `notCounted` ("विकास जी (घर का काम): 4 दिन, शायद न गिने जाएँ (CoSS s.2(6))");
       - membership of another board, shown as "पता नहीं" until Phase 3 asks.
+    - The conditions end on "CSC, बोर्ड या 14434 पर पक्का कर लें।"
     - "छूटे दिन लिखें" opens hand entry in range mode. The board pack button arrives in Phase 3.
     - At zero, it says "हर लिखा हुआ दिन यहाँ गिना जाएगा।".
   - **Board, gig.**
     - Each platform's days this financial year against 90, and the total against 120.
-    - The note "यह गिनती अगले साल काम आएगी".
+    - The note "नियम पिछले वित्त वर्ष की गिनती देखता है" (the rule looks at last financial year's count).
     - Last year's count.
     - It states the counts against the thresholds and never says the worker is eligible or will get anything (§9).
 
 - [ ] **Step 1: Write the failing tests:**
 ```
 an employer's sum adds up: /employer/<शर्मा जी> shows "₹3,700 बाकी"; open "यह कैसे बना" → the ₹ figures listed add up to ₹3,700
-Board for Ramesh: /board shows "84 / 90", twelve month strips, and विकास जी among the days that may not count
-Board for Selvi: Swiggy 74, Zomato 51, total 125, and the next-year note
+Board for Ramesh: /board shows "84 / 90", twelve month strips, and विकास जी among the days that may not count, under "बोर्ड की शर्तें" and ending on "CSC, बोर्ड या 14434 पर पक्का कर लें।"; no text on the page matches /पात्र|eligible/i
+Board for Selvi: Swiggy 74, Zomato 51, total 125, and "नियम पिछले वित्त वर्ष की गिनती देखता है"
 an empty worker sees teaching empty states: as "empty", Home, /log, /employers and /board each show their §6.6 line; no page's text contains "NaN" or "undefined"; axe has no serious or critical violation
 adding an employer: /employers → ठेकेदार जोड़ें → "वर्मा जी" → save → listed with "हिसाब पूरा"
 a taken name is refused: /employers → ठेकेदार जोड़ें → "शर्मा जी" → save → the name field says "यह नाम पहले से है", and the list doesn't grow
@@ -971,6 +975,56 @@ a taken name is refused: /employers → ठेकेदार जोड़ें
 - [ ] **Step 3: Implement the three screens, the sheet, the routes and the two record functions.**
 - [ ] **Step 4: Run `pnpm e2e`.** Expected: PASS.
 - [ ] **Step 5: Commit:** `feat: employers, balances and the board tracker`.
+
+---
+
+### Task 12b: Words, bright sun and the trust line
+
+These come from the 28 Nov pain-point audit (`docs/research/pain-points.md`). Tasks 9 and 10 shipped before the words above changed, so this task brings their code and tests up to the text. Task 12 is built with its new words already.
+
+**Files:**
+- Create: `components/trust-line.tsx`, `lib/i18n.words.test.ts`, `lib/contrast.test.ts`
+- Modify: `lib/i18n.ts`, `app/globals.css` (the light theme's tokens only), `app/components.css` (`.dm-day`), `e2e/record.spec.ts`
+
+**Interfaces:**
+- Consumes: `t` and the tables in `lib/i18n.ts`; the tokens in `app/globals.css`.
+- Produces:
+  - **The words.**
+    - Home's board line is "बोर्ड: {count} / 90 दिन, {left} दिन और", in English "Board: {count} / 90 days, {left} to go". बाकी now means money owed and nothing else.
+    - The no-key sheet's Hindi ends "हाथ से जोड़ना और सारी स्क्रीन चलती हैं।"
+    - Tasks 9 and 10's tests change with them.
+  - **`TrustLine({ lang })`** and its key `trustLine`: a Phosphor `ShieldCheck` and "Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।" In English: "Daymark doesn't send this to anyone. You decide who sees it." For plan 03's Tamil table: "Daymark இதை யாருக்கும் அனுப்பாது. யாரிடம் காட்டுவது என்பதை நீங்களே முடிவு செய்கிறீர்கள்."
+    - Plan 03's Tasks 2 and 4 mount it on the board pack and the Self Declaration review.
+    - Plan 04's first run shows it on the welcome step. That's one line in plan 04 Task 10's `components/first-run/welcome.tsx`, which the controller adds when that task runs.
+    - No copy anywhere says that no one sees the record.
+  - **Bright sun**, in the light theme only. The dark theme stays as it is.
+    - Body text is 7:1 or more: `--ink` and `--ink-2` on `--canvas`, `--surface` and `--sunken`, and each `--tint-N-fg` on its `--tint-N-bg`.
+    - DayStrip marks, and the borders that show where a control is, are 3:1 or more (WCAG 1.4.11): `--ink-3` on the three backgrounds, and each mark's colour on `--sunken`, the strip's background. Daymark's own controls already draw their borders in `--ink-3`.
+    - Coloured text (`--paid`, `--gap` and `--signal`, on the three backgrounds and on their own `-soft` backgrounds) and the primary button's label (`--on-signal` on `--signal`) keep 4.5:1, since they're short and bold and 7:1 would need much darker brand colours (my call). They're at 5.01:1 or more today, and the label at 5.65:1.
+    - Measured today: `--ink-2` is 6.79:1 on canvas and 6.26:1 on sunken, `--ink-3` is 2.95:1 on sunken, tints 1 and 4 are 6.55:1 and 6.68:1, and an unworked day, drawn in `--hairline`, is 1.16:1.
+    - The fix lowers lightness only and keeps each hue, so the look stays. An unworked day takes `--ink-3`.
+    - `.dm-day` is 8 px wide with a 4 px radius. A month strip wraps by week, so Home still fits a 360 px screen.
+
+- [ ] **Step 1: Write the failing tests:**
+```
+lib/i18n.words.test.ts
+  "no Hindi or English string uses a banned word": none of proof, certificate, legal, guaranteed, "you will get", entitled, eligible, सबूत, प्रमाण, कानूनी, गारंटी, हक़दार, पात्र, मिलेगा or मिलेगी is in lib/i18n.ts's hi or en, an official form's name aside. This list stands in until plan 03 Task 0's `bannedIn`, which owns it from then on.
+  "बाकी is only for money": every key whose hi value holds बाकी is in the test's MONEY_KEYS list, and each of those holds ₹ or an amount placeholder
+  "Home's board line counts the days left": with count 84 and left 6 it reads "बोर्ड: 84 / 90 दिन, 6 दिन और"
+  "the trust line never says no one sees the record": trustLine in hi and en matches neither /कोई नहीं देख/ nor /no one (sees|can see)/i
+lib/contrast.test.ts (it reads the :root block of app/globals.css)
+  "the ratio follows WCAG": #767676 on #ffffff is 4.54, and black on white is 21
+  "body text is 7:1 or more in the light theme": ink and ink-2 on canvas, surface and sunken; each tint's fg on its bg
+  "marks and edges are 3:1 or more": ink-3 on canvas, surface and sunken; the worked, paid, gap, today and unworked colours on sunken
+  "coloured text and the primary label are 4.5:1 or more": paid, gap and signal on canvas, surface, sunken and their -soft backgrounds; on-signal on signal
+e2e/record.spec.ts
+  Tasks 9 and 10's journeys expect "6 दिन और" and "5 दिन और"
+  the DayStrip's marks are 8 px wide and Home fits 360 px: a .dm-day is 8 px wide; at a 360 px viewport the page's scrollWidth is at most 360
+```
+- [ ] **Step 2: Run `pnpm test; pnpm e2e`.** Expected: FAIL. The board line still says बाकी, and the contrast test names the tokens measured above.
+- [ ] **Step 3: Change the strings, add `TrustLine`, darken the tokens and widen the marks.**
+- [ ] **Step 4: Run `pnpm test; pnpm e2e`.** Expected: PASS, with axe's colour-contrast rule still clean.
+- [ ] **Step 5: Commit:** `feat: plain words for days left, the trust line, and contrast for bright sun`.
 
 ---
 
@@ -1010,7 +1064,63 @@ An installed app opened offline requests its `start_url` exactly, which is why t
 
 ---
 
+### Task 14: Hand entries kept on the phone (B26)
+
+Many sites have no signal. A hand entry made there stays on the phone and goes up when the network comes back. Only hand entry works this way, because the agent's cards need the network.
+
+**Files:**
+- Create: `lib/outbox.ts`, `lib/outbox.test.ts`, `components/outbox-sender.tsx`, `components/outbox-sheet.tsx`, `e2e/outbox.spec.ts`
+- Modify: `components/hand-entry-sheet.tsx`, `app/page.tsx` (the banner), `app/layout.tsx` (one mount of `OutboxSender`), `app/api/cards/route.ts`, `lib/record/record.ts` and `lib/record/record.test.ts` (`clientKey`), `lib/i18n.ts`
+- No migration: `cards.clientKey` and its unique index come in plan 03's Task 0.
+
+**Interfaces:**
+- Consumes: HandEntrySheet and CardFlow (Task 10), Home's waiting-card banner (Task 9), and `prepare` with `POST /api/cards` (Tasks 7 and 8).
+- Produces:
+  - **`lib/outbox.ts`**, pure, with the storage passed in so the tests can use a plain object:
+    - `type Kept = { clientKey: string; mark: string; input: CardInput; keptAt: string; problems?: Problem[] }`. `clientKey` comes from `crypto.randomUUID()`. `mark` is `sha256Hex(worker.id).slice(0, 12)`, passed down by the layout, the same mark plan 04's `OfflineGuard` uses.
+    - `keep(store, mark, input): { ok: true; item: Kept } | { ok: false; reason: "full" | "no_storage" }`, with 50 items at most.
+    - `kept(store, mark): Kept[]` lists only this worker's items, so a demo switch or a restore never sends one worker's entry as another's.
+    - `drop(store, clientKey)` and `setProblems(store, clientKey, problems)`.
+    - The store is `localStorage` under `dm_outbox`, with every read and write in try/catch.
+  - **The server.** `POST /api/cards` takes an optional `clientKey` in the uuid shape. When this worker already has a card with that key, `prepare` returns it instead of making another, and the unique index settles a race. So a resend never makes a second card, and `confirm` already saves once.
+  - **Hand entry with no network.** When `navigator.onLine` is false, or the preview's POST fails on the network:
+    - the preview reads "नेट नहीं है। एंट्री फ़ोन पर रख सकते हैं, नेट आते ही कार्ड बनेगा।";
+    - "आगे" becomes "फ़ोन पर रखें", which keeps the form's `CardInput` and closes the sheet with the toast "फ़ोन पर रखा है";
+    - the fields are checked when the card is made, since `validate` runs on the server.
+  - **Sending.** `OutboxSender` sends this worker's items one at a time on the `online` event and when the app opens.
+    - A 200 drops the item. Its card then waits for the tick like any other: the waiting-card banner shows it, and nothing saves without the tick.
+    - A 422 keeps the item with its problems. A network failure keeps it as it was.
+  - **Home.** Above the waiting-card banner: "{n} एंट्री फ़ोन पर रखी हैं" ("1 एंट्री फ़ोन पर रखी है" for one) and "नेट आते ही भेज देंगे".
+    - A tap opens `OutboxSheet`. Each item is a row with its employer, its date in words and its kind, the label "फ़ोन पर रखा है", and a 48 px "हटाएँ".
+    - An item with problems reads "सुधार चाहिए". A tap opens hand entry filled with it, each problem beside its field, and sending it again keeps the same `clientKey`.
+  - **Dates.** The entry keeps the date the worker chose, and the tick gives it its place in the chain, as for every entry. The late label counts from when the card reaches the server, because the phone's clock isn't trusted. An item kept on the phone for more than 7 days is labelled late.
+  - **Opening offline.** An installed app opens with no network once plan 04's Task 1 (Phase 1's Task 13) caches the last Home, and hand entry works from that copy. This task adds no cache of its own.
+
+- [ ] **Step 1: Write the failing tests:**
+```
+lib/outbox.test.ts
+  "a kept item has a client key and the worker's mark"
+  "only this worker's items are listed": items kept under mark A aren't in kept(store, "B")
+  "the 51st item is refused": full
+  "storage that throws keeps nothing and says so": no_storage
+lib/record/record.test.ts
+  "the same clientKey twice makes one card": prepare twice → the same card id, and one open card
+  "the same clientKey from another worker is a separate card"
+e2e/outbox.spec.ts
+  an entry made offline waits on the phone, then becomes a card: setOffline(true) → हाथ से जोड़ें → शर्मा जी → today → पूरा दिन → the preview reads "नेट नहीं है" → फ़ोन पर रखें → "फ़ोन पर रखा है" → Home shows "1 एंट्री फ़ोन पर रखी है" → setOffline(false) → "एक कार्ड आपके ✓ का इंतज़ार कर रहा है" → सही → "बोर्ड: 85 / 90 दिन, 5 दिन और"
+  a resend saves once: the first POST /api/cards reaches the server but its answer is dropped → the sender tries again → one waiting card; after सही, Home shows 85, not 86
+  an item the server refuses comes back to be fixed: keep a Sharma day offline for a date the seed already has → reconnect → "सुधार चाहिए" → tap → hand entry shows "इस दिन का काम पहले से लिखा है"
+```
+- [ ] **Step 2: Run `pnpm test; pnpm e2e e2e/outbox.spec.ts`.** Expected: FAIL.
+- [ ] **Step 3: Implement the outbox, the key on the card route, hand entry's offline state, the sender, Home's banner and the sheet.**
+- [ ] **Step 4: Run `pnpm test; pnpm e2e`.** Expected: PASS.
+- [ ] **Step 5: Commit:** `feat: hand entries kept on the phone and sent when the network returns`.
+
+---
+
 ### Phase 1 exit (controller)
+
+The exit doesn't wait for Task 14, which waits on plan 03's Task 0.
 
 - [ ] `pnpm typecheck`, `pnpm test` and `pnpm e2e` pass locally, and `pnpm build` passes with no `.env`.
 - [ ] Push `build`. CI's `test` and `compose` jobs pass.

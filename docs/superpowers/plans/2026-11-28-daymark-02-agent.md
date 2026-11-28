@@ -18,11 +18,12 @@
 - No module reads an environment variable when it loads. Time is injected (`now: Date`), and "today" is the `Asia/Kolkata` date. Money is integer paise; rupee strings exist only at the edges.
 - Entries are append-only. A card saves only through `confirm()` with its id and read-back hash. Code and UI use the glossary's words: entry, card, record, employer, worker.
 - §6.7's words win. Always "आप". Digits on screen, words when speaking. Amounts with ₹ and Indian grouping. No em or en dashes in UI strings, prompts or `say` lines.
-- Strings go through plan 03's registry in `lib/i18n/agent.ts`, never into `lib/i18n.ts`'s own table. `agent.ts` merges one part file per task from `lib/i18n/agent/` (`sheet`, `cards`, `chat`, `look`, `settlement`, `first-run` and `board`), so no two worktrees edit the same strings file. Each part exports `hi`, `en` and `ta` in plan 03's shape. Every key starts with `agent` and then the part's name, as in `agentSheet…`, so two parts never share a key when `agent.ts` spreads them into one table.
-- Banned words, in English and Hindi, in every string, prompt, `say` and doc: "proof", "certificate" (an official form's name is allowed), "legal", "guaranteed", "you will get", "entitled".
+- Strings go through plan 03's registry in `lib/i18n/agent.ts`, never into `lib/i18n.ts`'s own table. `agent.ts` merges one part file per task from `lib/i18n/agent/` (`sheet`, `cards`, `chat`, `look`, `settlement`, `first-run`, `board` and `recordings`), so no two worktrees edit the same strings file. Each part exports `hi`, `en` and `ta` in plan 03's shape. Every key starts with `agent` and then the part's name, as in `agentSheet…`, so two parts never share a key when `agent.ts` spreads them into one table.
+- Banned words, in English and Hindi, in every string, prompt, `say` and doc: "proof", "certificate" (an official form's name is allowed), "legal", "guaranteed", "you will get", "entitled", and "eligible" and "पात्र", which no scheme reply ever uses (spec §6.5 and §7.2).
 - Design bans, target sizes (48 px, 64 px for the tick and answer chips, 96 px for the dock's mic, 8 px apart), logical CSS properties, Phosphor icons only, and a reduced-motion version of every animation.
 - The browser takes no `NEXT_PUBLIC_` settings; it asks `/api/status`. Daymark never asks for Aadhaar or bank numbers.
 - Executors don't run git. The controller commits each task's files by explicit path after review, and commit messages end with the two attribution lines. The shell is PowerShell on Windows, because the profile breaks Bash.
+- `.superpowers/quality-skills.md` heads every task below. The implementer and the reviewer read it before the task starts and work with the skills and live docs it names.
 
 **The provider and the key**
 - ElevenLabs is the only AI provider. One key, `ELEVENLABS_API_KEY`, and a Claude model runs the agent inside ElevenLabs. No other AI provider or SDK.
@@ -48,7 +49,7 @@
 - The golden set runs as ElevenLabs agent tests.
 
 **Privacy**
-- `record_voice` is false, `retention_days` is 0 (the shortest), `file_input` is off, and ElevenLabs memory stays off.
+- `record_voice` is false, `retention_days` is 0 (the shortest), `file_input` is off, and ElevenLabs memory stays off. The worker's own clips are recorded by the browser and kept in Daymark's database (Task 15), never by ElevenLabs.
 - Consent is off by default, the demo workers included (plan 03), and the presenter turns it on once. The session route reads plan 03's `readConsent` before it mints anything. With consent off it answers 403 `{ reason: "no_consent" }`, and Talk and Type open `/privacy`, plan 03's consent step, instead of connecting.
 - The AI disclosure is shown before the first conversation, and nothing reaches the agent until the worker has seen it.
 - Zero retention mode and India data residency are Enterprise-only. This plan doesn't plan for either, and `serverLocation` stays at the SDK's default.
@@ -103,22 +104,23 @@ After Task 1, every task runs in its own worktree. A task starts once the tasks 
 
 | Task | Hours | Voice min | Starts after | Its check waits for | Shared files |
 |---|---|---|---|---|---|
-| 1 The spike | 2 | about 17 | the key (running now) | | `package.json`, `pnpm-lock.yaml`, and `lib/agent/config.ts` if Task 2 is in |
+| 1 The spike | 2 | about 19 | the key (running now) | | `package.json`, `pnpm-lock.yaml`, and `lib/agent/config.ts` if Task 2 is in |
 | 2 The seams | 1 | 0 | nothing; runs beside 1 | | `components/card-flow.tsx`, `package.json`, `lib/db/schema.ts`, `drizzle/` |
 | 3 Prompt, sync and the first tool call | 2 | 0 | 2 | Task 1's findings | `lib/agent/config.ts` |
 | 4 Sessions and caps | 1.5 | 0 | 2, and plan 03's Task 0 | | `app/api/cards/route.ts`, `next.config.ts`, `lib/record/privacy.ts` until plan 03's Task 7 replaces it, `lib/engine/dates.ts` with its test if plan 04's `demoWeek` isn't in, and the sweep's two call sites if plan 03's Task 7 is in |
 | 5 Turns | 1 | 0 | 2 | | none |
 | 6 The voice sheet | 1.5 | 1 | 2, and plan 03's Task 0 | 3, 4, 5 | `components/dock.tsx`, `app/layout.tsx`, `lib/i18n.ts` and `lib/i18n.test.ts` (one line each), `lib/agent/tools.ts` with `components/agent/handlers.ts` if `set_language` is needed, and `next.config.ts` if Task 4 shipped without Task 1's origins |
 | 7 The 0:15 beat | 1.25 | 4 | 5, 6 | 3, 4 | `components/agent/agent-sheet.tsx` |
-| 8 Chat | 1 | 0 | 6 | 3, 4, 7 | `components/agent/agent-sheet.tsx`, `components/agent/use-agent.ts` |
-| 9 The 0:55 tool | 1 | 1 | 6, and Phase 1 Tasks 11 and 12; its `count_days` route waits for plan 03's Task 5 | 3, 4 | none |
+| 8 Chat and the noisy-site chip | 1.25 | 0 | 6 | 3, 4, 7 | `components/agent/agent-sheet.tsx`, `components/agent/use-agent.ts` |
+| 9 The 0:55 tool and its answer cards | 2 | 1 | 6, and Phase 1 Tasks 11 and 12; its `count_days` route waits for plan 03's Task 5 | 3, 4 | `components/agent/use-agent.ts` (three lines; whichever of Tasks 8 and 9 merges second rebases on the other), and `lib/engine/projections.ts`, only if the employer screen's breakdown lines move there |
 | 10 B8, the settlement check | 0.75 | 1 | 6, and Phase 1 Task 12 | 9 | `app/employer/[id]/page.tsx` |
 | 11 B1, first run by voice | 1 | 2 | 6, 7, and the tap path's first run | | `components/agent/confirmers.ts`, the tap path's first-run step |
-| 12 The 1:25 tools | 1.5 | 2 | 7, and plan 03's Tasks 1, 2, 4, 5 and 7 | | `components/agent/confirmers.ts` |
+| 12 The 1:25 tools, the scheme card and the help card | 2.25 | 2 | 7, and plan 03's Tasks 1, 2, 4, 5 and 7; the help card waits for plan 04's Task 5 | | `components/agent/confirmers.ts` |
 | 13 Procedures | 1 | 0 | 2 | 3, 7, 8 | none |
 | 14 The golden set | 1 | 4 | 3, 13 | 7 | `lib/agent/config.ts`, only after a failure |
+| 15 B22, the worker's recordings | 2.5 | 1 | 4, 7, 8 and 9, Task 1's Step 7b passing, plan 03's Tasks 0 and 7, and Phase 1 Task 11 | 3 | `components/card-flow.tsx`, `components/agent/use-agent.ts`, `app/api/agent/session/route.ts` (one field), `lib/agent/tools.ts` with its test, `components/agent/handlers.ts`, `lib/engine/hash.ts`, `lib/record/record.ts`, `lib/record/read.ts` (`verifyChain`), `components/entry-sheet.tsx` (one mount) and `app/privacy/page.tsx` (two mounts) |
 
-Tasks 2 to 14 come to 15.5 hours and 15 voice minutes. In waves: Tasks 1 and 2 now. Once Task 2 merges, Tasks 3, 5 and 13. Once plan 03's Task 0 merges too (its tables, `sessionWorker`, `sameOrigin`, `speak` and the strings registry), Tasks 4 and 6. Once Task 6 merges, Tasks 9 and 10. Once Tasks 5 and 6 merge, Tasks 7 and 8, with Task 7 merged first because both edit the sheet. Once Task 7 merges, Tasks 11 and 12. Task 14 starts once Tasks 3 and 13 merge, and its phone rows wait for Task 7.
+Tasks 2 to 15 come to 20 hours and 16 voice minutes. In waves: Tasks 1 and 2 now. Once Task 2 merges, Tasks 3, 5 and 13. Once plan 03's Task 0 merges too (its tables, `sessionWorker`, `sameOrigin`, `speak` and the strings registry), Tasks 4 and 6. Once Task 6 merges, Tasks 9 and 10. Once Tasks 5 and 6 merge, Tasks 7 and 8, with Task 7 merged first because both edit the sheet. Once Task 7 merges, Tasks 11 and 12. Task 14 starts once Tasks 3 and 13 merge, and its phone rows wait for Task 7. Task 15 starts once Tasks 4, 7, 8 and 9 merge, since it edits files they edit, and only if Task 1's Step 7b passed.
 
 There is one live `Daymark` agent, and `pnpm agent:sync` overwrites it with whatever the checkout holds, so the worktrees take turns with it:
 - Task 3 holds the agent from its first sync to the end of its check. That first sync waits for Task 1's Step 9, because the real tools reuse the spike's tool names.
@@ -134,16 +136,16 @@ Task 1's findings feed more than Task 3. Where a finding isn't in when a task ne
 - Task 13: whether a structured Say step speaks a variable (default: every procedure free-form).
 - Task 14: whether agent tests check a tool's arguments (default: the WebSocket fallback) and how Scribe writes amounts (default: digits).
 
-If time runs short, Tasks 1 to 7 are the 0:15 slice and are never cut. After them, finish in this order: 9 (the 0:55 beat), 12 (the 1:25 beat), 8 (chat, which the 2:15 beat uses), 14, 10, 13, 11.
+If time runs short, Tasks 1 to 7 are the 0:15 slice and are never cut. After them, finish in this order: 9 (the 0:55 beat, with the balance card), 12 (the 1:25 beat), 8 (chat, which the 2:15 beat uses), 14, 10, 13, 11, and then 15, which comes after the video's beats (spec §11). If Step 7b fails, Task 15 is cut before it starts. Inside Tasks 9 and 12, the entries, scheme and help cards are the first parts to drop, and their tools then answer in words alone. The balance and count cards stay with their beats.
 
 The voice budget, on Starter's 75 minutes:
 
 | Use | Voice minutes |
 |---|---|
-| Task 1, the spike's Step 7 | about 17 |
-| Tasks 2 to 14, from the table | 15 |
+| Task 1, the spike's Steps 7 and 7b | about 19 |
+| Tasks 2 to 15, from the table | 16 |
 | The video's voice beats, 0:15 to 2:15, about 2.5 minutes connected per take: four rehearsals and three takes | about 18 |
-| Spare, for fixes and retakes | 25 |
+| Spare, for fixes and retakes | 22 |
 | Starter's total | 75 |
 
 The 2:15 beat is typed, so it spends message charges and no voice minutes, and its speaker button uses the phone's voice. On Free, the spike's Step 7 alone uses up the 15 minutes (Task 1's Step 1 says what it does then), so the voice checks in Tasks 6 to 14 and the video need Starter. Text work stays cheap: Task 3's check is 40 to 80 conversations, Task 14 is 30 test runs, and each chat check is a few dozen messages.
@@ -241,7 +243,9 @@ Chat on the account's plan: if the `say` check's conversations started, chat wor
 
 `app/spike/page.tsx` is a client component on `ConversationProvider` from `@elevenlabs/react`. Every SDK callback (`onConnect`, `onDisconnect`, `onMessage`, `onModeChange`, `onStatusChange`, `onError`, `onVadScore`, `onAudioAlignment`, `onAgentChatResponsePart`, `onAgentToolResponse`, `onAgentResponseCorrection` and any other the 1.24.0 README lists) logs `{ t, wall, run, type, data }` and posts the lines to the route every 2 seconds. The same three client tools answer as in Step 3. Sessions start with `{ conversationToken, connectionType: "webrtc", procedureIds: [] }`, and a token is fetched on each tap, except for the old-token button.
 
-Buttons, one per owner step in Step 7: Allow mic, Start without a first message, Start with a first message (override `agent.first_message` = `नमस्ते, बोलिए।`), Amounts, Odia (override `agent.language` = `"or" as never`, since the SDK's type leaves `or` out), Switch language, Old token (uses the token minted when the page loaded and shows its age), and Run 20 voice read-backs.
+Buttons, one per owner step in Step 7: Allow mic, Start without a first message, Start with a first message (override `agent.first_message` = `नमस्ते, बोलिए।`), Amounts, Odia (override `agent.language` = `"or" as never`, since the SDK's type leaves `or` out), Switch language, Old token (uses the token minted when the page loaded and shows its age), Run 20 voice read-backs, and Record beside the agent (Step 7b).
+
+Record beside the agent starts a session as Start without a first message does and opens a second `getUserMedia` stream beside it, with `{ audio: true }` first. A `MediaRecorder` on that stream records at 24,000 bits a second, in the first of `audio/webm;codecs=opus` and `audio/mp4` that `isTypeSupported` accepts. It starts at each `onModeChange` to listening and stops at the next change to speaking, or at 30 seconds. Per turn the page logs the agent's transcript of the turn, the clip's type, bytes and seconds, and its peak level from `AudioContext.decodeAudioData`, and a Play button plays the last clip. A Matched settings button repeats this with `{ echoCancellation: true, noiseSuppression: true, autoGainControl: true }`, the settings the SDK's WebRTC track uses by default.
 
 Run 20 voice read-backs loops 20 times with `micMuted: true`: start, `sendUserMessage(M1)` on connect, and end the session at the first `onModeChange` to listening after the tool result was sent. Per try it logs the last agent message, whether it passes the match rule, any `onAgentResponseCorrection`, how many alignment callbacks fired, and the times of the tool result, `speaking`, the final agent text and `listening`. At the end it logs the origins in `performance.getEntriesByType("resource")` and whether any worklet loaded from `blob:` or `data:`.
 
@@ -267,6 +271,10 @@ The owner wears wired earphones, so the agent's voice doesn't reach the mic, and
 
 That's 29 minutes in this order, A, G, B, C, D, E, F, and the owner speaks only in B to E. G goes second because it gives the 19-of-20 number, so it runs while voice minutes remain.
 
+- [ ] **Step 7b: A second recorder beside the agent** (about 2 voice minutes, on the Android test phone)
+
+This check decides B22 (Task 15). Open the page on the phone through Chrome's port forwarding from the laptop (`chrome://inspect`, port 3000 to `localhost:3000`), because the mic needs localhost or HTTPS. No earphones: the owner holds the phone as a worker would. Tap Record beside the agent, say "शर्मा जी के यहाँ आज काम किया" three times, waiting for each reply, then tap Play and listen. If any try fails, tap Matched settings and do the three tries again. The page records, per try, whether the agent's transcript holds the whole sentence and whether the clip has sound (a peak above -40 dBFS) for as long as the turn lasted.
+
 - [ ] **Step 8: Write the findings**
 
 `docs/research/agent-spike.md` holds: the account and models from Step 1; one table with a row per question below, each with its result, its numbers and its decision; the settings that worked, as JSON field paths with no ids; and a "Not measured" list, each item with the spec default that applies. Run the humanizer skill on its prose.
@@ -290,6 +298,7 @@ That's 29 minutes in this order, A, G, B, C, D, E, F, and the owner speaks only 
 | Where the conversation id comes from | The token response's field, and the signed URL's field or query parameter. Task 4 stores it at mint for server-set provenance |
 | Chat on this plan | Starts or not, with the tier. If not, the owner decides on Starter |
 | The SDK's origins | The list Task 4's CSP uses |
+| A second recorder beside the SDK (Step 7b) | 3 of 3 tries, with either set of settings, keep the whole sentence in the agent's transcript and give a clip with sound: Task 15 builds B22 with the settings that passed. Otherwise B22 goes back to the finale, Task 15 is cut, and the controller tells the owner in one line |
 
 At the 2-hour mark, stop wherever the spike is, write what is measured, and put the rest under "Not measured".
 
@@ -313,7 +322,7 @@ git commit -m "spike: measure the agent's read-back, tools and voice on the owne
 Every later task runs in its own worktree. This task creates each shared file once, as stubs, so later tasks mostly fill files of their own. It needs no key and runs beside Task 1.
 
 **Files:**
-- Create: `lib/agent/config.ts`, `lib/agent/api.ts`, `lib/agent/tools.ts`, `lib/agent/tools.test.ts`, `lib/agent/turns.ts` (types and stubs), `lib/agent/procedures.ts`, one stub per procedure in `lib/agent/procedures/` (the ten names below), `lib/agent/say/settlement.ts` (a stub), `components/agent/handlers.ts`, `components/agent/confirmers.ts`, and one stub per handler group in `components/agent/tools/`: `cards.ts`, `fixes.ts`, `look.ts`, `board.ts` and `first-run.ts`. Then the generated migration in `drizzle/`.
+- Create: `lib/agent/config.ts`, `lib/agent/api.ts`, `lib/agent/tools.ts`, `lib/agent/tools.test.ts`, `lib/agent/turns.ts` (types and stubs), `lib/agent/answers.ts` (types only), `components/agent/answer-card.tsx` (a stub that renders nothing until Task 9), `lib/agent/procedures.ts`, one stub per procedure in `lib/agent/procedures/` (the ten names below), `lib/agent/say/settlement.ts` (a stub), `components/agent/handlers.ts`, `components/agent/confirmers.ts`, and one stub per handler group in `components/agent/tools/`: `cards.ts`, `fixes.ts`, `look.ts`, `board.ts` and `first-run.ts`. Then the generated migration in `drizzle/`.
 - Modify (shared): `components/card-flow.tsx`, `package.json` (scripts), `lib/db/schema.ts` (one table).
 
 **Interfaces:**
@@ -327,7 +336,23 @@ Every later task runs in its own worktree. This task creates each shared file on
 - Produces, in `lib/agent/turns.ts`: `AgentCard = { id: string; kind: CardKind; say: string; text: string; numbers: number[]; hash: string }`, plus `TurnEvent`, `Slot`, `Turns` and the signatures of `start`, `step`, `wordsSince` and `heldYes` exactly as Task 5 lists them. The functions throw "not built" until Task 5.
 - Produces, in `lib/agent/tools.ts`:
   - `type ToolName` (the 22 names below) and `TOOLS: readonly ToolDecl[]`, where `ToolDecl = { name: ToolName; description: string; parameters: object; timeoutS: number }` and `parameters` is the JSON schema ElevenLabs takes. Every tool is a client tool with `expects_response: true`, `pre_tool_speech: "off"` and `timeoutS` 20.
-  - `type ToolContext = { lang: Lang; mode: Mode; conversationId: string; turns: { get(): Turns; dispatch(e: TurnEvent): void }; lastUserText(): string; now(): number; sleep(ms: number): Promise<void>; navigate(path: string): void; showCard(card: AgentCard): void; contextUpdate(line: string): void }` and `type Handler = (params: Record<string, unknown>, ctx: ToolContext) => Promise<Record<string, unknown>>`. They live under `lib/` so `node --test` can load the handlers' logic.
+  - `type ToolContext = { lang: Lang; mode: Mode; conversationId: string; turns: { get(): Turns; dispatch(e: TurnEvent): void }; lastUserText(): string; now(): number; sleep(ms: number): Promise<void>; navigate(path: string): void; showCard(card: AgentCard): void; showAnswer(card: AnswerCard): void; contextUpdate(line: string): void }` and `type Handler = (params: Record<string, unknown>, ctx: ToolContext) => Promise<Record<string, unknown>>`. They live under `lib/` so `node --test` can load the handlers' logic.
+- Produces, in `lib/agent/answers.ts`, the answer cards' shape (B23), so Tasks 9 and 12 build to one type and Task 6 renders it before either lands. Code writes every string in the card's language, and the component only lays them out:
+
+  ```ts
+  export type Receipt = { code: string; seq: number };    // the entry hash's first 8 hex; a tap opens /log?entry=<seq>
+  export type AnswerChip = { label: string; path: string }; // a plain tap that opens a screen, never a message to the agent
+  type Base = { id: string; lang: Lang; title: string; tag: "record" | "help"; say: string; chips: AnswerChip[] };
+  export type AnswerCard = Base & (
+    | { kind: "balance"; owed: string; lines: string[]; paid: string | null; last: string | null;
+        receipts: Receipt[]; how: { text: string; receipt: Receipt }[] }
+    | { kind: "count"; count: number; need: number; left: string | null; renews: string | null; receipts: Receipt[] }
+    | { kind: "entries"; rows: { text: string; receipt: Receipt }[] }
+    | { kind: "scheme"; conditions: { text: string; value: string | null; mark: "met" | "not_met" | "unknown" }[]; end: string }
+    | { kind: "help"; numbers: { label: string; does: string; tel: string }[] });
+  ```
+
+  No kind has a field for an overall verdict, so no card can show one.
 - Produces, in `lib/agent/procedures.ts`: `type ProcedureName = "catch_up" | "fix_mistake" | "money_questions" | "unpaid_wages" | "anything_else" | "first_conversation" | "settings_and_privacy" | "settlement" | "first_run" | "board_pack"`, `PROCEDURES: readonly ProcedureDecl[]` with `ProcedureDecl = { name: ProcedureName; trigger: string; content: string }` (one file each in `lib/agent/procedures/`, stubs with empty content), and `START_PROCEDURES: readonly ProcedureName[] = []`.
 - Produces, in `lib/agent/say/settlement.ts`: `type Settlement = { owedPaise: number; days: string[]; askMissed: string; gap: string }` and `settlementOf(view: RecordView, employerId: string, now: Date, lang: Lang): Settlement | null`, which returns null until Task 10.
 - Produces, in `components/agent/handlers.ts`: `toolHandlers: { [K in ToolName]: Handler }`, spread from the five group files. The mapped type is the check that every declared tool has a handler and every handler has a declaration: `pnpm typecheck` fails otherwise. Each stub handler returns `{ error: "not_built" }`.
@@ -362,7 +387,7 @@ The 22 tools, their parameters, and the group file and task that write each hand
 | `prepare_consent` | none | `board.ts`, Task 12 |
 | `prepare_delete` | none | `board.ts`, Task 12 |
 
-`set_language` joins the list only if Task 1 finds the language code missing from `language_detection`'s result. Task 6 then adds it to `TOOLS`, with its handler in a new `components/agent/tools/language.ts`.
+`play_recording` joins the list in Task 15, with its own group file, so cutting B22 leaves these 22 untouched. `set_language` joins the list only if Task 1 finds the language code missing from `language_detection`'s result. Task 6 then adds it to `TOOLS`, with its handler in a new `components/agent/tools/language.ts`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -384,7 +409,7 @@ The files above. Add the scripts `"agent:sync": "node --env-file-if-exists=.env.
 
 `agentUsage = pgTable("agent_usage", { id: uuid pk defaultRandom, workerId: workerId(), device: text notNull, kind: text $type<"voice" | "chat" | "speech">() notNull, conversationId: text (null for speech), chars: integer (null for sessions), at: timestamptz notNull defaultNow })`, with indexes on `(device, at)` and on `conversation_id`. Then `pnpm db:generate`.
 
-This is the only task in this plan that changes the schema. If another plan's migration merges first, the controller deletes this task's generated files and runs `pnpm db:generate` again on the merged schema, so migration numbers never collide.
+This is the only task in this plan that runs `pnpm db:generate`. Task 15's `clips` table, the `recordings` column on `consents` and the `clip_sha256` column on `entries` come in plan 03's Task 0 migration, so Task 15 adds none. If another plan's migration merges first, the controller deletes this task's generated files and runs `pnpm db:generate` again on the merged schema, so migration numbers never collide.
 
 - [ ] **Step 4: Run the checks**
 
@@ -602,8 +627,9 @@ What the sheet does:
 - It starts sessions with the route's `startProcedureIds`. After `onConnect` it sends the route's `context` with `sendContextualUpdate`, and one short "Context update:" line on each screen change.
 - `ctx.conversationId` is the route's `conversationId`, never the SDK's own id, because only the route's id passes `mintedFor`.
 - Every ending dispatches `ended` to the turns. A switch between modes (Task 8) dispatches `mode` instead.
-- The quiet end comes at `QUIET_END_S`, with the header's countdown from 10, and "2 मिनट बाकी" shows two minutes before the cap.
+- The quiet end comes at `QUIET_END_S`, with the header's countdown from 10, and "2 मिनट बचे" shows two minutes before the cap ("बाकी" is for money only).
 - Trace chips show one per `tool_call_id`, with words per tool name from `lib/i18n/agent/sheet.ts`. `navigate(path)` shrinks the sheet to the pill.
+- `showAnswer(card)` adds the card to the transcript under its caption, in both modes, through `components/agent/answer-card.tsx` (Task 2's stub until Task 9 fills it). An answer card never enters the turns, so it never opens for an answer.
 - The conversation's language comes from `language_detection`'s full result, at the field Task 1 found (or from `set_language`, if Task 1 said it's needed), and is passed as `ctx.lang`. In a language whose voice start failed in Task 1 (Odia, say), Talk opens chat.
 - The Busy ending matches the close code and reason Task 1 recorded.
 
@@ -689,7 +715,7 @@ git add lib/agent/card-tools.ts lib/agent/card-tools.test.ts lib/agent/items.ts 
 git commit -m "agent: prepare_entry, answer_card and the read-back, end to end"
 ```
 
-### Task 8: Chat, with the speaker button (1 h, 0 voice minutes)
+### Task 8: Chat, the speaker button and the noisy-site chip (1.25 h, 0 voice minutes)
 
 **Files:**
 - Create: `components/agent/composer.tsx`, `components/agent/stream-text.tsx`, `components/agent/speaker-button.tsx`, `lib/agent/chat-store.ts`, `lib/agent/chat-store.test.ts`, `lib/agent/suggestions.ts`, `lib/agent/suggestions.test.ts`, `lib/i18n/agent/chat.ts`.
@@ -697,14 +723,16 @@ git commit -m "agent: prepare_entry, answer_card and the read-back, end to end"
 
 **Interfaces:**
 - Consumes: Task 4's route with `mode: "chat"`, `speak` from `lib/speak.ts`, Task 5's `mode` event.
-- Produces: `handoffLine(turns: Array<{ role: "worker" | "agent"; text: string }>, open: AgentCard | null): string` (the last six turns and the open card, as one "Context update:" line), `keepToday(messages: StoredMessage[], now: Date): StoredMessage[]` (drops anything before today's IST date), and `suggestionsFor(screen: string, lang: Lang): [string, string, string]`.
+- Produces: `handoffLine(turns: Array<{ role: "worker" | "agent"; text: string }>, open: AgentCard | null): string` (the last six turns and the open card, as one "Context update:" line), `keepToday(messages: StoredMessage[], now: Date): StoredMessage[]` (drops anything before today's IST date), `suggestionsFor(screen: string, lang: Lang): [string, string, string]`, and `noisyChip(slot: Slot | null, mode: Mode): { label: MessageKey; action: { type: "switch"; to: "chat" } } | null`.
+
+The noisy-site chip (spec §7.6) is for a worker whose answers a loud site keeps swallowing. `noisyChip` returns the chip in voice only, for the current card, once `slot.reopens >= MAX_REOPENS`, or once the card is `tap_only` with words in `heard`, which is how the 8-second limit leaves it. A kind that is tap-only from `TAP_ONLY_KINDS` gets no chip, because its `heard` stays empty, and a saved or gone card gets none. The sheet shows it as one 64 px chip under the card, "आसपास शोर है? लिखकर बताइए" (`agentChatNoisy`: "Noisy here? Type it instead"; in Tamil "சுற்றிலும் சத்தமா? எழுதிச் சொல்லுங்கள்", a draft for the Tamil check). A tap does the mode switch below, so the same card stays open and the next typed words answer it. The chip's label is never sent to the agent, and it never counts as an answer.
 
 Chat starts with the signed URL and `overrides: { conversation: { textOnly: true } }`. Replies grow a word at a time, split with `Intl.Segmenter` by word so conjuncts stay whole. Every agent message gets a speaker button that reads it aloud with `speak` in the conversation's language, the phone's own voice, so it spends no credits. When `speak` fails, the button shows the line from `lib/i18n/agent/chat.ts` that the phone can't read this language aloud. A failed message can be retried. A tapped suggestion chip goes in through `sendUserMessage`, and its echo in the user message events is never dispatched as `user_words`. Switching modes ends one session, starts the other, dispatches `mode` to the turns (never `ended`), and sends `handoffLine`.
 
 - [ ] **Step 1: Write the failing tests**
 
 - `lib/agent/chat-store.test.ts`: `handoffLine keeps the last six turns and names the open card's id`; `keepToday drops yesterday's IST messages at 00:01 IST`.
-- `lib/agent/suggestions.test.ts`: `three suggestions for each screen, none of them a yes`.
+- `lib/agent/suggestions.test.ts`: `three suggestions for each screen, none of them a yes`; `the noisy-site chip shows after two re-reads, in voice only` (a slot with `reopens` 2 and state `open` gives the chip in voice and null in chat); `the noisy-site chip shows when words time out to tap only` (state `tap_only` with one `heard` item gives the chip); `no noisy-site chip for a tap-only kind or a saved card` (state `tap_only` with `heard` empty gives null, and so does state `saved`); `the noisy-site chip's action is a switch to chat, never a message` (its `action` deep-equals `{ type: "switch", to: "chat" }`).
 
 - [ ] **Step 2: Run them**
 
@@ -714,48 +742,73 @@ Run: `node --test lib/agent/chat-store.test.ts lib/agent/suggestions.test.ts`. E
 
 - [ ] **Step 4: Run the tests, then the beat in chat** (text only, once Tasks 3, 4 and 7 are in)
 
-Type `M1`, answer "haan ji, sahi hai", tap the speaker on the reply, then switch to Talk while a fresh card is open and type nothing. Expected: the tests PASS, the card saves, the reply is read aloud, and the open card is still open after the switch.
+Type `M1`, answer "haan ji, sahi hai", tap the speaker on the reply, then switch to Talk while a fresh card is open and type nothing. Expected: the tests PASS, the card saves, the reply is read aloud, and the open card is still open after the switch. The noisy-site chip's tap runs the same switch, so this check covers it with no voice minutes.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add components/agent/composer.tsx components/agent/stream-text.tsx components/agent/speaker-button.tsx lib/agent/chat-store.ts lib/agent/chat-store.test.ts lib/agent/suggestions.ts lib/agent/suggestions.test.ts lib/i18n/agent/chat.ts components/agent/agent-sheet.tsx components/agent/use-agent.ts
-git commit -m "agent: chat mode and the speaker button"
+git commit -m "agent: chat mode, the speaker button and the noisy-site chip"
 ```
 
-### Task 9: The 0:55 tool: the balance, then Sharma ji's screen (1 h, 1 voice minute)
+### Task 9: The 0:55 tool: the balance card, then Sharma ji's screen (2 h, 1 voice minute)
+
+The answer cards for the Look tools (B23) are built here, because the balance card is what the 0:55 beat shows.
 
 **Files:**
-- Create: `app/api/tools/get_balance/route.ts`, `app/api/tools/find_entries/route.ts`, `app/api/tools/count_days/route.ts`, `lib/agent/say/balance.ts`, `lib/agent/say/balance.test.ts`, `lib/i18n/agent/look.ts`.
-- Modify: `components/agent/tools/look.ts` (Task 2's stub). Shared: none.
+- Create: `app/api/tools/get_balance/route.ts`, `app/api/tools/find_entries/route.ts`, `app/api/tools/count_days/route.ts`, `lib/agent/say/balance.ts`, `lib/agent/say/balance.test.ts`, `lib/agent/say/answers.ts`, `lib/agent/say/answers.test.ts`, `lib/agent/hold.ts`, `lib/agent/hold.test.ts`, `lib/i18n/agent/look.ts`.
+- Modify: `components/agent/tools/look.ts` and `components/agent/answer-card.tsx` (Task 2's stubs). Shared: `components/agent/use-agent.ts` (Task 6's), three lines: `showAnswer` marks the turn, `ctx.navigate` goes through the hold, and the turn's end lets it go. Shared: `lib/engine/projections.ts`, only if Phase 1 Task 12 left the employer screen's "यह कैसे बना" lines inside the page; they move there as `breakdownLines`, so the card and the screen show the same lines.
 - Depends on Phase 1 Tasks 11 and 12 for `/log`, `/employers`, `/employer/[id]` and `/board`. The `count_days` route needs plan 03's Task 5: if that hasn't merged, leave the route out, let the handler answer the strings file's "not yet" line, and add the route in a short follow-up once Task 5 is in.
 
 **Interfaces:**
 - Consumes: Phase 1's `balances`; Task 2's `settlementOf` and `openReview`; plan 03's `countDays(view, today, lang)` for `count_days`.
-- Produces: `balanceSay(view: RecordView, employerId: string | null, now: Date, lang: Lang): { say: string; owedPaise: number; paidPaise: number; days: number; ratePaise: number | null; lastPayment: string | null }`, from Phase 1's `balances`, with every amount spoken in words; and `screenPath(screen: string, id?: string, filter?: string): string | null`, which maps `open_screen`'s enum to Phase 1's routes and to the paths in the Contracts section: `board_pack` to `/board/pack`, `declaration_review` to `/board/pack/declaration`, `documents` to `/documents`, `document` to `/documents/<id>` and `privacy` to `/privacy`.
+- Produces: `balanceSay(view: RecordView, employerId: string | null, now: Date, lang: Lang): { say: string; owedPaise: number; paidPaise: number; days: number; ratePaise: number | null; lastPayment: string | null }`, from Phase 1's `balances`, with every amount spoken in words; `navigationHold(go: (path: string) => void): { answerShown(): void; navigate(path: string): void; turnEnded(): void }` in `lib/agent/hold.ts`, pure; and `screenPath(screen: string, id?: string, filter?: string): string | null`, which maps `open_screen`'s enum to Phase 1's routes and to the paths in the Contracts section: `board_pack` to `/board/pack`, `declaration_review` to `/board/pack/declaration`, `documents` to `/documents`, `document` to `/documents/<id>` and `privacy` to `/privacy`.
 
 Each tool route is a POST that follows S1 (it only reads, but it sits behind the same origin and body rules) and returns `{ say, ...fields }`, with record text only in labelled fields (S17). `get_balance` with `settled_claim: true` adds `settlement: settlementOf(...)`, which is null until Task 10. `count_days` returns `countDays`'s counts and its `say`. `open_screen` calls `ctx.navigate(screenPath(...))` and returns `{ opened, say }` with a one-line code-written summary; for `declaration_review` it returns `openReview(ctx)` instead.
+
+The answer cards, in `lib/agent/say/answers.ts`: `balanceCard(view: RecordView, employerId: string | null, now: Date, lang: Lang): AnswerCard | null`, `countCard(counts: DayCounts, lang: Lang): AnswerCard` (with plan 03's `countDays` result) and `entriesCard(entries: Entry[], lang: Lang): AnswerCard`. The route returns the card beside the `say`. The handler passes it to `ctx.showAnswer` and returns only the `say` and the counts to the agent, so receipts and rows stay on the phone. What each card holds:
+- **Balance.** What's owed in large type ("₹3,700 बाकी"), rolled with plan 03's copied `animated-number`. Then one line per rate ("6 दिन × ₹700 = ₹4,200") from `breakdownLines`, what's been paid, and the last payment ("आख़िरी पैसा: बुध, ₹500 एडवांस"). "यह कैसे बना ›" is a native `<details>` that lists each entry behind the numbers with its date, amount and receipt code.
+- **Count.** The count against what's needed, in a ring drawn as an SVG circle that turns to its value by rotation. Under it "84 / 90 दिन" and "6 दिन और", and the renewal date only when `countDays` gives one (the rule isn't sourced yet). For the gig pack, one row per platform against its threshold.
+- **Entries.** Up to 10 of Phase 1's `LedgerRow`, newest first, each a link to `/log?entry=<seq>`.
+- **Receipts.** Every number cites the entries it comes from. The receipt row shows the first two codes, each a link to `/log?entry=<seq>`, and "+N", which opens `/log?employer=<id>`.
+- **Tag and speaker.** Each card is tagged with plan 03's `printTagRecord` ("आपके रिकॉर्ड से"). A speaker button reads `card.say` with `speak` in the card's language, and shows Task 8's line when the phone can't.
+- **Chips.** At most three, 64 px tall and 8 px apart, each a path to a screen. Tapping one navigates and sends nothing to the agent. Balance: the employer's name to `/employer/<id>`, "हिसाब पूरा हुआ?" to `/employer/<id>?check=settlement`, and "लॉग में देखें" to `/log?employer=<id>`. Board count: "बोर्ड" to `/board` and "बोर्ड का पैक" to `/board/pack`. Week or month count: "लॉग" to `/log`. Entries: "सब देखें" to `/log` with the same filter.
+- **Motion.** The card fades and rises under its caption, the amount rolls and the ring turns. Under reduced motion it appears at once with the ring at its value.
+
+After `get_balance` the agent opens the employer's screen without asking, and after `find_entries` the Log with the same filter, as spec §7.3 says and Task 13's `money_questions` tells it. `open_screen` returns `{ opened, say }` at once, and only the navigation waits. `navigationHold` keeps the path when an answer card was shown earlier in the same agent turn, and lets it go when that turn ends: at the change to listening in voice, and at the reply's last text in chat. So the card stays in view while its `say` is read. Then the sheet shrinks to the pill, and a tap on the pill brings the card back. In chat the card goes as soon as the reply lands. Task 10's settlement panel opens the same way, once the gap is said (my call, so the 0:55 beat still shows the card).
 
 - [ ] **Step 1: Write the failing tests**
 
 `lib/agent/say/balance.test.ts`: `Sharma ji's balance says the owed amount in words and matches the employer screen` (₹3,700 from Phase 1's seed); `all employers' balance sums them`; `screenPath maps employer with an id to /employer/<id>`; `screenPath maps the settlement filter to /employer/<id>?check=settlement` (Task 10's panel opens on it); `screenPath maps board_pack to /board/pack and declaration_review to /board/pack/declaration`; `an unknown screen gives null`.
 
+`lib/agent/say/answers.test.ts`, on Phase 1's seeded Ramesh:
+- `Sharma ji's balance card shows ₹3,700 owed and its lines add up`: `owed` is "₹3,700", and the rupees in `lines` minus `paid` come to 3,700.
+- `every number on the balance card cites its entries`: `receipts` holds one receipt per work and payment entry for Sharma ji, each `code` 8 hex characters equal to that entry's hash prefix, and `how` lists the same entries.
+- `the count card for Ramesh shows 84 of 90, "6 दिन और", and no renewal date while the rule is unsourced`.
+- `the entries card holds at most 10 rows, newest first, each with its receipt`.
+- `every chip is a path to a known screen, at most three per card`: each `path` starts with `/employer/`, `/log` or `/board`, and no chip carries text for the agent.
+- `no card's words break §6.7`: `bannedIn` is null for every string on every card, and "बाकी" appears only in the balance card's `owed`.
+
+`lib/agent/hold.test.ts`: `a path waits for the turn's end only after an answer card in that turn`: with no card, `navigate` calls `go` at once; after `answerShown`, `go` isn't called until `turnEnded`, which calls it once with the last path; the next turn starts clear.
+
 - [ ] **Step 2: Run them**
 
-Run: `node --test lib/agent/say/balance.test.ts`. Expected: FAIL.
+Run: `node --test lib/agent/say/balance.test.ts lib/agent/say/answers.test.ts lib/agent/hold.test.ts`. Expected: FAIL.
 
 - [ ] **Step 3: Implement the routes and the handlers**
 
 - [ ] **Step 4: Run the tests, then the beat by voice** (about a minute, once Tasks 3, 4 and 6 are in)
 
-Say "Sharma ji pe kitna baaki?". Expected: the tests PASS; the agent says the code's line, and Sharma ji's screen opens with the pill above the dock.
+Say "Sharma ji pe kitna baaki?". Expected: the tests PASS; the agent says the code's line while the balance card shows under the caption with "₹3,700 बाकी", and when it finishes, Sharma ji's screen opens with the pill above the dock. A tap on the pill brings the card back, and a tap on a receipt code opens that entry in `/log`. With reduced motion turned on in the phone's settings, the card appears without moving.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/api/tools/get_balance/route.ts app/api/tools/find_entries/route.ts app/api/tools/count_days/route.ts lib/agent/say/balance.ts lib/agent/say/balance.test.ts lib/i18n/agent/look.ts components/agent/tools/look.ts
-git commit -m "agent: the balance, find, count and open-screen tools"
+git add app/api/tools/get_balance/route.ts app/api/tools/find_entries/route.ts app/api/tools/count_days/route.ts lib/agent/say/balance.ts lib/agent/say/balance.test.ts lib/agent/say/answers.ts lib/agent/say/answers.test.ts lib/agent/hold.ts lib/agent/hold.test.ts lib/i18n/agent/look.ts components/agent/tools/look.ts components/agent/answer-card.tsx components/agent/use-agent.ts
+git commit -m "agent: the balance, find, count and open-screen tools, with their answer cards"
 ```
+
+Add `lib/engine/projections.ts` to the `git add` if `breakdownLines` moved there.
 
 Leave `app/api/tools/count_days/route.ts` out of the `git add` if plan 03's Task 5 wasn't in.
 
@@ -831,13 +884,15 @@ git commit -m "agent: first run's voice-led steps"
 
 Add the tap path's step file to the `git add` once its mount line is in.
 
-### Task 12: The tools for the 1:25 beat (1.5 h, 2 voice minutes)
+### Task 12: The tools for the 1:25 beat, the scheme card and the help card (2.25 h, 2 voice minutes)
+
+This task owns `check_scheme` for all three schemes and the answer cards for it and for `get_help` (B23), because the board's tools already run through its route.
 
 **Files:**
-- Create: `lib/agent/board-tools.ts`, `lib/agent/board-tools.test.ts`, `app/api/tools/board/[name]/route.ts`, `lib/i18n/agent/board.ts`.
+- Create: `lib/agent/board-tools.ts`, `lib/agent/board-tools.test.ts`, `app/api/tools/board/[name]/route.ts`, `lib/i18n/agent/board.ts`, `lib/engine/schemes.ts`, `lib/engine/schemes.test.ts`, `lib/agent/say/scheme.ts`, `lib/agent/say/scheme.test.ts`.
 - Modify: `components/agent/tools/board.ts` (Task 2's stub, including `openReview`), which wires `board-tools.ts` to the route; and `lib/agent/procedures/board-pack.ts` (Task 2's stub).
 - Modify (shared): `components/agent/confirmers.ts` (the kinds `form`, `declaration`, `consent` and `delete`).
-- Depends on Task 7, and on plan 03's Tasks 1, 2, 4, 5 and 7 for the functions below.
+- Depends on Task 7, and on plan 03's Tasks 1, 2, 4, 5 and 7 for the functions below. The help card needs plan 04's Task 5 (`helpHook`, `HELP`, `telHref`); until that merges, `get_help` keeps the "not yet" line and no card.
 
 **Interfaces:**
 - Consumes plan 03's functions by the names in its "Interfaces for Phase 2" table. None of them is a client module, so `app/api/tools/board/[name]/route.ts` calls them: a POST that follows S1, with the worker from `sessionWorker`.
@@ -845,12 +900,19 @@ Add the tap path's step file to the `git add` once its mount line is in.
   - The review, for `open_screen` with `declaration_review`: `readDeclarationReview(db, workerId, now, lang)`, whose `say` is the warning. The review card's hash is the review's hash.
   - `make_document`: `makeBoardDocument(db, workerId, { part }, { now, lang })`, and for the declaration, `makeDeclaration(db, workerId, { reviewHash, how: "words", said, warning, mode }, { now, lang })`.
   - `export_record` as print: `makeRecordDocument(db, workerId, { now, lang })`. `share_document`: `getDocument(db, workerId, id)`, text sending `model.share` and print opening `/documents/<id>?print=1`.
-  - `check_scheme` for the board: `countDays(view, today, lang)`.
+  - `check_scheme` for the board: `countDays(view, today, lang)`, with the age from `readAnswers`. For `eshram` and `pmsym`: `schemeConditions` below.
   - `prepare_consent`: `setConsent(db, workerId, { on: false, how: "words", said, mode, noticeHash, shown }, { now, config, lang })`. `prepare_delete`: `startDeletion(db, workerId, { how: "words", said, mode }, { now })`.
 - For the form and statement cards, the route first runs `checkAnswer` from `lib/engine/answer.ts` on the answer, as Phase 1's `confirm()` does, and passes the checked quote as `said`, never the model's paraphrase.
 - The confirm contract: the confirmers for `form`, `declaration`, `consent` and `delete` post `{ kind, cardId, hash, answer }` to the route as `confirm`, and get Phase 1's `confirm()` reply shape back, since Task 7's `answerCard` reads its 409 `unclear`. The route recomputes the hash on the server. Plan 03's refusals map like this: `not_checked` gives 409 `unclear`, `changed` and `notice_changed` give a fresh card, and every other reason gives a code-written `say`.
 - Produces, in `lib/agent/board-tools.ts`: one function per board tool, each `(params: unknown, ctx: ToolContext, post: (name: string, body: object) => Promise<Reply>) => Promise<Record<string, unknown>>` with Task 7's `Reply`, and `reviewOpen(ctx: ToolContext, post)`, which `openReview` calls.
-- Plan 03 doesn't cover `check_scheme` for `eshram` and `pmsym`, `get_help`, `call_number` with a help number, `prepare_setting`, or `export_record` as CSV. Each answers the strings file's "not yet" line until plan 04 (Help, Settings and CSV) or an owner for the two schemes names a function.
+- Plan 03 doesn't cover `call_number` with a help number, `prepare_setting`, or `export_record` as CSV. Each answers the strings file's "not yet" line until plan 04 (Help, Settings and CSV) names its function, and so does `get_help` until plan 04's Task 5 is in.
+- Produces, in `lib/engine/schemes.ts`, the e-Shram and PM-SYM conditions as data, each citing its line in `docs/research/domain-rules.md` §5: `type Mark = "met" | "not_met" | "unknown"` and `schemeConditions(scheme: "eshram" | "pmsym", facts: { age: number | null; lastMonthEarnedPaise: number | null }): { id: string; mark: Mark; value: string | null }[]`.
+  - e-Shram: age 16 or more; not a member of EPFO or ESIC; not an income-tax payer.
+  - PM-SYM: age 18 to 40; monthly income of ₹15,000 or less, set against the last full month's earnings in the record; not covered by NPS, ESIC or EPFO; not an income-tax payer.
+  - Daymark never asks about EPFO, ESIC, NPS or tax, so those stay `unknown`. With no date of birth, the age is `unknown`, and with no entries last month, so is the income.
+- Produces, in `lib/agent/say/scheme.ts`: `schemeCard(scheme, conditions, lang): AnswerCard` and `helpCard(hook, rows: HelpRow[], lang): AnswerCard`.
+  - The scheme card's title is the scheme's official name. Each condition shows its text, the record's value beside it ("उम्र 38", "पिछले महीने ₹18,200"), and its mark as a Phosphor icon with a word: हाँ, नहीं or पता नहीं. `end` is "CSC, बोर्ड या 14434 पर पक्का कर लें।". The `say` reads the conditions and values in words and ends on the same line. Neither says whether the worker meets the scheme as a whole, and neither says "eligible" or "पात्र". Its chips: "मदद के नंबर" to `/help`, and for the board "बोर्ड" to `/board` and "बोर्ड का पैक" to `/board/pack`.
+  - The help card is tagged "मदद की सूची से" (`tag: "help"`), since its numbers come from the help list. Each number has its label, what it does, and a 64 px "कॉल करें" button whose `tel` is `telHref(row.dial)`. A row with no `dial` stays off the card. Its chip: "मदद" to `/help`, which lists every row.
 
 Each handler posts once and returns the route's `say` and labelled fields. `reviewOpen` shows the Self Declaration review's card and returns `{ card_id, say }`, where `say` is the warning. The statement cards (`declaration`, `consent`, `delete`) take the same answer path as any card. The prompt and the procedure forbid the agent to say "मैंने जाँच लिया" or "हाँ, मिटाएँ" itself. `share_document` and `call_number` take ids only, never digits or a recipient from the model.
 
@@ -861,22 +923,35 @@ Each handler posts once and returns the route's `say` and labelled fields. `revi
 - `openReview shows the review card and returns its warning as the say`
 - `make_document for the declaration passes a refusal back as its say, with no document id`
 - `a tool plan 03 doesn't cover says the not-yet line and posts nothing`
+- `check_scheme shows the scheme card through showAnswer and returns only the say`
+
+`lib/engine/schemes.test.ts`:
+- `every condition cites its line in domain-rules.md §5`
+- `e-Shram at 38 marks the age met, and EPFO, ESIC and tax unknown`
+- `PM-SYM at 41 marks the age not met`
+- `PM-SYM with ₹18,200 earned last month marks the income not met and gives the figure`
+- `with no date of birth, every age condition is unknown`
+
+`lib/agent/say/scheme.test.ts`:
+- `the scheme card lists each condition with its mark and ends on the CSC, the board or 14434`
+- `no scheme card or say gives an overall verdict`: no string on the card or in its `say` matches `/पात्र|eligible|qualif|मिलेगा|मिलेगी|will get/i`, and `bannedIn` is null for each
+- `the help card's buttons are tel: links of digits and + only, and its tag is the help list's`
 
 - [ ] **Step 2: Run them**
 
-Run: `node --test lib/agent/board-tools.test.ts`. Expected: FAIL, module not found.
+Run: `node --test lib/agent/board-tools.test.ts lib/engine/schemes.test.ts lib/agent/say/scheme.test.ts`. Expected: FAIL, module not found.
 
 - [ ] **Step 3: Implement the route, the handlers and the procedure**
 
 - [ ] **Step 4: Run the tests, then the 1:25 beat by voice** (about 2 minutes)
 
-Holding the agent (see the Order section), sync, then say "Board ka form bhar do", answer the missing fields, say "Sharma ji sign nahi karenge", hear the review's warning, and say "मैंने सारे दिन देख लिए, सब सच हैं". Expected: the tests PASS; the copy sheet fills field by field, and the declaration is made only after that statement.
+Holding the agent (see the Order section), sync, then say "Board ka form bhar do", answer the missing fields, say "Sharma ji sign nahi karenge", hear the review's warning, and say "मैंने सारे दिन देख लिए, सब सच हैं". Expected: the tests PASS; the copy sheet fills field by field, and the declaration is made only after that statement. Then type "e-Shram ke liye kya chahiye?" in chat: the scheme card lists the three conditions with their marks and ends on the CSC, the board or 14434, with no voice minutes spent.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/agent/board-tools.ts lib/agent/board-tools.test.ts app/api/tools/board/[name]/route.ts lib/i18n/agent/board.ts components/agent/tools/board.ts lib/agent/procedures/board-pack.ts components/agent/confirmers.ts
-git commit -m "agent: board pack, declaration, documents, consent and delete tools on plan 03's functions"
+git add lib/agent/board-tools.ts lib/agent/board-tools.test.ts app/api/tools/board/[name]/route.ts lib/i18n/agent/board.ts lib/engine/schemes.ts lib/engine/schemes.test.ts lib/agent/say/scheme.ts lib/agent/say/scheme.test.ts components/agent/tools/board.ts lib/agent/procedures/board-pack.ts components/agent/confirmers.ts
+git commit -m "agent: board pack, declaration, documents, consent and delete tools, and the scheme and help cards"
 ```
 
 ### Task 13: The procedures and the remaining record tools (1 h, 0 voice minutes)
@@ -888,7 +963,7 @@ git commit -m "agent: board pack, declaration, documents, consent and delete too
 **Interfaces:**
 - Consumes: `cards.make` through Task 7's `CardsApi` shape; `PROCEDURES`.
 
-Each procedure is free-form, with a trigger, under 3,000 characters, written from §7.3. In a turn that calls a tool, every procedure puts the call before any words (Task 3's first-call rule). `START_PROCEDURES` preloads up to five that the demo uses: `money_questions`, `settlement`, `board_pack` and `first_conversation`. Log work stays in the prompt. `prepare_fix` and `prepare_remove` make Phase 1's fix and removal cards through `cards.make`. `prepare_employer` opens `/employers` with the add sheet filled in, and the worker taps save (my call: Phase 1's employer form saves without a card). If Task 1 found that a structured Say step speaks `{{card_say}}` word for word while the plain rule fell short in a mode, the read-back procedure becomes structured for that mode. Otherwise every procedure stays free-form.
+Each procedure is free-form, with a trigger, under 3,000 characters, written from §7.3. In a turn that calls a tool, every procedure puts the call before any words (Task 3's first-call rule). `START_PROCEDURES` preloads up to five that the demo uses: `money_questions`, `settlement`, `board_pack` and `first_conversation`. `money_questions` calls `open_screen` right after `get_balance` or `find_entries`, before any words, for the employer's screen or the Log with the same filter, and then reads the Look tool's `say`, not `open_screen`'s (spec §7.3). Task 9 holds the navigation until that `say` ends. Log work stays in the prompt. `prepare_fix` and `prepare_remove` make Phase 1's fix and removal cards through `cards.make`. `prepare_employer` opens `/employers` with the add sheet filled in, and the worker taps save (my call: Phase 1's employer form saves without a card). If Task 1 found that a structured Say step speaks `{{card_say}}` word for word while the plain rule fell short in a mode, the read-back procedure becomes structured for that mode. Otherwise every procedure stays free-form.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -959,6 +1034,81 @@ git commit -m "agent: the golden set as agent tests, plus the phone checks"
 
 Add `lib/agent/config.ts` to the `git add` if a failure changed `TAP_ONLY_KINDS`.
 
+### Task 15: B22, the worker's own recordings (2.5 h, 1 voice minute)
+
+This task is built only if Task 1's Step 7b passed. It lets a worker play back their own words about a day, and it puts each clip's hash into the entries it made (spec B22).
+
+**Files:**
+- Create: `components/agent/recorder.ts`, `components/agent/tools/recordings.ts`, `lib/record/clips.ts`, `lib/record/clips.test.ts`, `lib/engine/zip.ts`, `lib/engine/zip.test.ts`, `app/api/clips/route.ts`, `app/api/clips/[seq]/route.ts`, `app/api/clips/delete/route.ts`, `app/api/export/clips/route.ts`, `components/clip-player.tsx`, `components/recordings-panel.tsx`, `lib/i18n/agent/recordings.ts`, `e2e/recordings.spec.ts`.
+- Modify (shared):
+  - `lib/engine/hash.ts` and `lib/record/record.ts`: `confirm()` adds `clipSha256` to an entry's canonical and its column when its card has a clip, `cross()` deletes the card's clip, and `reopen()` moves the clip to the new card.
+  - `lib/record/read.ts`: `verifyChain` rebuilds each canonical from its columns, so it passes `clip_sha256` in when the column is set.
+  - `components/card-flow.tsx`: `cards.confirm` posts the card's held clip before it confirms. The tick and a yes by words both go through it, since `confirmers.entry` is `cards.confirm` (Task 2).
+  - `app/api/agent/session/route.ts` (Task 4's): one field, `recordings`, from `readRecordings`.
+  - `components/agent/use-agent.ts`: the recorder's start and stop on each worker turn, `holdClip` inside `showCard`, and `ctx.playClip`.
+  - `lib/agent/tools.ts`, `lib/agent/tools.test.ts` and `components/agent/handlers.ts`: `play_recording`'s declaration, `playClip` on `ToolContext`, the count of 23, and one spread line.
+  - `components/entry-sheet.tsx` (one mount of `ClipPlayer`) and `app/privacy/page.tsx` (two mounts: the switch under the consent switch, the ZIP button under the exports).
+- No migration: the `clips` table, `consents.recordings` and `entries.clipSha256` come in plan 03's Task 0.
+
+**Interfaces:**
+- Consumes: plan 03 Task 0's `clips` table, `consents.recordings` and `entries.clipSha256`; plan 03 Task 7's `readRecordings` and `POST /api/consent`, which takes `{ on, noticeHash, recordings? }`; Phase 1's `confirm`, `cross`, `reopen`, `readRecord` and chain check; `sameOrigin` and `sessionWorker`.
+- Produces:
+  - In `components/agent/recorder.ts`: `startTurn(): void`, `endTurn(): void`, `holdClip(cardId: string): void` (gives the last finished turn's clip to that card), `takeClip(cardId: string): { blob: Blob; ms: number } | null` and `dropClip(cardId: string): void`.
+  - In `lib/record/clips.ts`: `putClip(db, workerId, cardId, bytes: Uint8Array, mime: string, ms: number): Promise<{ ok: true; sha256: string } | { ok: false; reason: "not_open" | "too_big" | "clips_full" | "bad_type" }>`, `clipFor(db, workerId, seq: number): Promise<{ mime: string; bytes: Uint8Array } | "deleted" | null>`, `deleteClips(db, workerId): Promise<number>` and `clipsUsage(db, workerId): Promise<{ bytes: number; count: number }>`.
+  - In `lib/engine/zip.ts`: `storedZip(files: { name: string; bytes: Uint8Array }[]): Uint8Array`, a ZIP with no compression and CRCs from `node:zlib`'s `crc32`, so nothing gets installed.
+  - `play_recording` with `entry_seq` (integer) and `timeoutS` 40, since a clip can run 30 seconds, and `ctx.playClip(seq: number): Promise<"played" | "none" | "deleted">`.
+
+What it does:
+- **Recording.** Only in voice, only when the session route answers `recordings: true` and the phone has `MediaRecorder`. The browser opens a second `getUserMedia` stream with the settings that passed Step 7b, records each worker turn at 24,000 bits a second from the change to listening until the change to speaking, and stops at 30 seconds. When `showCard` runs, `holdClip` gives the last finished turn's clip to that card, and a turn that makes no card is dropped at the next turn. The turn that answers a card isn't kept. Chat records nothing. If the second stream fails on some phone, the session goes on without recording, and the agent isn't told.
+- **Upload.** `cards.confirm` takes the card's clip and POSTs it raw to `/api/clips?card=<id>` before it confirms, so a crossed card's clip never leaves the phone. This route takes bytes, not JSON, so S1's `readJsonObject` step becomes a read capped at `MAX_CLIP_BYTES = 128 * 1024`, and a larger `content-length` is refused before anything is read. The type must be `audio/webm` or `audio/mp4`, and the card must be this worker's and open. The server computes the SHA-256 itself (S5). A failed upload never blocks the save: the entry saves without a clip.
+- **Caps** (S4). 30 seconds and 128 KB a clip, and `MAX_CLIP_BYTES_PER_WORKER = 4 * 1024 * 1024` a worker, so the ZIP stays under Vercel's 4.5 MB response limit. A clip past the worker's cap answers 413 `clips_full`, the entry saves without it, and Privacy says the space is full.
+- **The hash.** `confirm()` writes the clip's SHA-256 into every entry the card makes, as the canonical key `clipSha256` and in the `clip_sha256` column, set when the row is inserted, and only when there is a clip. An entry without one keeps exactly Phase 1's canonical. A clip deleted later leaves `clipSha256` in its entries, so the chain check, which reads the column, still passes.
+- **Playing.** `ClipPlayer({ seq })` on the entry sheet shows a 48 px "सुनें" button when the entry has a clip. It plays `GET /api/clips/<seq>`, which serves only this worker's clip with `cache-control: no-store`. When the entry's `clip_sha256` is set but its clip is gone, the sheet shows "रिकॉर्डिंग मिटा दी गई" instead. `play_recording` mutes the agent's mic, plays the clip through `ctx.playClip`, unmutes when it ends, and returns the `say` "रिकॉर्डिंग पूरी हुई।". With no clip its `say` is "इस एंट्री की कोई रिकॉर्डिंग नहीं है।", and for a deleted one "इस एंट्री की रिकॉर्डिंग मिटा दी गई है।".
+- **The ZIP.** `GET /api/export/clips` answers `application/zip` as `daymark-recordings-<date>.zip`: one file per clip, named `<entry date>_<receipt code>.webm` or `.m4a`, and a `SHA256SUMS` file in `sha256sum`'s format, so anyone can check the clips with `sha256sum -c`.
+- **The switch.** "मेरी आवाज़ की रिकॉर्डिंग रखें" sits under the consent switch, on by default, and posts `{ on: true, noticeHash, recordings }` to plan 03's consent route, with the page's current notice hash, and the route logs it like any consent change. While consent is off the switch is disabled, since nothing records then. Turning it off stops recording at once and asks "जो रिकॉर्डिंग रखी हैं, उन्हें भी मिटा दें?" with "मिटा दें" and "रहने दें". "मिटा दें" posts `/api/clips/delete`, and the entries keep their hashes. Under the switch, the space used reads like "1.2 MB / 4 MB".
+- **The notice.** Plan 03's Task 7 puts these two lines in `noticeRows` from the start, so the notice never changes version for them. If this task is cut, the controller takes them out.
+  - hi: "आप जो एंट्री बोलकर लिखवाते हैं, Daymark उसके साथ आपकी आवाज़ की रिकॉर्डिंग भी रखता है, ताकि आप उसे बाद में सुन सकें। इसे निजता में बंद कर सकते हैं।" and "रिकॉर्डिंग में आसपास के किसी और की आवाज़ भी आ सकती है।"
+  - en: "When you speak an entry, Daymark keeps a recording of your voice with it, so you can play it back later. You can turn this off in Privacy." and "A recording may also catch the voice of someone nearby."
+  - ta, a draft for the Tamil check: "நீங்கள் பேசிச் சொல்லும் பதிவுடன் உங்கள் குரலின் ஒலிப்பதிவையும் Daymark வைத்திருக்கும், அதைப் பின்னர் கேட்கலாம். இதைத் தனியுரிமையில் நிறுத்தலாம்." and "ஒலிப்பதிவில் அருகில் இருக்கும் வேறொருவரின் குரலும் பதிவாகலாம்."
+- Deleting the account deletes every clip through `workerId()`'s cascade.
+
+- [ ] **Step 1: Write the failing tests**
+
+`lib/record/clips.test.ts` (a fresh database, seeded Ramesh):
+- `an entry without a clip hashes exactly as before`: confirming a card with no clip gives the hash Phase 1's fixed hash test expects for that canonical.
+- `a clip's SHA-256 is in the hash of every entry its card makes`: a clip on a two-item card, then `confirm`; both entries' canonicals hold `clipSha256` equal to the clip's SHA-256, and the chain checks.
+- `a deleted clip leaves the chain intact`: after `deleteClips`, the chain check passes and `clipFor` gives `"deleted"`.
+- `a clip for a saved card or another worker's card is refused`: `not_open` both times.
+- `a clip over 128 KB is refused, and so is one past the worker's 4 MB`: `too_big`, then `clips_full`.
+- `crossing a card deletes its clip, and reopening moves it to the new card`.
+- `deleting the worker deletes its clips`.
+
+`lib/engine/zip.test.ts`: `a stored ZIP reads back with its names, sizes and CRCs`, parsed in the test from the end-of-central-directory record; and `SHA256SUMS has one line per clip that matches its bytes`.
+
+`lib/agent/tools.test.ts`: `every tool name is unique, and there are 23`.
+
+`e2e/recordings.spec.ts`, with a small webm fixture posted to `/api/clips` for a card made through `/api/cards`, then confirmed:
+- `the entry sheet plays a kept clip, and says so once it's deleted`: `/log?entry=<seq>` shows "सुनें"; after "मिटा दें" on Privacy, the sheet shows "रिकॉर्डिंग मिटा दी गई".
+- `the ZIP holds the clip and a SHA256SUMS line that matches it`.
+- `turning the switch off asks to delete the kept clips`.
+
+- [ ] **Step 2: Run them**
+
+Run: `node --test lib/record/clips.test.ts lib/engine/zip.test.ts lib/agent/tools.test.ts`, then `pnpm e2e e2e/recordings.spec.ts`. Expected: FAIL.
+
+- [ ] **Step 3: Implement the recorder, the routes, the player, the panel and the tool**
+
+- [ ] **Step 4: Run the tests, then one check by voice** (about a minute, holding the agent)
+
+Say `M1` and answer "haan ji, sahi hai". Open the new entry from Log and tap "सुनें", then ask "Sharma ji wali aaj ki entry ki recording sunao". Expected: the tests PASS; the entry sheet plays the worker's own words, and `play_recording` plays them with the agent silent until the clip ends.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add components/agent/recorder.ts components/agent/tools/recordings.ts lib/record/clips.ts lib/record/clips.test.ts lib/engine/zip.ts lib/engine/zip.test.ts app/api/clips app/api/export/clips components/clip-player.tsx components/recordings-panel.tsx lib/i18n/agent/recordings.ts e2e/recordings.spec.ts lib/engine/hash.ts lib/record/record.ts lib/record/read.ts components/card-flow.tsx components/agent/use-agent.ts app/api/agent/session/route.ts lib/agent/tools.ts lib/agent/tools.test.ts components/agent/handlers.ts components/entry-sheet.tsx app/privacy/page.tsx
+git commit -m "agent: the worker's own recordings, hashed into their entries, with the player, the tool and the ZIP"
+```
+
 ---
 
 ## Contracts with other plans
@@ -967,12 +1117,13 @@ Add `lib/agent/config.ts` to the `git add` if a failure changed `TAP_ONLY_KINDS`
 - Task 12's `app/api/tools/board/[name]/route.ts` calls `readBoardPack`, `checkPackAnswer` and `setPackAnswers` (plan 03's Task 2), `readDeclarationReview` and `makeDeclaration` (Task 4), `makeBoardDocument` (Tasks 2 and 3), `makeRecordDocument` and `getDocument` (Tasks 0 and 1), and `setConsent` with `on: false` and `how: "words"`, `startDeletion` and `stopDeletion` (Task 7). Task 9's `count_days` route calls `countDays(view, today, lang)` (Task 5).
 - The consent gate: Task 4's session route calls `readConsent(db, workerId)` from `lib/record/privacy.ts` (plan 03's Task 7). Consent is off by default, the demo workers included, so a worker with no row gets 403 `{ reason: "no_consent" }`, and Talk and Type open `/privacy` (Task 6). Until plan 03's Task 7 merges, Task 4's stand-in holds only `readConsent`, with the same behaviour, and plan 03's file replaces it.
 - Deleting conversations: Task 4's `deleteConversations(ids)` in `lib/agent/eleven.ts` is the hook `sweepDeletions(db, now, { deleteConversations })` takes. Whichever of Task 4 and plan 03's Task 7 merges second passes it at the sweep's two call sites, `instrumentation.ts` and `/api/cards/confirm`. `conversationIdsOf` reads entries and cards only, but a session that saved nothing leaves its id only in `agent_usage`, so it should read that table too. Flagged for plan 03; with `retention_days` at 0 the gap is small.
-- From plan 03's Task 0: `sessionWorker(db)` in `lib/session.ts`, `sameOrigin` in `lib/http.ts`, `speak(text, bcp47, onFail, onEnd?)` in `lib/speak.ts`, the `consents` table, and the strings registry. Asked of Task 0: create `lib/i18n/agent.ts`, which merges seven empty part files in `lib/i18n/agent/` (`sheet`, `cards`, `chat`, `look`, `settlement`, `first-run` and `board`), with its import and spread line in `lib/i18n.ts` and `agent` in `lib/i18n.test.ts`'s prefix list. If Task 0 merged without them, Task 6 adds them.
+- From plan 03's Task 0: `sessionWorker(db)` in `lib/session.ts`, `sameOrigin` in `lib/http.ts`, `speak(text, bcp47, onFail, onEnd?)` in `lib/speak.ts`, the `consents` table, and the strings registry. Asked of Task 0: create `lib/i18n/agent.ts`, which merges eight empty part files in `lib/i18n/agent/` (`sheet`, `cards`, `chat`, `look`, `settlement`, `first-run`, `board` and `recordings`), with its import and spread line in `lib/i18n.ts` and `agent` in `lib/i18n.test.ts`'s prefix list. If Task 0 merged without them, Task 6 adds them.
 - The paths `open_screen` opens: `/board/pack`, `/board/pack/declaration` (through `openReview`), `/documents`, `/documents/[id]` and `/privacy`. `/help`, `/settings` and `/about` are plan 04's.
-- Not covered by plan 03: `check_scheme` for e-Shram and PM-SYM, which has no owner yet, and `get_help`, `call_number` with a help number, `prepare_setting` and `export_record` as CSV, which wait for plan 04. Until then each answers a code-written "not yet" line (Task 12).
-- Migrations: Task 2 adds one table. Whichever plan merges second regenerates its migration, as Task 2 says.
+- Not covered by plan 03: `get_help`, `call_number` with a help number, `prepare_setting` and `export_record` as CSV, which wait for plan 04. Until then each answers a code-written "not yet" line (Task 12). `check_scheme` covers all three schemes in Task 12, with e-Shram's and PM-SYM's conditions as data in `lib/engine/schemes.ts`.
+- Migrations: Task 2 adds one table. Whichever plan merges second regenerates its migration, as Task 2 says. Task 15 adds none, because plan 03's Task 0 carries its `clips` table, the `recordings` column on `consents` and `clip_sha256` on `entries`.
+- Asked of plan 03's Task 7, for Task 15: `setConsent` and `POST /api/consent` take `recordings`, and `readRecordings` reads it, true by default once consent is given; and `noticeRows` holds Task 15's two notice lines from the start.
 
-**Plan 04.** Flagged for matching. `demoWeek(today: string): { monday: string; saturday: string }` in `lib/engine/dates.ts`: the Monday to Saturday that ends on the latest Saturday on or before `today`, an IST date as `YYYY-MM-DD`. Plan 04's seed leaves that week free, so the demo sentence works on any day. Task 4's `contextLine` gives the agent that week as one sentence, and the prompt (Task 3) says a past Monday to Saturday with no date means it. If Task 4 runs first, it writes `demoWeek` with a unit test and plan 04 reuses it. Plan 04 also owns Help, Settings and the CSV export: when it names their functions, Task 12's "not yet" tools (`get_help`, `call_number` with a help number, `prepare_setting`, `export_record` as CSV) call them through the same board route.
+**Plan 04.** Flagged for matching. `demoWeek(today: string): { monday: string; saturday: string }` in `lib/engine/dates.ts`: the Monday to Saturday that ends on the latest Saturday on or before `today`, an IST date as `YYYY-MM-DD`. Plan 04's seed leaves that week free, so the demo sentence works on any day. Task 4's `contextLine` gives the agent that week as one sentence, and the prompt (Task 3) says a past Monday to Saturday with no date means it. If Task 4 runs first, it writes `demoWeek` with a unit test and plan 04 reuses it. Plan 04 also owns Help, Settings and the CSV export: when it names their functions, Task 12's "not yet" tools (`get_help`, `call_number` with a help number, `prepare_setting`, `export_record` as CSV) call them through the same board route. The help card (Task 12) reads plan 04 Task 5's `helpHook`, `HELP` rows and `telHref`, and shows nothing until they exist.
 
 **First run's tap path** (its planner, for B1). Task 11 needs:
 - the worker row and a signed cookie in place before the consent switch's step ends;
