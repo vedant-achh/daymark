@@ -32,7 +32,7 @@ export function BalanceCard({ employer, tint, balance, marks, today, lang }:
   );
   return (
     <article className={settled ? "dm-card dm-card-paid" : "dm-card"} aria-labelledby={id}>
-      {settled ? <div className="dm-between">{name}<HandCoinsIcon className="dm-i dm-i-28 dm-i-paid" weight="bold" aria-hidden /></div> : name}
+      {settled ? <div className="dm-between">{name}<HandCoinsIcon className="dm-i dm-i-28 dm-i-paid" weight="fill" aria-hidden /></div> : name}
       {platform ? (
         <>
           <Figure paise={balance.earnedPaise} word={t(lang, "earned")} />

@@ -26,7 +26,9 @@
   .dm-home { display: flex; flex-direction: column; gap: var(--space-6); }
   .dm-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--signal-soft); }
   .dm-banner > .dm-btn { margin-inline-start: auto; }
-  .dm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 21px; padding: 2px var(--space-2); border-radius: 6px; background: var(--sunken); color: var(--ink); overflow-wrap: anywhere; }
+  /* A name to copy, such as a setting's. It stays in the body face, because <code> would otherwise get the monospace
+     from Tailwind's preflight. */
+  .dm-code { font-family: inherit; font-size: 14px; line-height: 21px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: var(--sunken); color: var(--ink); overflow-wrap: anywhere; }
 
   /* Icons: Phosphor, 24px chrome, 28 to 32px state glyphs. */
   .dm-i { width: 24px; height: 24px; fill: currentColor; flex: none; }
@@ -70,7 +72,8 @@
     .dm-dockbar { border-inline: 1px solid var(--hairline); border-start-start-radius: var(--radius-l); border-start-end-radius: var(--radius-l); }
   }
   /* Inside a drawer, which brings its own surface, corners and shadow. */
-  .dm-sheet-body { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-6) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom)); }  .dm-ringwrap { position: relative; width: 112px; height: 112px; display: grid; place-items: center; }
+  .dm-sheet-body { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-6) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom)); }
+  .dm-ringwrap { position: relative; width: 112px; height: 112px; display: grid; place-items: center; }
   .dm-ringwrap svg.dm-ring { position: absolute; inset: 0; width: 112px; height: 112px; transform: rotate(-90deg); }
   .dm-ring .track { stroke: var(--surface); }
   .dm-ring .done { stroke: var(--signal); }
@@ -111,7 +114,8 @@
   .dm-chip-plain { padding-inline: var(--space-6); }
 
   /* DayStrip: one mark per day, grouped by week */
-  /* A whole month is wider than a card at 360px, so its last week wraps rather than pushing the page sideways. */
+  /* At 360px a card's four weeks (288px) and the board line's month (at most 325px) each fit on one row. On a narrower
+     screen the last week wraps rather than pushing the page sideways. */
   .dm-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 10px var(--space-3); background: var(--sunken); border-radius: var(--radius-s); width: max-content; max-width: 100%; }
   .dm-week { display: flex; gap: 3px; }
   .dm-day { width: 6px; height: 28px; border-radius: 3px; background: var(--hairline); }

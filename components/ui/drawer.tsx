@@ -205,7 +205,7 @@ function DrawerDescription({
   return (
     <DrawerPrimitive.Description
       data-slot="drawer-description"
-      className={cn("text-sm text-balance text-ink-2", className)}
+      className={cn("body text-balance text-ink-2", className)}
       {...props}
     />
   )

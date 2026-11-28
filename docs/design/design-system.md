@@ -158,7 +158,7 @@ Phosphor Icons, `@phosphor-icons/react` 2.1.10 (MIT, about 1,500 icons, six weig
 | No, wrong | `XIcon` (bold) |
 | Filled from memory | `ClockCounterClockwiseIcon` |
 | Gap or mismatch | `WarningIcon` (fill) |
-| Money received | `HandCoinsIcon` |
+| Money received | `HandCoinsIcon` (fill) |
 | Waiting for network | `CloudSlashIcon` |
 | Weekly hisaab | `CalendarCheckIcon` |
 | Send to WhatsApp | `WhatsappLogoIcon` |

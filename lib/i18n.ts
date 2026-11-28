@@ -1,6 +1,8 @@
 import type { Lang, Work } from "./engine/types.ts";
 
-// The language a screen is written in. Tamil reads in English until its own strings arrive.
+// The language a screen is written in.
+// ponytail: Tamil screens read in English, because only Hindi and English have strings yet. Once the Tamil strings
+// arrive, add "ta" to ScreenLang with its own table here, and do the same for each language after it.
 export type ScreenLang = "hi" | "en";
 export const screenLang = (lang: Lang): ScreenLang => (lang === "hi" ? "hi" : "en");
 export const LOCALE = { hi: "hi-IN", en: "en-IN" } as const;

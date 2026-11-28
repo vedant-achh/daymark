@@ -37,7 +37,7 @@ export function LedgerRow({ row, employer, tint, today, lang }:
   const paid = row.body.kind === "payment";
   return (
     <li className={paid ? "dm-lrow dm-lrow-paid" : "dm-lrow"}>
-      {paid ? <HandCoinsIcon className="dm-i dm-i-28 dm-i-paid" weight="bold" aria-hidden /> : <Monogram name={employer.name} tint={tint} />}
+      {paid ? <HandCoinsIcon className="dm-i dm-i-28 dm-i-paid" weight="fill" aria-hidden /> : <Monogram name={employer.name} tint={tint} />}
       <div>
         <p className="body">{line}</p>
         <p className="dm-tag">{tag}</p>

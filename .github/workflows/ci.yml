@@ -59,6 +59,12 @@ jobs:
         run: curl -fsS http://localhost:3000/ | grep -q "रमेश"
       - name: Status says no key is set
         run: curl -fsS http://localhost:3000/api/status | grep -q '"elevenlabs":false'
+      - name: The test worker route answers 404 in production
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/test/worker \
+            -H 'Content-Type: application/json' -d '{"as":"ramesh"}')
+          echo "POST /api/test/worker answered $status"
+          test "$status" = 404
       - name: Smoke test against the container
         run: pnpm e2e e2e/smoke.spec.ts
         env:
