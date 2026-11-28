@@ -108,9 +108,12 @@ function SwitchIcon({
     return false;
   }, [position, isChecked]);
 
+  // initial={false}: the first render, the server HTML included, already has the icon's opacity, so only the current
+  // icon shows before motion loads.
   return (
     <m.div
       data-slot={`switch-${position}-icon`}
+      initial={false}
       animate={{ opacity: isShown ? 1 : 0 }}
       transition={transition}
       {...props}
