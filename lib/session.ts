@@ -34,11 +34,17 @@ async function signedWorker(db: Db, value: string): Promise<Worker | null> {
   return getWorker(db, id);
 }
 
+// The worker the signed cookie names, or null for a missing, bad or unknown cookie. It never falls back to the demo
+// worker.
+export async function sessionWorker(db: Db): Promise<Worker | null> {
+  const value = (await cookies()).get(WORKER_COOKIE.name)?.value;
+  return value === undefined ? null : signedWorker(db, value);
+}
+
 // The worker this request is for. A missing, bad or unknown cookie gives the ramesh demo worker. Cached per request,
 // so the layout and the page share one lookup.
 export const currentWorker = cache(async (db: Db): Promise<Worker> => {
-  const value = (await cookies()).get(WORKER_COOKIE.name)?.value;
-  const signed = value === undefined ? null : await signedWorker(db, value);
+  const signed = await sessionWorker(db);
   if (signed) return signed;
   const demo = await getWorker(db, "ramesh");
   if (!demo) throw new Error("currentWorker: the ramesh demo worker is missing");

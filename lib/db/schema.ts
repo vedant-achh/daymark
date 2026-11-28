@@ -1,10 +1,14 @@
 import { boolean, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { DocModel } from "../engine/document.ts";
 import type { Verb } from "../engine/readback.ts";
 import type { EmployerKind, EntryBody, Lang, PackId, Source } from "../engine/types.ts";
 import type { Draft } from "../engine/validate.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const workerId = () => uuid("worker_id").notNull().references(() => workers.id, { onDelete: "cascade" });
+const time = (name: string) => timestamp(name, { withTimezone: true, mode: "date" }).notNull();
+type How = "tap" | "words";
+type Mode = "tap" | "voice" | "chat";
 
 export const workers = pgTable("workers", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -69,4 +73,50 @@ export const entries = pgTable("entries", {
 export const appSettings = pgTable("app_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
+});
+
+// The board pack's answers, one row a field. Profile data, so a save replaces the value.
+export const packAnswers = pgTable("pack_answers", {
+  workerId: workerId(),
+  field: text("field").notNull(),
+  value: text("value").notNull(),
+  updatedAt: time("updated_at"),
+}, (t) => [primaryKey({ columns: [t.workerId, t.field] })]);
+
+// A document as it was made. Never changed after it's saved, only removed.
+export const documents = pgTable("documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  kind: text("kind").notNull(),
+  lang: text("lang").$type<Lang>().notNull(),
+  title: text("title").notNull(),
+  coversFrom: date("covers_from", { mode: "string" }),
+  coversTo: date("covers_to", { mode: "string" }),
+  lastReceipt: text("last_receipt"),
+  model: jsonb("model").$type<DocModel>().notNull(),
+  createdAt: createdAt(),
+});
+
+// Each change to the consent, appended. The latest row is the consent as it stands.
+export const consents = pgTable("consents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  on: boolean("on").notNull(),
+  noticeVersion: text("notice_version").notNull(),
+  noticeHash: text("notice_hash").notNull(),
+  how: text("how").$type<How>().notNull(),
+  said: text("said"),
+  mode: text("mode").$type<Mode>().notNull(),
+  shown: text("shown").$type<"checked" | "translated">().notNull(),
+  at: time("at"),
+});
+
+// An account waiting to be deleted. The worker's row goes at deleteAfter, and the cascade takes this row with it.
+export const deletions = pgTable("deletions", {
+  workerId: workerId().primaryKey(),
+  requestedAt: time("requested_at"),
+  deleteAfter: time("delete_after"),
+  how: text("how").$type<How>().notNull(),
+  said: text("said"),
+  mode: text("mode").$type<Mode>().notNull(),
 });

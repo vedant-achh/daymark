@@ -11,6 +11,7 @@ import type { Problem } from "@/lib/engine/validate";
 import { LOCALE, problemLine, screenLang, t } from "@/lib/i18n";
 import type * as record from "@/lib/record/record";
 import type { Card } from "@/lib/record/record";
+import { speak } from "@/lib/speak";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
 import { ReadbackCard } from "./readback-card";
 
@@ -57,16 +58,6 @@ const hasVoice = (bcp47: string) => {
   const language = bcp47.slice(0, 2);
   return "speechSynthesis" in window && speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(language));
 };
-function speak(text: string, bcp47: string, onFail: () => void) {
-  speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = bcp47;
-  // A cancel, from new words or the sheet closing, isn't a failure.
-  utterance.onerror = (event) => {
-    if (event.error !== "canceled" && event.error !== "interrupted") onFail();
-  };
-  speechSynthesis.speak(utterance);
-}
 
 // A card on its own sheet: its words, read aloud where the browser has a voice for them, the tick that saves it, the
 // cross, and बदलें. A save offers Undo for 8 seconds, and Undo brings the card back waiting for its tick. The flow stays
