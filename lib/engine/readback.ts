@@ -6,6 +6,8 @@ import { dayOfMonth, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
 import { numberWords, rupees, spokenRupees } from "./money.ts";
 import { inEffect } from "./projections.ts";
 import { digitsIn } from "./text.ts";
+import { fill, rb } from "./rb/index.ts";
+import type { ReadbackTemplates } from "./rb/types.ts";
 
 export type Verb = "write" | "change" | "remove";
 
@@ -170,22 +172,76 @@ function tamilPhrase({ body, dates, employer, remembered }: Phrase, s: Style): s
   }
 }
 
+// The 20 other languages: every line is one of the language's templates, filled. Its words are Claude's draft until a
+// native reader checks them. A figure that repeats on each day of a range is followed by the language's `daily`.
+function templated(t: ReadbackTemplates, line: Line, s: Style): string {
+  switch (line.kind) {
+    case "note":
+      return fill(t.note, { note: line.note });
+    case "reason":
+      return fill(t.reason, { reason: line.reason });
+    case "new_employer":
+      return fill(t.newEmployer, { name: line.name });
+    case "unusual":
+      return fill(t.unusual, { money: s.money(line.usualPaise) });
+    case "late":
+      return fill(line.change ? t.lateChange : t.lateWrite, { n: s.count(line.days) });
+    case "phrase": {
+      const said = templatedPhrase(t, line.phrase, s);
+      return line.label === "before" ? `${t.before} ${said}` : line.label === "now" ? `${t.now} ${said}` : said;
+    }
+  }
+}
+
+function templatedPhrase(t: ReadbackTemplates, { body, dates, employer, remembered }: Phrase, s: Style): string {
+  const days = dates.length;
+  const when = whenOf(dates, body.date, s);
+  const daily = (text: string) => (days > 1 ? `${text} ${t.daily}` : text);
+  switch (body.kind) {
+    case "work": {
+      const day = body.part === "full" ? t.fullDay : t.halfDay;
+      const whose = body.person === undefined ? "" : `${fill(t.workFor, { person: body.person })} `;
+      const part = `${whose}${days > 1 ? `${s.count(days)} ${day}` : day}`;
+      return [fill(t.work, { when, employer, part }),
+        ...(body.hours === undefined ? [] : [daily(fill(t.workHours, { h: s.hours(body.hours) }))]),
+        daily(s.money(body.ratePaise)), ...(remembered ? [t.workSame] : []),
+        ...(body.overtimePaise === undefined ? [] : [daily(fill(t.workOvertime, { money: s.money(body.overtimePaise) }))])].join(", ");
+    }
+    case "platform_day":
+      return [fill(t.platformDay, { when, employer, n: s.count(days) }),
+        ...(body.earnedPaise === undefined ? [] : [daily(fill(t.platformEarned, { money: s.money(body.earnedPaise) }))])].join(", ");
+    case "payment":
+      return fill(t.payment, { when, employer, money: s.money(body.amountPaise) });
+    case "advance":
+      return fill(t.advance, { when, employer, money: s.money(body.amountPaise) });
+    case "deduction":
+      return fill(t.deduction, { when, employer, money: s.money(body.amountPaise) });
+  }
+}
+
 // Each language's line writer, the mark that ends a line, and the question that ends the card.
+type Card = { line: (line: Line, s: Style) => string; stop: string; verbs: Record<Verb, string> };
 const LANGUAGE_OF_CARD = {
   hi: { line: hindi, stop: "।", verbs: { write: "लिख दूँ?", change: "बदल दूँ?", remove: "हटा दूँ?" } },
   en: { line: english, stop: ".", verbs: { write: "Shall I write it down?", change: "Shall I change it?", remove: "Shall I remove it?" } },
   ta: { line: tamil, stop: ".", verbs: { write: "எழுதட்டுமா?", change: "மாற்றட்டுமா?", remove: "நீக்கட்டுமா?" } },
-} satisfies Record<Words, { line: (line: Line, s: Style) => string; stop: string; verbs: Record<Verb, string> }>;
+} satisfies Record<Own, Card>;
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// A card reads in Hindi, Tamil or English. A language with no templates of its own reads in English.
-type Words = "hi" | "en" | "ta";
-const wordsFor = (lang: Lang): Words => (lang === "hi" || lang === "ta" ? lang : "en");
+// A card reads in Hindi, Tamil or English from code, or from a language's templates. A language with neither reads in English.
+type Own = "hi" | "en" | "ta";
+type Words = Own | "tpl";
+const ownWords = (lang: Lang): Own => (lang === "hi" || lang === "ta" ? lang : "en");
+export const wordsFor = (lang: Lang): Words => (rb[lang] ? "tpl" : ownWords(lang));
+const cardOf = (lang: Lang): Card => {
+  const t = rb[lang];
+  return t ? { line: (line, s) => templated(t, line, s), stop: t.end, verbs: t.verbs } : LANGUAGE_OF_CARD[ownWords(lang)];
+};
 
 // ponytail: hours are spoken digit by digit after the point, "चार दशमलव पाँच". Natural Hindi fractions
 // (साढ़े चार, सवा चार) wait for the Hindi speaker's check.
-const POINT: Record<Words, string> = { hi: "दशमलव", en: "point", ta: "புள்ளி" };
-function spokenDecimal(n: number, words: Words): string {
+const POINT: Record<Own, string> = { hi: "दशमलव", en: "point", ta: "புள்ளி" };
+function spokenDecimal(n: number, words: Own): string {
   const [whole, fraction = ""] = String(n).split(".");
   return [numberWords(Number(whole), words), ...(fraction ? [POINT[words]] : []),
     ...[...fraction].map((digit) => numberWords(Number(digit), words))].join(" ");
@@ -194,7 +250,19 @@ function spokenDecimal(n: number, words: Words): string {
 // Tamil money is spoken as its digits then "ரூபாய்", so money.ts keeps its own Tamil as it is.
 const tamilSpokenMoney = (paise: number) => `${rupees(paise).replace("₹", "")} ரூபாய்`;
 
-function style(words: Words, today: string, spoken: boolean): Style {
+function style(lang: Lang, today: string, spoken: boolean): Style {
+  const t = rb[lang];
+  if (t) {
+    // A templated language speaks figures as digits, and money as digits then its rupee word.
+    return {
+      money: spoken ? (paise) => `${rupees(paise).replace("₹", "")} ${t.rupee}` : rupees,
+      count: String,
+      hours: String,
+      when: (date) => whenPhrase(date, today, lang, spoken),
+      range: (from, to) => rangePhrase(from, to, lang, spoken),
+    };
+  }
+  const words = ownWords(lang);
   return {
     money: spoken ? (paise) => (words === "ta" ? tamilSpokenMoney(paise) : spokenRupees(paise, words)) : rupees,
     count: spoken ? (n) => numberWords(n, words) : String,
@@ -248,10 +316,10 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
   });
   const verb: Verb = draft.bodies[0]?.kind === "fix" ? "change" : draft.bodies[0]?.kind === "removal" ? "remove" : "write";
   for (const w of draft.warnings) if (w.code === "late") lines.push({ kind: "late", days: w.days, change: verb === "change" });
-  const words = wordsFor(lang);
-  const { line: lineText, stop, verbs } = LANGUAGE_OF_CARD[words];
-  const render = (s: Style, shown = lines) => [...shown.map((line) => `${lineText(line, s)}${stop}`), verbs[verb]].join(" ");
-  const written = style(words, today, false);
+  const render = (s: Style, card: Card, shown = lines) =>
+    [...shown.map((line) => `${card.line(line, s)}${card.stop}`), card.verbs[verb]].join(" ");
+  const card = cardOf(lang);
+  const written = style(lang, today, false);
   // The figures a yes may repeat: each one the text shows, the worker's own words included, and the day of the month
   // of every date, which "आज" or "2 days ago" doesn't show. The unusual warning's line is left out of the scan. It
   // stands in for a question of its own, and a reply that repeats the usual rate is answering that question. On a card
@@ -259,14 +327,19 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
   const days = lines.flatMap((line) => (line.kind === "phrase" ? line.phrase.dates.map(dayOfMonth) : []));
   const warned = draft.warnings.some((w) => w.code === "unusual_amount");
   const agreed = (line: Line) => line.kind !== "unusual" && !(warned && line.kind === "phrase" && line.label === "before");
-  const scanned = render(written, lines.filter(agreed));
-  return { text: render(written), say: render(style(words, today, true)), verb, numbers: [...new Set([...days, ...digitsIn(scanned)])] };
+  // A templated language's figures are scanned in English's words, so its numbers are English's for the same draft.
+  const scanned = wordsFor(lang) === "tpl"
+    ? render(style("en", today, false), cardOf("en"), lines.filter(agreed))
+    : render(written, card, lines.filter(agreed));
+  return { text: render(written, card), say: render(style(lang, today, true), card), verb, numbers: [...new Set([...days, ...digitsIn(scanned)])] };
 }
 
 // One body in the read-back's words, without the remembered note, warnings or the verb. The entry sheet shows it.
 export function sentence(body: BaseBody, view: RecordView, now: Date, lang: Lang): string {
   const words = wordsFor(lang);
   const said: Phrase = { body, dates: [body.date], employer: nameOf(view, body.employerId), remembered: false };
-  const s = style(words, todayIST(now), false);
+  const s = style(lang, todayIST(now), false);
+  const t = rb[lang];
+  if (t) return templatedPhrase(t, said, s);
   return words === "hi" ? hindiPhrase(said, s) : words === "ta" ? tamilPhrase(said, s) : capitalized(englishPhrase(said, s));
 }
