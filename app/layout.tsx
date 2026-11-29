@@ -26,6 +26,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Daymark",
   description: "Daymark keeps a record of your work and pay.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
