@@ -61,6 +61,13 @@ export const sessionWorker = cache(async (db: Db): Promise<Worker | null> => {
   return value === undefined ? null : signedWorker(db, value);
 });
 
+// Like sessionWorker, but null for a shared demo worker too (slug set), so a route that writes can't touch it. A visitor's
+// own copy has no slug and still counts.
+export const ownWorker = cache(async (db: Db): Promise<Worker | null> => {
+  const worker = await sessionWorker(db);
+  return worker && worker.slug === null ? worker : null;
+});
+
 // The worker this request is for. A missing, bad or unknown cookie gives the ramesh demo worker. Cached per request,
 // so the layout and the page share one lookup.
 export const currentWorker = cache(async (db: Db): Promise<Worker> => {

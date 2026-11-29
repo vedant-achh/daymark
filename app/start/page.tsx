@@ -21,9 +21,10 @@ function sampleOf(code: LangCode): string | null {
 // hashed, in it on the server. The step itself lives in the client component, which a language change leaves in place.
 export default async function Start({ searchParams }: { searchParams: Promise<{ lang?: string | string[] }> }): Promise<ReactElement> {
   await connection(); // the notice reads this copy's environment
-  // Someone with a record of their own has nothing to start.
+  // Someone with a finished record has nothing to start. A worker made at the consent step has no name yet, and is
+  // still part-way through, so the refresh after consent must not send them Home.
   const existing = await sessionWorker(await getDb());
-  if (existing && !existing.demo) redirect("/");
+  if (existing && !existing.demo && existing.name !== "") redirect("/");
   const { lang: asked } = await searchParams;
   const lang = (typeof asked === "string" ? languageOf(asked) : null)?.code ?? "hi";
   const config = noticeConfig(process.env);

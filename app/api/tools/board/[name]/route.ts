@@ -22,7 +22,7 @@ import { makeRecordDocument } from "@/lib/record/export";
 import { readBoardPack, setPackAnswers } from "@/lib/record/pack-answers";
 import { setConsent, startDeletion } from "@/lib/record/privacy";
 import { readRecord } from "@/lib/record/read";
-import { sessionWorker } from "@/lib/session";
+import { ownWorker, sessionWorker } from "@/lib/session";
 import { bounded } from "../../_look";
 
 type Ctx = { db: Db; worker: Worker; body: Record<string, unknown>; lang: Lang; now: Date };
@@ -35,6 +35,7 @@ const MAX_FIELDS = 20;
 const TOPICS: readonly HelpTopic[] = ["wages", "board", "eshram", "distress", "general"];
 const STATEMENTS: readonly StatementKind[] = ["form", "declaration", "consent", "delete"];
 const say = (ctx: Ctx, key: Parameters<typeof t>[1], vars?: Record<string, string | number>) => t(ctx.lang, key, vars);
+const WRITES = new Set(["confirm", "make_document", "export_record", "prepare_consent", "prepare_delete"]);
 const reply = (data: Record<string, unknown>, status = 200) => Response.json(data, { status });
 const refuse = (ctx: Ctx, key: Parameters<typeof t>[1], status = 200) => reply({ say: say(ctx, key) }, status);
 const badRequest = () => reply({ reason: "bad_request" }, 400);
@@ -274,7 +275,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ nam
   const body = await readJsonObject(request);
   if (!body) return badRequest();
   const db = await getDb();
-  const worker = await sessionWorker(db);
+  const worker = await (WRITES.has(name) ? ownWorker(db) : sessionWorker(db)); // the shared demo can read, not write
   if (!worker) return Response.json({ reason: "no_session", say: t("hi", "agentBoardNoSession") }, { status: 401 });
   const lang: Lang = (typeof body.lang === "string" ? languageOf(body.lang)?.code : undefined) ?? worker.lang;
   return action({ db, worker, body, lang, now: new Date() });

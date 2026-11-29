@@ -13,7 +13,7 @@ export const settlement: ProcedureDecl = {
 2. If its \`settlement\` is null, nothing is owed in the record. Say its \`say\` word for word and stop.
 3. Otherwise say \`settlement.askMissed\` word for word, once, and wait. Say no amount before the worker answers.
 4. If the worker names a payment they received, call \`prepare_entry\` with it as a payment: the amount, the day and the employer's id. Don't ask the question again, and don't open the screen.
-5. If the worker says nothing is missing, call \`open_screen\` with screen "employer", the employer's id and filter "settlement". After its result, say \`settlement.gap\` word for word. Then offer the hisaab card, and make it with \`make_document\` only when the worker says yes.
+5. If the worker says nothing is missing, call \`open_screen\` with screen "employer", the employer's id and filter "settlement". After its result, say \`settlement.gap\` word for word. Then tell the worker the hisaab button on that employer's screen makes the weekly account to send. You cannot make it yourself.
 
 The record decides, so never call the account settled or unsettled in your own words.
 

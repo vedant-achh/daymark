@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db/client";
 import { readJsonObject, sameOrigin } from "@/lib/http";
 import { FIRST_RUN_FIELDS, isFirstRunField } from "@/lib/first-run";
 import { type Accepted, setFirstRunField } from "@/lib/record/first-run";
-import { sessionWorker } from "@/lib/session";
+import { ownWorker } from "@/lib/session";
 
 const MAX_VALUE = 200;
 
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }
   const db = await getDb();
-  const worker = await sessionWorker(db); // a first run without its worker has nothing to save to
+  const worker = await ownWorker(db); // a first run without its worker has nothing to save to
   if (!worker) return Response.json({ reason: "no_session" }, { status: 401 });
   const reply = await setFirstRunField(db, worker, field, value, worker.lang, via, { now: new Date(), heard });
   return "problem" in reply ? Response.json(reply, { status: 422 }) : Response.json(reply);
