@@ -112,9 +112,10 @@ export const ta: Record<keyof typeof hi, Message> = {
 
 // A document's own strings, in the language of the page it's written for. A page's language isn't always the screen's
 // (a Tamil worker's screens read in English for now), so this reads the file's table for that language directly.
+// A language with no table here reads in English.
 const tables = { hi, en, ta };
 export function printText(lang: Lang, key: keyof typeof hi, vars: Record<string, string> = {}): string {
-  const message = tables[lang][key];
+  const message = tables[lang === "hi" || lang === "ta" ? lang : "en"][key];
   const template = typeof message === "string" ? message : message.other;
   return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => vars[name] ?? placeholder);
 }

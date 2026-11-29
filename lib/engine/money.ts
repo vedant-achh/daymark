@@ -1,3 +1,4 @@
+import { LOCALE } from "./languages.ts";
 import type { Lang } from "./types.ts";
 import { asciiDigits } from "./text.ts";
 
@@ -32,8 +33,9 @@ function below100(n: number, lang: "hi" | "en"): string {
   return n < 20 ? word(EN_ONES, n) : word(EN_TENS, Math.floor(n / 10)) + (n % 10 ? `-${word(EN_ONES, n % 10)}` : "");
 }
 
+// Words for hi and en only; every other language reads its numbers as digits.
 export function numberWords(n: number, lang: Lang): string {
-  if (lang === "ta") return String(n);
+  if (lang !== "hi" && lang !== "en") return String(n);
   const units = lang === "hi" ? HI_UNITS : EN_UNITS;
   if (n < 100) return below100(n, lang);
   const groups: [number, string][] = [
@@ -60,13 +62,13 @@ export function parseRupees(input: unknown): number | null {
 }
 
 export function rupees(paise: number): string {
-  const whole = new Intl.NumberFormat("en-IN").format(Math.floor(paise / 100));
+  const whole = new Intl.NumberFormat(LOCALE.en).format(Math.floor(paise / 100));
   const fraction = paise % 100;
   return `₹${whole}${fraction ? `.${String(fraction).padStart(2, "0")}` : ""}`;
 }
 
 export function spokenRupees(paise: number, lang: Lang): string {
-  if (lang === "ta") return rupees(paise);
+  if (lang !== "hi" && lang !== "en") return rupees(paise);
   const whole = Math.floor(paise / 100);
   const fraction = paise % 100;
   const one = (n: number, singular: string, plural: string) => `${numberWords(n, lang)} ${n === 1 ? singular : plural}`;

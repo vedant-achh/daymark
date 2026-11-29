@@ -2,11 +2,10 @@ import { printText } from "../i18n/print.ts";
 import { todayIST } from "./dates.ts";
 import { type DocBlock, type DocDraft, receiptOf } from "./document.ts";
 import { receiptCode } from "./hash.ts";
+import { LOCALE } from "./languages.ts";
 import { rupees } from "./money.ts";
 import { balances, dayPay, type InEffect, inEffect } from "./projections.ts";
 import type { BaseBody, Lang, RecordView } from "./types.ts";
-
-const LOCALE = { hi: "hi-IN", en: "en-IN", ta: "ta-IN" } as const;
 
 // "28 नवंबर 2026": the year stays, since a record can run past one.
 function dayLabel(date: string, lang: Lang, month: "long" | "short" = "long"): string {

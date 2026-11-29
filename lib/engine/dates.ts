@@ -1,9 +1,9 @@
+import { LOCALE } from "./languages.ts";
 import type { Lang } from "./types.ts";
 import { numberWords } from "./money.ts";
 
 const DAY_MS = 86_400_000;
 const IST_OFFSET_MS = 330 * 60_000;
-const LOCALE = { hi: "hi-IN", en: "en-IN", ta: "ta-IN" } as const;
 
 // Dates are "YYYY-MM-DD" and handled as UTC midnight, so no offset can move a day.
 const toMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
@@ -72,7 +72,7 @@ export function whenPhrase(date: string, today: string, lang: Lang, spoken: bool
   if (spoken && lang === "en" && ago === 2) return `${numberWords(2, "en")} days ago`;
   if (ago >= 0 && ago <= 2) return new Intl.RelativeTimeFormat(LOCALE[lang], { numeric: "auto" }).format(-ago, "day");
   const label = dateParts(date, lang)
-    .map((p) => (spoken && lang !== "ta" && p.type === "day" ? spokenDay(Number(p.value), lang) : p.value))
+    .map((p) => (spoken && (lang === "hi" || lang === "en") && p.type === "day" ? spokenDay(Number(p.value), lang) : p.value))
     .join("");
   return lang === "hi" ? `${label} को` : lang === "en" ? `on ${label}` : label;
 }

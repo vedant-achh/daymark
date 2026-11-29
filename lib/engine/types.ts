@@ -1,4 +1,6 @@
-export type Lang = "hi" | "en" | "ta";
+import type { LangCode } from "./languages.ts";
+
+export type Lang = LangCode;
 export type PackId = "construction" | "gig";
 export type EmployerKind = "construction" | "platform" | "other";
 export type Part = "full" | "half";

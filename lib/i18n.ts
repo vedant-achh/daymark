@@ -1,4 +1,4 @@
-import { type LangCode, languageOf } from "./engine/languages.ts";
+import { LOCALE, type LangCode } from "./engine/languages.ts";
 import type { Lang, Work } from "./engine/types.ts";
 import type { ProblemCode } from "./engine/validate.ts";
 import * as about from "./i18n/about.ts";
@@ -23,12 +23,12 @@ import * as sign from "./i18n/signers.ts";
 import * as start from "./i18n/start.ts";
 import * as st from "./i18n/states.ts";
 
-// The language a screen is written in.
-// ponytail: Tamil screens read in English, because only Hindi and English have strings yet. Once the Tamil strings
-// arrive, add "ta" to ScreenLang with its own table here, and do the same for each language after it.
-export type ScreenLang = "hi" | "en";
-export const screenLang = (lang: LangCode): ScreenLang => (lang === "hi" ? "hi" : "en");
-export const LOCALE = { hi: "hi-IN", en: "en-IN" } as const;
+// Each language's Intl locale (Latin digits), built from LANGUAGES in lib/engine/languages.ts.
+export { LOCALE };
+
+// The language a screen is written in: the worker's own once its table is complete, English until then.
+export type ScreenLang = Lang;
+export const screenLang = (lang: LangCode): ScreenLang => (lang === "hi" || lang === "en" || complete(lang) ? lang : "en");
 
 // A string that depends on a count has a form for each plural category, picked with Intl.PluralRules.
 export type Message = string | { one: string; other: string };
@@ -471,10 +471,30 @@ const tables = {
 // A language outside hi, en and ta keeps its table here, put there by registerStrings. A key it lacks reads in English.
 export type Batch = Partial<Record<MessageKey, Message>>;
 const registered = new Map<LangCode, Batch>();
+const completeness = new Map<LangCode, boolean>();
 export function registerStrings(lang: LangCode, table: Batch): void {
+  if (registered.get(lang) === table) return; // StringsProvider registers on every render
   registered.set(lang, table);
+  completeness.delete(lang);
 }
 export const registeredStrings = (lang: LangCode): Batch | null => registered.get(lang) ?? null;
+
+// Every key, read off the Hindi table, which has them all (the type says so).
+const MESSAGE_KEYS = Object.keys(tables.hi) as MessageKey[];
+
+const tableOf = (lang: LangCode): Batch | null =>
+  lang === "hi" ? tables.hi : lang === "en" ? tables.en : lang === "ta" ? tables.ta : registered.get(lang) ?? null;
+
+// True when a language has a string for every key, and so can show a whole screen without English in it.
+export function complete(lang: LangCode): boolean {
+  let done = completeness.get(lang);
+  if (done === undefined) {
+    const table = tableOf(lang);
+    done = table !== null && MESSAGE_KEYS.every((key) => table[key] !== undefined);
+    completeness.set(lang, done);
+  }
+  return done;
+}
 
 // Phase 1's own tables, apart from the feature files', for the tests that check every table.
 export const core = { hi, en, ta: coreTa };
@@ -483,8 +503,8 @@ export const core = { hi, en, ta: coreTa };
 export function t(lang: LangCode, key: MessageKey, vars: Record<string, string | number> = {}): string {
   const extra = registered.get(lang);
   const screen = screenLang(lang);
-  const message = extra?.[key] ?? (tables[screen] ?? tables.en)[key];
-  const locale = extra ? (languageOf(lang)?.intl ?? LOCALE[screen]) : LOCALE[screen];
+  const message = extra?.[key] ?? tableOf(screen)?.[key] ?? tables.en[key];
+  const locale = LOCALE[extra ? lang : screen];
   const template = typeof message === "string" ? message
     : new Intl.PluralRules(locale).select(Number(vars.count)) === "one" ? message.one : message.other;
   const numbers = new Intl.NumberFormat(locale);

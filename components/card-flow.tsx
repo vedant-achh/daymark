@@ -7,9 +7,10 @@ import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStor
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
 import type { Answer } from "@/lib/engine/answer";
+import { languageOf } from "@/lib/engine/languages";
 import type { Lang } from "@/lib/engine/types";
 import type { Problem } from "@/lib/engine/validate";
-import { LOCALE, problemLine, screenLang, t } from "@/lib/i18n";
+import { problemLine, screenLang, t } from "@/lib/i18n";
 import type * as record from "@/lib/record/record";
 import type { Card } from "@/lib/record/record";
 import { speak } from "@/lib/speak";
@@ -90,8 +91,8 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
   const undoing = useRef(false);
   const closedBy = useRef<Closed | null>(null);
   const toastId = useRef<string | null>(null);
-  // Phase 1 reads every card in Hindi or English, Tamil included, so it is spoken in the language it's written in.
-  const voiceLang = LOCALE[screenLang(lang)];
+  // A card is spoken in the language its screen is written in, which is English until the worker's own table is complete.
+  const voiceLang = languageOf(screenLang(lang))?.speech ?? "en-IN";
   const voice = useSyncExternalStore(subscribeVoices, () => hasVoice(voiceLang), () => false);
 
   // The card opens as it arrives, and closes with its toast when the flow goes.

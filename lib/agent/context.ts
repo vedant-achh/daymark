@@ -1,11 +1,11 @@
 import { demoWeek, dateLabel, todayIST } from "../engine/dates.ts";
+import { languageOf } from "../engine/languages.ts";
 import { rupees } from "../engine/money.ts";
 import { inEffect } from "../engine/projections.ts";
 import type { Employer, Lang, RecordView } from "../engine/types.ts";
 
 // en-IN puts a comma after the weekday; the sentence the agent is given has none.
 const english = (date: string) => dateLabel(date, "en").replace(",", "");
-const LANGUAGE = { hi: "Hindi", en: "English", ta: "Tamil" } as const;
 
 // The latest rate in effect for an employer: corrected days count at their corrected rate, removed days not at all.
 function rateOf(view: RecordView, employer: Employer): string {
@@ -25,7 +25,7 @@ export function contextLine(view: RecordView & { openCards?: readonly { id: stri
   const { worker } = view;
   return [
     "Context update:",
-    `Worker ${worker.name}, pack ${worker.pack}, state ${worker.state}, speaks ${LANGUAGE[lang]}.`,
+    `Worker ${worker.name}, pack ${worker.pack}, state ${worker.state}, speaks ${languageOf(lang)?.english ?? lang}.`,
     `Employers: ${employers || "none yet"}.`,
     `Today is ${english(today)} ${today.slice(0, 4)}.`,
     `A past Monday to Saturday with no date means ${english(week.monday)} to ${english(week.saturday)}.`,
