@@ -33,8 +33,19 @@ const statement = (kind: "form" | "declaration" | "consent" | "delete"): Confirm
   return reply;
 };
 
+// The first run's profile card. Its route answers in the card routes' shape, and a save is told to the window like any other.
+const confirmProfile: Confirmer = async (cardId, hash, answer) => {
+  const response = await fetch("/api/start/confirm", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ cardId, hash, answer }) }).catch(() => null);
+  if (response === null) return null;
+  const data: unknown = await response.json().catch(() => ({}));
+  if (response.status === 200) settle(cardId, "saved");
+  return { status: response.status, data: typeof data === "object" && data !== null ? data : {} } as Reply; // this app's own route
+};
+
 export const confirmers: Partial<Record<CardKind, Confirmer>> = {
   entry: cards.confirm,
+  profile: confirmProfile,
   form: statement("form"),
   declaration: statement("declaration"),
   consent: statement("consent"),

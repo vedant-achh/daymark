@@ -6,6 +6,7 @@ import { StringsProvider } from "@/components/strings-provider";
 import { getDb } from "@/lib/db/client";
 import { sessionWorker } from "@/lib/session";
 import { type LangCode, LANGUAGES, languageOf } from "@/lib/engine/languages";
+import { STATES, stateKey } from "@/lib/engine/setting";
 import { registeredStrings, screenLang, t } from "@/lib/i18n";
 import { noticeConfig, noticeContact, noticeHash, noticeRows } from "@/lib/privacy-notice";
 
@@ -40,6 +41,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
         }}
         // The language the strings are actually in, which is what the page's lang and the voice follow.
         shown={shown}
+        states={STATES.map((code) => ({ code, name: t(shown, stateKey(code)) }))}
       />
     </StringsProvider>
   );
