@@ -286,4 +286,7 @@ export const latn: Batch = {
   lkCodeTitle: "Record kholne ke liye code daliye",
   lkCodeGo: "Kholein",
   lkCodeChecking: "Jaanch raha hoon…",
+  // Home's weekly reminder (the calendar file's own text stays Devanagari)
+  remWeekly: "Har hafte ki yaad jodein",
+  remHint: "File kholne par aapke calendar mein jud jayegi.",
 };
