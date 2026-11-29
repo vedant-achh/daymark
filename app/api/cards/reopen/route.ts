@@ -1,14 +1,18 @@
 import { getDb } from "@/lib/db/client";
-import { readJsonObject } from "@/lib/http";
+import { readJsonObject, sameOrigin } from "@/lib/http";
 import { reopen } from "@/lib/record/record";
-import { currentWorker } from "@/lib/session";
+import { writer } from "@/lib/session";
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return Response.json({ reason: "cross_site" }, { status: 403 });
   const now = new Date();
-  const cardId = (await readJsonObject(request))?.cardId;
-  if (typeof cardId !== "string") return Response.json({ reason: "bad_request" }, { status: 400 });
+  const body = await readJsonObject(request);
+  const cardId = body?.cardId;
+  if (!body || typeof cardId !== "string") return Response.json({ reason: "bad_request" }, { status: 400 });
   const db = await getDb();
-  const worker = await currentWorker(db);
+  const made = await writer(db, body, { now });
+  if (!made.ok) return Response.json({ reason: made.reason }, { status: made.status });
+  const { worker } = made;
   const result = await reopen(db, worker.id, cardId, { now, lang: worker.lang });
   if (result.ok) return Response.json({ card: result.card });
   // A card the record now refuses comes back with its problems; one that isn't open comes back with its reason.
