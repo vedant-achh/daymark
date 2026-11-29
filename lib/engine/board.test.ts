@@ -13,10 +13,10 @@ const worked = (count: number): RecordView => ({
     entry(i + 1, { kind: "work", employerId: "e1", date: addDays(today, -i), part: "full", ratePaise: 70000 })),
 });
 
-test("boardLine: Home's line counts the board days left to 90, and says when the count is complete", () => {
+test("boardLine: Home's line is the plain count out of 90, with no left count and no done wording", () => {
   assert.equal(boardLine(worked(0), today), "हर लिखा हुआ दिन यहाँ गिना जाएगा।");
-  assert.equal(boardLine(worked(84), today), "बोर्ड: 84 / 90 दिन, 6 बाकी");
-  assert.equal(boardLine(worked(90), today), "बोर्ड: 90 / 90 दिन, गिनती पूरी");
+  assert.equal(boardLine(worked(84), today), "बोर्ड: 84 / 90 दिन");
+  assert.equal(boardLine(worked(90), today), "बोर्ड: 90 / 90 दिन");
 });
 
 test("boardLine: on the gig pack it counts platform days in this financial year", () => {

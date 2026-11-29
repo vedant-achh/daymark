@@ -8,7 +8,8 @@ import type { PackId, RecordView } from "./types.ts";
 // last 12 months on every other.
 export const countsPlatformDays = (pack: PackId): boolean => packs[pack].counter === "aggregator_days";
 
-// Home's line about the board: the count against what it asks for, or, before any day counts, that each one will.
+// Home's line about the board: the plain count against the 90 it asks for, or, before any day counts, that each one will.
+// No "left" count and no "complete" tick: it never says the worker meets the condition, only how many days are written.
 export function boardLine(view: RecordView, today: string): string {
   const { lang, pack } = view.worker;
   if (countsPlatformDays(pack)) {
@@ -17,7 +18,5 @@ export function boardLine(view: RecordView, today: string): string {
   }
   const { count } = boardDays(view, today);
   if (count === 0) return t(lang, "boardZero");
-  return count < BOARD_NEED
-    ? t(lang, "boardLeft", { count, need: BOARD_NEED, left: BOARD_NEED - count })
-    : t(lang, "boardDone", { count, need: BOARD_NEED });
+  return `${t(lang, "board")}: ${t(lang, "boardCount", { count, need: BOARD_NEED })}`;
 }

@@ -18,6 +18,8 @@ import type { Lang } from "@/lib/engine/types";
 import { languageOf } from "@/lib/engine/languages";
 import type { Card } from "@/lib/record/record";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
+import { preloadOrb } from "./bars";
+import { type Draft, draftOf } from "./draft";
 import { toolHandlers } from "./handlers";
 import { playReadback, stopReadback } from "./readback-player";
 
@@ -30,7 +32,9 @@ export type Row = { id: string; kind: "user" | "agent" | "card" | "answer"; text
   lang?: Lang; failed?: boolean;
   responseId?: string; answer?: AnswerCard;
   // A card row: the card, and how the record has since decided it (set by the window's daymark:card events).
-  card?: AgentCard; cardState?: "saved" | "crossed" | "undone" };
+  card?: AgentCard; cardState?: "saved" | "crossed" | "undone";
+  // A card row whose tool call has landed and whose card hasn't: it shows `draft` at once, and the card fills it in place.
+  pending?: boolean; draft?: Draft };
 // A card in the transcript, once for each card id.
 const cardRow = (card: AgentCard): Row => ({ id: `card-${card.id}`, kind: "card", text: card.text, card });
 // `after` is the row the chip came after, so the transcript can show it in time order, before the answer it produced.
@@ -155,6 +159,16 @@ export function useAgent(worker: Worker, workerMark: string) {
   const handoff = useRef("");
   const nextId = useRef(0);
   const [noisy, setNoisy] = useState(false);
+  // Voice turns that gave nothing, one after another: the worker's words came back empty, or the agent had to speak up
+  // again into a silent line. Two in a row offer typing. A turn with words clears it.
+  const emptyTurns = useRef(0);
+  const agentSpoke = useRef(false);
+  const [hushed, setHushed] = useState(false);
+  const [typeFocus, setTypeFocus] = useState(false);
+  const hear = useCallback((words: boolean) => {
+    emptyTurns.current = words ? 0 : emptyTurns.current + 1;
+    setHushed(emptyTurns.current >= 2);
+  }, []);
   // The chat is kept per worker, by the layout's mark, so a worker who takes over the browser never recalls another's chat.
   const memory = `daymark:agent-chat:${workerMark}`;
 
@@ -268,7 +282,7 @@ export function useAgent(worker: Worker, workerMark: string) {
   }, [controls, finish]);
 
   // ---- client tools: each declared tool runs its handler with this conversation's context -----------------------------
-  const contextFor = (conversationId: string): ToolContext => ({
+  const contextFor = (conversationId: string, draftId?: string): ToolContext => ({
     lang: lang.current,
     mode: modeRef.current,
     conversationId,
@@ -278,7 +292,13 @@ export function useAgent(worker: Worker, workerMark: string) {
     sleep,
     // The sheet shrinks to the pill, and the screen opens behind it, once the turn's answer card has had its say.
     navigate: (path) => hold().navigate(path),
-    showCard: (card) => setRows((all) => (all.some((r) => r.card?.id === card.id) ? all : [...all, cardRow(card)])),
+    // The card fills the row the call opened, in place, so what was already on screen stays and the rest fills in.
+    showCard: (card) => setRows((all) => {
+      const shown = all.some((r) => r.card?.id === card.id);
+      if (shown) return all.filter((r) => r.id !== draftId || !r.pending);
+      return all.some((r) => r.id === draftId && r.pending) ? all.map((r) => (r.id === draftId ? { ...cardRow(card), id: r.id } : r))
+        : [...all, cardRow(card)];
+    }),
     readBack,
     showAnswer: (card) => {
       hold().answerShown();
@@ -294,14 +314,20 @@ export function useAgent(worker: Worker, workerMark: string) {
       mark(Date.now());
       pendingRef.current = true;
       setChips((all) => [...all, { id: chip, tool, state: "run", after: lastRowId() }]);
+      // A card is coming. It takes its place now, with what the call already says, instead of after the record's answer.
+      const draftId = tool === "prepare_entry" ? `draft-${chip}` : undefined;
+      if (draftId) setRows((all) => [...all, { id: draftId, kind: "card", text: "", pending: true, draft: draftOf(params, lang.current) }]);
       try {
-        const result = await handler(params, contextFor(conversationId));
+        const result = await handler(params, contextFor(conversationId, draftId));
         setChips((all) => all.map((c) => (c.id === chip ? { ...c, state: "error" in result ? "other" : "done" } : c)));
         setThinkingSince(Date.now());
         return JSON.stringify(result);
       } catch {
         setChips((all) => all.map((c) => (c.id === chip ? { ...c, state: "other" } : c)));
         return JSON.stringify({ error: "failed" });
+      } finally {
+        // No card came (the record refused, or the call failed): the placeholder goes.
+        if (draftId) setRows((all) => all.filter((r) => r.id !== draftId || !r.pending));
       }
     }]));
 
@@ -363,6 +389,7 @@ export function useAgent(worker: Worker, workerMark: string) {
             echoes.current.splice(echo, 1);
             return;
           }
+          hear(m.message.trim().length >= 2);
           rememberMessage(memory, { role: "worker", text: m.message, at });
           mark(at);
           pendingRef.current = true;
@@ -415,6 +442,9 @@ export function useAgent(worker: Worker, workerMark: string) {
           speakingRef.current = false;
           const at = Date.now();
           dispatch({ type: "speech_end", at });
+          // The agent's own words into a silent line (not the first thing it says) count as a turn that gave nothing.
+          if (proactiveRef.current && agentSpoke.current) hear(false);
+          agentSpoke.current = true;
           hold().turnEnded(); // the change to listening: a screen the answer card held back opens now
           mark(activityAfterAgentSpeech({ now: at, lastActivity: activityRef.current, replyToWorker: !proactiveRef.current }));
           setSpeaking(false);
@@ -588,6 +618,10 @@ export function useAgent(worker: Worker, workerMark: string) {
       // Nothing was open.
     }
     last.current = r;
+    emptyTurns.current = 0;
+    agentSpoke.current = false;
+    setHushed(false);
+    setTypeFocus(false);
     want.current = true;
     guardrail.current = false;
     ticket.current = null;
@@ -596,6 +630,8 @@ export function useAgent(worker: Worker, workerMark: string) {
       dispatch({ type: "mode", mode: r.mode, fallback: READBACK_FALLBACK[r.mode], at: Date.now() });
     }
     modeRef.current = r.mode;
+    // The orb's chunk loads while the ticket and the connection are made, so it is ready when listening starts.
+    if (r.mode === "voice") preloadOrb();
     lang.current = worker.lang;
     setMode(r.mode);
     setEnding(null);
@@ -756,7 +792,26 @@ export function useAgent(worker: Worker, workerMark: string) {
     },
     typeInstead: () => switchMode("chat"),
     switchMode,
-    noisy: noisy && mode === "voice" && phase === "live",
+    noisy: (noisy || hushed) && mode === "voice" && phase === "live",
+    // The noisy-site chip: type instead, with the cursor in the box once the chat opens.
+    typeFocus,
+    typeNoisy: () => {
+      setTypeFocus(true);
+      switchMode("chat");
+      // begin() clears the flag as it starts, so it is raised again after.
+      setTimeout(() => setTypeFocus(true), 0);
+    },
+    // A "try saying" line. In chat it is typed and sent in this session. In voice the session switches to typing once and the
+    // line goes in when it connects, so a tap opens one session at most.
+    tryLine: (text: string) => {
+      const r = last.current;
+      if (!r) return;
+      if (r.mode === "chat") return send(text, false);
+      const id = `u${(nextId.current += 1)}`;
+      pendingSend.current = { text, answer: false, id };
+      switchMode("chat");
+      setRows((all) => [...all, { id, kind: "user", text }]);
+    },
     // A suggestion chip: its words go to the agent, and they never answer a card.
     pick: (text: string) => send(text, false),
     retry: (id: string) => {

@@ -27,7 +27,7 @@ Draft of 28 Nov 2026, built from the beats in the Round 2 spec, §10.1. Recordin
 
 **0:15 to 0:55 (40 s). One uncut take, with a timer on screen from the tap on the mic, so judges see the real wait.**
 
-**On screen:** Home with the board line "बोर्ड: 84 / 90 दिन, 6 बाकी". Ramesh taps the mic (बात करें). The agent sheet opens and listens, with the live transcript. The read-back card appears, and the agent says it. He answers. "सहेज लिया" shows with "वापस लें". The DayStrip fills, and the board line changes to "बोर्ड: 90 / 90 दिन, गिनती पूरी".
+**On screen:** Home with the board line "बोर्ड: 84 / 90 दिन". Ramesh taps the mic (बात करें). The agent sheet opens and listens, with the live transcript. The read-back card appears, and the agent says it. He answers. "सहेज लिया" shows with "वापस लें". The DayStrip fills, and the board line changes to "बोर्ड: 90 / 90 दिन". The line is a plain count with no "left" number and no tick.
 
 | Who | Spoken | English subtitle |
 |---|---|---|
@@ -36,7 +36,7 @@ Draft of 28 Nov 2026, built from the beats in the Round 2 spec, §10.1. Recordin
 | Ramesh | "Haan ji, sahi hai." | "Yes, that's right." |
 | On screen | "सहेज लिया" | "Saved." |
 
-**Check before recording.** 30 Nov is a Monday, so the agent should read "Somvar se Shanivaar" as 23 to 28 Nov. The seed fills Monday, Wednesday and Friday of the week before the one it runs in, with a ₹500 advance on that Saturday. A demo database seeded on 30 Nov therefore already holds 23, 25 and 27 Nov at Sharma ji's, and the record refuses those days as duplicates. A database seeded on 28 or 29 Nov, and not seeded again, leaves 23 to 28 Nov empty, so the line saves and the count goes from 84 to 90. Any copy seeded on 30 Nov itself, such as a new live-link visitor's, has the same problem. Rehearse the line once on the recording setup, and keep Ramesh's words as they are.
+**Check before recording.** 30 Nov is a Monday, so the agent should read "Somvar se Shanivaar" as 23 to 28 Nov. The seed places its history relative to the day it runs: it stops before the week that the sentence fills (the Monday to the latest Saturday on or before that day), so a database seeded on any day from 28 Nov leaves 23 to 28 Nov, and today, empty. A live-link visitor's copy keeps those dates and is made later, so it is free too. The line saves and the count goes from 84 to 90. Rehearse the line once on the recording setup, and keep Ramesh's words as they are.
 
 If one card can't carry the whole week (the spike in spec §11 decides), the week comes as two cards, the days and then the advance, each with its own yes.
 

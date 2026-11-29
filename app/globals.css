@@ -20,8 +20,11 @@
 :root {
   color-scheme: light;
 
-  --canvas: #f7f9fc; --surface: #fdfeff; --sunken: #edf0f4; --hairline: #dce0e5;
-  --ink: #121926; --ink-2: #484e5a; --ink-3: #848994;
+  /* Bright-sun contrast, measured on canvas, surface and sunken: ink-2 9:1 or more, ink-3 5.7:1 or more, the hairline and
+     the DayStrip's plain mark 3:1 or more against the surfaces they sit on. */
+  --canvas: #f7f9fc; --surface: #fdfeff; --sunken: #edf0f4; --hairline: #868c97; --mark-off: #7d838f;
+  --ink: #121926; --ink-2: #3a404c; --ink-3: #565d6d;
+  --day-w: 10px;
   --signal: #2f59df; --on-signal: #fafcfe; --signal-soft: #e5efff;
   --paid: #00736a; --paid-soft: #dff6f2; --gap: #c22826; --gap-soft: #ffeae7;
   --tint-1-bg: #caf1f0; --tint-1-fg: #005556;
@@ -62,8 +65,8 @@
 .dark {
   color-scheme: dark;
 
-  --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #30363f;
-  --ink: #f1f4f7; --ink-2: #acb1bc; --ink-3: #7b808a;
+  --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #646b78; --mark-off: #6a7280;
+  --ink: #f1f4f7; --ink-2: #c5cad3; --ink-3: #9ba1ad;
   --signal: #729afb; --on-signal: #090f1d; --signal-soft: #222d47;
   --paid: #5cd5c7; --paid-soft: #122f2b; --gap: #ed756a; --gap-soft: #3f221f;
   --tint-1-bg: #093b3b; --tint-1-fg: #a0e7e6;
@@ -80,8 +83,8 @@
   :root:not(.light) {
     color-scheme: dark;
 
-    --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #30363f;
-    --ink: #f1f4f7; --ink-2: #acb1bc; --ink-3: #7b808a;
+    --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #646b78; --mark-off: #6a7280;
+    --ink: #f1f4f7; --ink-2: #c5cad3; --ink-3: #9ba1ad;
     --signal: #729afb; --on-signal: #090f1d; --signal-soft: #222d47;
     --paid: #5cd5c7; --paid-soft: #122f2b; --gap: #ed756a; --gap-soft: #3f221f;
     --tint-1-bg: #093b3b; --tint-1-fg: #a0e7e6;

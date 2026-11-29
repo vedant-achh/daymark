@@ -11,18 +11,25 @@ import { Breakdown } from "@/components/breakdown";
 import { EmployerSheet, HandEntryButton } from "@/components/employer-sheet";
 import { Money } from "@/components/figures";
 import { HisaabButton } from "@/components/hisaab-button";
+import { HisaabStatus } from "@/components/hisaab-status";
 import { CoworkersPanel } from "@/components/coworkers-panel";
 import { BackButton } from "@/components/navigation";
 import { SettlementCheck } from "@/components/settlement-check";
+import { StuckSheet } from "@/components/stuck-sheet";
 import { settlementOf } from "@/lib/agent/say/settlement";
 import { getDb } from "@/lib/db/client";
 import { dateLabel } from "@/lib/engine/dates";
 import { rupees } from "@/lib/engine/money";
 import { MASK } from "@/lib/mask";
 import { balances, breakdownLines, daysOf } from "@/lib/engine/projections";
+import { helpFor } from "@/lib/help";
 import { t } from "@/lib/i18n";
 import { listCoworkers, MAX_COWORKERS } from "@/lib/record/coworkers";
+import { hisaabStatuses } from "@/lib/record/hisaab";
 import { currentWorker, recordOf } from "@/lib/session";
+
+// Help rows whose numbers an official .gov.in page gives: the Delhi and Karnataka labour departments, NALSA and SAMADHAN.
+const OFFICIAL_HELP = new Set(["dl-labour", "ka-labour", "nalsa", "samadhan"]);
 
 // One employer: what they owe, what was paid, the days, the rate and the last payment, and how the owed figure was
 // worked out. A platform shows what was earned there and the days instead.
@@ -49,6 +56,18 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
   // The check is for money owed. The panel opens from ?check=settlement (the agent's open_screen and the chip send it)
   // or from the button, which links there, so the URL holds the panel's state.
   const settlement = !platform ? settlementOf(record, employer.id, new Date(), lang) : null;
+  const hisaab = platform ? undefined : (await hisaabStatuses(db, worker.id)).get(employer.id);
+  // The pay-is-stuck sheet, for an employer who owes money: the reminder is written from the record, and the one help line
+  // names only bodies whose numbers an official .gov.in page gives (docs/research/domain-rules.md section 8).
+  const stuck = settlement && {
+    message: [
+      settlement.days.length > 0 ? t(lang, "hisaabStuckMsgHead", { employer: employer.name, days: settlement.days.join("; ") }) : "",
+      t(lang, "hisaabStuckMsgOwed", { amount: rupees(settlement.owedPaise) }),
+      last ? t(lang, "hisaabStuckMsgLast", { last: lastLine }) : "",
+      t(lang, "hisaabStuckMsgAsk"),
+    ].filter((line) => line !== "").join(" "),
+    help: helpFor(worker.state, "wages").filter((row) => OFFICIAL_HELP.has(row.id)).slice(0, 2).map((row) => `${row.name} ${row.shown}`).join(", "),
+  };
   const actions = (
     <div className="dm-chips">
       <HandEntryButton name="employer-pay" label={t(lang, "recordPayment")} worker={{ lang, pack }}
@@ -66,6 +85,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
           {t(lang, "call")}
         </a>
       )}
+      {stuck && <StuckSheet lang={lang} employerId={employer.id} message={stuck.message} help={stuck.help} />}
       {!platform && <HisaabButton employerId={employer.id} lang={lang} />}
       <EmployerSheet lang={lang} pack={pack}
         employer={{ id: employer.id, name: employer.name, aliases: employer.aliases, phone: employer.phone, site: employer.site }} />
@@ -145,6 +165,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
               </div>
             )}
           </dl>
+          {hisaab && <HisaabStatus status={hisaab} lang={lang} />}
         </section>
         {!platform && <CoworkersPanel employerId={employer.id} rows={coworkers} lang={lang} canAdd={coworkers.length < MAX_COWORKERS} />}
         {settlement && check === "settlement" && (

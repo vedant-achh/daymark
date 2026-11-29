@@ -17,7 +17,7 @@ import type { Ending } from "@/lib/agent/endings";
 import { languageOf } from "@/lib/engine/languages";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
 import type { OrbState } from "./bars";
-import { Composer, Suggestions } from "./composer";
+import { Composer, Suggestions, TryChips } from "./composer";
 import { Transcript, VoiceStage } from "./conversation";
 import { DisclosureSheet } from "./disclosure-sheet";
 import { MicSheet } from "./mic-sheet";
@@ -124,14 +124,14 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
                             rows={a.rows} read={read} live={live} />
                         )}
                         <Transcript lang={lang} name={worker.name} rows={a.rows} chips={a.chips} chat={!voice} busy={a.busy}
-                          slow={a.thinkingFor >= 20} onRetry={a.retry} noisy={a.noisy} onNoisy={() => a.switchMode("chat")} />
+                          slow={a.thinkingFor >= 20} onRetry={a.retry} noisy={a.noisy} onNoisy={a.typeNoisy} />
                         {a.phase === "ended" && a.ending && <Ended lang={lang} ending={a.ending} onAgain={a.again} />}
                         {!voice ? (
                           <div className="dm-agent-foot">
-                            {a.rows.length === 0 && a.phase !== "ended" && (
-                              <Suggestions lang={lang} screen={screen} onPick={a.pick} disabled={a.phase === "starting"} />
-                            )}
-                            <Composer lang={lang} onSend={a.send} disabled={a.phase === "starting"} />
+                            {a.rows.length === 0 && a.phase !== "ended" && (screen.startsWith("/log") || screen.startsWith("/employer")
+                              ? <Suggestions lang={lang} screen={screen} onPick={a.pick} disabled={a.phase === "starting"} />
+                              : <TryChips lang={lang} onPick={a.tryLine} disabled={a.phase === "starting"} />)}
+                            <Composer lang={lang} onSend={a.send} disabled={a.phase === "starting"} focus={a.typeFocus} />
                             {canTalk && (
                               <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" onClick={() => a.switchMode("voice")}>
                                 <MicrophoneIcon className="dm-i" weight="bold" aria-hidden />
@@ -141,6 +141,7 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
                           </div>
                         ) : live && (
                           <div className="dm-agent-foot">
+                            {a.rows.length === 0 && <TryChips lang={lang} onPick={a.tryLine} disabled={false} />}
                             <div className="dm-agent-controls">
                               <button type="button" className="dm-btn dm-btn-lg dm-btn-secondary dm-press" aria-pressed={a.muted} onClick={a.toggleMute}>
                                 {a.muted ? <MicrophoneIcon className="dm-i" weight="bold" aria-hidden />

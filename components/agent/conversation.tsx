@@ -96,7 +96,8 @@ export function Transcript({ lang, name, rows, chips, chat, busy, slow, onRetry,
   const typing = chat && ((busy && !working) || waitingForWords);
 
   const draw = (item: Item) => {
-    if (item.kind === "chip") return <TraceChip key={item.key} lang={lang} chip={item.chip} />;
+    // The entry card is the trace of prepare_entry (waiting, then filled), so the tool's pill would say it twice. A failure keeps its pill.
+    if (item.kind === "chip") return item.chip.tool === "prepare_entry" && item.chip.state !== "other" ? null : <TraceChip key={item.key} lang={lang} chip={item.chip} />;
     const { row, cards } = item;
     if (row.kind === "user") {
       if (!chat) return null;
@@ -115,11 +116,11 @@ export function Transcript({ lang, name, rows, chips, chat, busy, slow, onRetry,
         </div>
       );
     }
-    if (row.kind === "card" && row.card) {
+    if (row.kind === "card" && (row.card || row.pending)) {
       return (
         <div key={item.key} className="dm-msg" data-who="agent">
           <Avatar />
-          <div className="dm-msg-col"><div className="dm-cardbox"><CardRow lang={lang} card={row.card} state={row.cardState} /></div></div>
+          <div className="dm-msg-col"><div className="dm-cardbox"><CardRow lang={lang} row={row} chat={chat} /></div></div>
         </div>
       );
     }
@@ -171,11 +172,9 @@ export function VoiceStage({ lang, name, state, word, quiet, rows, read, live }:
   const heard = rows.findLast((r) => r.kind === "user" && r.text !== "");
   const said = rows.findLast((r) => r.kind === "agent" && shownText(r.text, r.lang ?? lang, r.streaming === true) !== "");
   const caps = [heard, said].filter((r): r is Row => r !== undefined).sort((a, b) => rows.indexOf(a) - rows.indexOf(b));
-  // A card on show shrinks the orb (components.css) to make room, and the small CSS orb is enough for that.
-  const tight = rows.some((r) => (r.kind === "card" && r.card) || (r.kind === "answer" && r.answer));
   return (
     <section className="dm-voice">
-      <Orb state={state} read={read} live={live} tight={tight} />
+      <Orb state={state} read={read} live={live} />
       <p className="dm-voice-state" data-quiet={quiet || undefined}>{word}</p>
       <div className="dm-voice-caps">
         {caps.map((r) => (

@@ -37,6 +37,15 @@ export const hi = {
   lkCodeTitle: "रिकॉर्ड खोलने के लिए कोड डालिए",
   lkCodeGo: "खोलें",
   lkCodeChecking: "जाँच रहा हूँ…",
+  // Settings link and the record check page (/verify)
+  lkVerifyTitle: "रिकॉर्ड की जाँच",
+  lkVerifyOk: "{count} एंट्री। {date} से अब तक कड़ी कहीं नहीं टूटी।",
+  lkVerifyBroken: "एंट्री {seq} पर कड़ी टूटी मिली। उससे पहले की एंट्री ठीक हैं।",
+  lkVerifyEmpty: "अभी कोई एंट्री नहीं है। पहला दिन सहेजने के बाद यहाँ जाँच दिखेगी।",
+  lkVerifyCode: "रिकॉर्ड का छोटा कोड",
+  lkVerifyCodeNote: "यह कोड आपकी सारी एंट्री से बनता है। कोई एंट्री बदले तो कोड बदल जाता है। चाहें तो किसी को पढ़कर सुना दें।",
+  lkVerifyHow: "सर्वर हर एंट्री का कोड दोबारा निकालकर पिछली एंट्री से मिलाता है।",
+  lkVerifyOwn: "यह जाँच आपके अपने रिकॉर्ड की है। पहले कोई दिन सहेजिए, फिर यहाँ आइए।",
 } satisfies Record<string, Message>;
 
 export const en: Record<keyof typeof hi, Message> = {
@@ -70,6 +79,14 @@ export const en: Record<keyof typeof hi, Message> = {
   lkCodeTitle: "Enter your restore code to open the record",
   lkCodeGo: "Open",
   lkCodeChecking: "Checking…",
+  lkVerifyTitle: "Check your record",
+  lkVerifyOk: "{count} entries. The chain has not broken anywhere since {date}.",
+  lkVerifyBroken: "The chain breaks at entry {seq}. The entries before it are fine.",
+  lkVerifyEmpty: "There are no entries yet. Once you save a first day, the check shows here.",
+  lkVerifyCode: "Short code of your record",
+  lkVerifyCodeNote: "This code is made from all your entries. If any entry changes, the code changes. You can read it out to someone.",
+  lkVerifyHow: "The server works out every entry's code again and matches it to the entry before.",
+  lkVerifyOwn: "This check is for your own record. Save a day first, then come back here.",
 };
 
 // Claude's draft until the Tamil check.
@@ -104,4 +121,12 @@ export const ta: Record<keyof typeof hi, Message> = {
   lkCodeTitle: "பதிவைத் திறக்க மீட்புக் குறியீட்டை உள்ளிடுங்கள்",
   lkCodeGo: "திற",
   lkCodeChecking: "சரிபார்க்கிறது…",
+  lkVerifyTitle: "பதிவைச் சரிபார்க்க",
+  lkVerifyOk: "{count} பதிவுகள். {date} முதல் இதுவரை சங்கிலி எங்கும் உடையவில்லை.",
+  lkVerifyBroken: "{seq}-வது பதிவில் சங்கிலி உடைந்துள்ளது. அதற்கு முந்தைய பதிவுகள் சரியாக உள்ளன.",
+  lkVerifyEmpty: "இன்னும் பதிவுகள் இல்லை. முதல் நாளைச் சேமித்த பிறகு இங்கே சரிபார்ப்பு தெரியும்.",
+  lkVerifyCode: "உங்கள் பதிவின் சிறிய குறியீடு",
+  lkVerifyCodeNote: "இந்தக் குறியீடு உங்கள் எல்லாப் பதிவுகளிலிருந்தும் உருவாகிறது. ஒரு பதிவு மாறினால் குறியீடும் மாறும். விரும்பினால் ஒருவருக்கு வாசித்துக் காட்டலாம்.",
+  lkVerifyHow: "சர்வர் ஒவ்வொரு பதிவின் குறியீட்டையும் மீண்டும் கணக்கிட்டு முந்தைய பதிவுடன் ஒப்பிடுகிறது.",
+  lkVerifyOwn: "இந்தச் சரிபார்ப்பு உங்கள் சொந்தப் பதிவுக்கானது. முதலில் ஒரு நாளைச் சேமியுங்கள், பிறகு இங்கே வாருங்கள்.",
 };

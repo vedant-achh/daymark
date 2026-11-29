@@ -3,9 +3,11 @@ import { rupees } from "@/lib/engine/money";
 import type { Balance, DayMark } from "@/lib/engine/projections";
 import type { Employer, Lang } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
+import type { HisaabStatus as HisaabStatusValue } from "@/lib/record/hisaab";
 import { Amt } from "./amount";
 import { DayStrip } from "./day-strip";
 import { Monogram } from "./employer-chip";
+import { HisaabStatus } from "./hisaab-status";
 
 // An amount in figures with its word beside it, as in "₹3,700 बाकी".
 function Figure({ paise, word }: { paise: number; word: string }) {
@@ -18,8 +20,8 @@ function Figure({ paise, word }: { paise: number; word: string }) {
 
 // One employer: what they owe, or that the account is settled, and the last four weeks of days there. A platform shows
 // what was earned there instead, because what's owed leaves earnings out.
-export function BalanceCard({ employer, tint, balance, marks, today, lang }:
-  { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang }) {
+export function BalanceCard({ employer, tint, balance, marks, today, lang, hisaab }:
+  { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang; hisaab?: HisaabStatusValue }) {
   const id = `employer-${employer.id}`;
   const platform = employer.kind === "platform";
   const owed = balance.owedPaise;
@@ -47,6 +49,7 @@ export function BalanceCard({ employer, tint, balance, marks, today, lang }:
         <Figure paise={-owed} word={t(lang, "moreThanOwed")} />
       )}
       <DayStrip marks={marks} today={today} lang={lang} span="weeks" />
+      {hisaab && <HisaabStatus status={hisaab} lang={lang} />}
     </article>
   );
 }

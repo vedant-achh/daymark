@@ -8,7 +8,10 @@ export type OrbState = "connecting" | "listening" | "speaking" | "thinking" | "o
 
 // The WebGL orb (three.js, a few hundred KB) is its own chunk. It is fetched when a voice screen first draws it, and
 // nothing else in the app imports it.
-const VoiceOrb = dynamic(() => import("./voice-orb"), { ssr: false });
+const loadOrb = () => import("./voice-orb");
+const VoiceOrb = dynamic(loadOrb, { ssr: false });
+// Started when a voice conversation begins, so the chunk is in by the time the orb draws and no CSS orb shows first.
+export const preloadOrb = (): void => void loadOrb().catch(() => {});
 
 const CALM = "(prefers-reduced-motion: reduce)";
 const onCalm = (notify: () => void) => {
@@ -38,19 +41,20 @@ function GlLayer({ state, read, live, onCover, onFail }: { state: OrbState; read
 }
 
 // The voice screen's orb. The WebGL orb draws it when it can. The CSS orb below is the fallback: while the WebGL chunk
-// loads, with no WebGL, under reduced motion, and wherever space is tight (`tight`, when an answer card is on show).
+// loads, with no WebGL, and under reduced motion.
 // The CSS orb: while a conversation is connected it reads the SDK's level on each animation frame and swells
 // with it (listening reads the mic, speaking reads the agent), and it pauses when the tab is hidden. The other states are
 // CSS: a turning arc for connecting and thinking, ripples for listening and speaking. Only transform and opacity change.
 // Under reduced motion the orb holds one still shape per state (CSS), and the frame loop never starts.
-export function Orb({ state, read, live, tight }: { state: OrbState; read: () => number; live: boolean; tight: boolean }) {
+export function Orb({ state, read, live }: { state: OrbState; read: () => number; live: boolean }) {
   const core = useRef<HTMLSpanElement>(null);
   const halo = useRef<HTMLSpanElement>(null);
   const calm = useSyncExternalStore(onCalm, () => window.matchMedia(CALM).matches, () => true);
   const [failed, setFailed] = useState(false);
   const [covered, setCovered] = useState(false);
   const fail = useCallback(() => setFailed(true), []);
-  const gl = !calm && !failed && !tight;
+  // The 3D orb stays when a card opens and only shrinks with its box, so it never swaps for the CSS orb mid-moment.
+  const gl = !calm && !failed;
   const driven = live && (state === "listening" || state === "speaking") && !(gl && covered);
 
   useEffect(() => {

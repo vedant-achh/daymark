@@ -164,6 +164,28 @@ export const documents = pgTable("documents", {
   check("documents_last_receipt", sql`${t.lastReceipt} ~ '^[0-9a-f]{8}$'`),
 ]);
 
+// The link a worker sends an employer for one weekly hisaab. The token is the only permission the employer has: 32 random
+// bytes, base64url, so it can't be guessed. It is made with the document and never changed.
+export const hisaabLinks = pgTable("hisaab_links", {
+  token: text("token").primaryKey(),
+  documentId: uuid("document_id").notNull().unique().references(() => documents.id, { onDelete: "cascade" }),
+  workerId: workerId(),
+  employerId: uuid("employer_id").notNull().references(() => employers.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+}, (t) => [check("hisaab_links_token", sql`${t.token} ~ '^[A-Za-z0-9_-]{43}$'`)]);
+
+// The employer's one answer to a hisaab, kept apart from the record: the entries and their hash chain never see it. The
+// document id is the key, so the first answer is the only one, and a trigger refuses any change to it.
+export const hisaabAnswers = pgTable("hisaab_answers", {
+  documentId: uuid("document_id").primaryKey().references(() => documents.id, { onDelete: "cascade" }),
+  verdict: text("verdict").$type<"ok" | "wrong">().notNull(),
+  note: text("note"),
+  answeredAt: time("answered_at"),
+}, (t) => [
+  check("hisaab_answers_verdict", sql`${t.verdict} in ('ok', 'wrong')`),
+  check("hisaab_answers_note", sql`${t.note} is null or (${t.verdict} = 'wrong' and char_length(${t.note}) between 1 and 280)`),
+]);
+
 // A choice made in words keeps the words.
 const wordsKept = (t: { how: AnyPgColumn; said: AnyPgColumn }) => sql`${t.how} <> 'words' or ${t.said} is not null`;
 

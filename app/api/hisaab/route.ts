@@ -16,7 +16,9 @@ export async function POST(request: Request): Promise<Response> {
   const own = await writer(db, { employerId }, { now });
   if (!own.ok) return Response.json("body" in own ? own.body : { reason: own.reason }, { status: own.status });
   const mapped = typeof own.body.employerId === "string" ? own.body.employerId : employerId;
-  const made = await makeHisaab(db, own.worker.id, mapped, { now, lang: own.worker.lang });
+  // sameOrigin has passed, so the Origin header is this site's own: the link the employer opens is built on it.
+  const origin = new URL(request.headers.get("origin") ?? request.url).origin;
+  const made = await makeHisaab(db, own.worker.id, mapped, { now, lang: own.worker.lang, origin });
   if (made.ok) return Response.json({ id: made.id, share: made.share });
   return Response.json({ reason: made.reason }, { status: made.reason === "no_employer" ? 404 : 422 });
 }

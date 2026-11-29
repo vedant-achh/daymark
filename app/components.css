@@ -307,8 +307,17 @@
 .dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-orb-halo { inset: -12px; }
 .dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-orb-spin { inset: -8px; }
 .dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-voice-state { font-size: 1.375rem; min-height: 0; }
-.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-cap[data-who="user"] { display: none; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-cap[data-who="user"] { font-size: 1rem; line-height: 1.5; }
 .dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-cap-text { -webkit-line-clamp: 2; line-clamp: 2; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-cap[data-who="user"] .dm-cap-who { display: none; }
+/* An entry card is the thing to look at: the stage gives up its room, and the log takes it. */
+.dm-agent.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-entry) .dm-voice { flex: 0 0 auto; gap: 0; }
+.dm-agent.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-entry) .dm-agent-log { flex: 1 1 auto; max-height: none; }
+.dm-agent.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-entry) .dm-orb { width: 56px; height: 56px; margin: var(--space-4) var(--space-4) var(--space-3); }
+.dm-agent.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-entry) .dm-agent-log > :first-child { margin-block-start: 0; }
+.dm-agent.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-entry) .dm-voice-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); min-height: 0; }
+.dm-agent.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-entry) .dm-cap[data-who="agent"] { font-size: 1.125rem; line-height: 1.5; }
+.dm-agent.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-entry) .dm-cap-text { -webkit-line-clamp: 1; line-clamp: 1; }
 .dm-agent-empty { display: grid; place-items: center; }
 .dm-agent-log > .dm-agent-empty { margin-block: auto; }
 .dm-agent-empty .dm-agent-avatar { width: 72px; height: 72px; }
@@ -346,6 +355,9 @@
 .dm-agent-suggest::-webkit-scrollbar { display: none; }
 .dm-agent-sug { flex: none; scroll-snap-align: start; min-height: var(--target-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--signal-soft); color: var(--ink); font: inherit; font-size: 0.9375rem; line-height: 1.47; font-weight: 600; white-space: nowrap; }
 .dm-agent-sug:disabled { opacity: 0.5; cursor: default; }
+/* A "try saying" chip: the words, and a small English line under them when the screen isn't Hindi. */
+.dm-agent-try { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding-block: var(--space-2); border-radius: var(--radius-l); text-align: start; white-space: normal; max-width: 16rem; }
+.dm-agent-try small { font-size: 0.8125rem; line-height: 1.4; font-weight: 500; color: var(--ink-2); }
 .dm-agent-controls { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .dm-agent-controls .dm-btn-lg { padding-inline: var(--space-3); text-align: center; line-height: 1.3; }
 .dm-agent-controls .dm-btn-secondary[aria-pressed="true"] { background: var(--gap-soft); border-color: var(--gap); color: var(--gap); }
@@ -390,10 +402,29 @@
 .dm-ans-track, .dm-ans-arc { fill: none; stroke-width: 10; }
 .dm-ans-track { stroke: var(--sunken); }
 .dm-ans-arc { stroke: var(--signal); stroke-linecap: round; }
+/* The entry card in the conversation: its lines fill in one after another, each short and ease-out, and the tap that saves it is one
+   wide button. Only transform and opacity move. */
+.dm-entry { display: flex; flex-direction: column; gap: var(--space-3); }
+.dm-fields { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.dm-field { font-size: 1.25rem; line-height: 1.45; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; animation: dm-field-in 180ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.dm-field[data-figure] { font-size: 1.75rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.dm-skel { display: block; height: 1.1em; width: 55%; margin-block: 0.15em; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink-3) 30%, transparent); animation: dm-pulse 1.2s var(--ease-in-out) infinite; }
+.dm-field[data-figure] .dm-skel { width: 28%; }
+.dm-entry-actions { display: flex; flex-direction: column; gap: var(--space-2); position: sticky; inset-block-end: 0; padding-block-start: var(--space-1); background: var(--signal-soft); }
+.dm-entry-save[aria-disabled="true"] { opacity: 1; }
+.dm-entry[data-state="waiting"] .dm-entry-save { opacity: 0.55; }
+.dm-entry-done { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin: 0; min-height: var(--target-primary); font-size: 1.25rem; font-weight: 600; color: var(--paid); animation: dm-field-in 180ms var(--ease-out) both; }
+.dm-entry-tick { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--paid); color: var(--on-signal); animation: dm-tick-in 240ms var(--ease-out) both; }
+.dm-entry-tick .dm-i { width: 22px; height: 22px; }
+@keyframes dm-field-in { from { opacity: 0; transform: translateY(5px); } }
+@keyframes dm-tick-in { from { opacity: 0; transform: scale(0.7); } }
+@keyframes dm-fade-in { from { opacity: 0; } }
 @keyframes dm-ans-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes dm-ans-turn { from { transform: rotate(-120deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .dm-agent-shimmer, .dm-agent-dot, .dm-ans, .dm-ans-turn, .dm-msg, .dm-trace, .dm-cap, .dm-typing > span, .dm-orb * { animation: none; }
+  .dm-agent-shimmer, .dm-agent-dot, .dm-ans, .dm-ans-turn, .dm-msg, .dm-trace, .dm-cap, .dm-typing > span, .dm-orb *, .dm-skel, .dm-entry-tick { animation: none; }
+  /* The lines and the success line keep a short fade, with no movement and no stagger. */
+  .dm-field, .dm-entry-done { animation: dm-fade-in 120ms var(--ease-out) both; animation-delay: 0ms; }
   .dm-typing > span:not(.dm-sr) { opacity: 0.6; }
 }
 

@@ -36,6 +36,13 @@
       "when": 1795931526708,
       "tag": "0004_dapper_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795957207302,
+      "tag": "0005_nebulous_pride",
+      "breakpoints": true
     }
   ]
 }

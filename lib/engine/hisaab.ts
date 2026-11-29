@@ -1,4 +1,5 @@
 import * as strings from "../i18n/hisaab.ts";
+import * as reply from "../i18n/hisaab-reply.ts";
 import { printText } from "../i18n/print.ts";
 import { dateLabel, rangePhrase } from "./dates.ts";
 import { type DocBlock, type DocDraft, receiptOf } from "./document.ts";
@@ -9,6 +10,7 @@ import type { Lang, RecordView } from "./types.ts";
 
 const SHARE_LIMIT = 1000;
 const tables = { hi: strings.hi, en: strings.en, ta: strings.ta };
+const replyTables = { hi: reply.hi, en: reply.en, ta: reply.ta };
 
 // The document's own strings, in the page's language as printText reads them: a language with no table reads in English.
 function text(lang: Lang, key: keyof typeof strings.hi, vars: Record<string, string | number> = {}): string {
@@ -16,6 +18,14 @@ function text(lang: Lang, key: keyof typeof strings.hi, vars: Record<string, str
   const template = typeof message === "string" ? message
     : new Intl.PluralRules(LOCALE[lang]).select(Number(vars.count)) === "one" ? message.one : message.other;
   return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(vars[name] ?? placeholder));
+}
+
+// The hisaab's share text with the employer's reply link on the end. The link is added after the text is cut to its limit,
+// so a long week can't cut it off.
+export function withReplyLink(draft: DocDraft, url: string): DocDraft {
+  const table = replyTables[draft.lang === "hi" || draft.lang === "ta" ? draft.lang : "en"];
+  const line = String(table.hisaabShareLink).replace("{url}", url);
+  return { ...draft, model: { ...draft.model, share: `${draft.model.share}\n${line}` } };
 }
 
 // The only URL built from record text. The origin is fixed and the text is encoded whole.

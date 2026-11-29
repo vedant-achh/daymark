@@ -16,6 +16,7 @@ import { addDays, mondayOf, todayIST } from "@/lib/engine/dates";
 import { dayMarks, filterLog, monthMarks, orderedBalances } from "@/lib/engine/projections";
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
+import { hisaabStatuses } from "@/lib/record/hisaab";
 import { currentWorker, recordOf, WORKER_COOKIE } from "@/lib/session";
 
 export default async function Home(): Promise<ReactElement> {
@@ -24,7 +25,7 @@ export default async function Home(): Promise<ReactElement> {
   if (!(await cookies()).has(WORKER_COOKIE.name)) redirect("/start");
   const db = await getDb();
   const worker = await currentWorker(db);
-  const record = await recordOf(db, worker);
+  const [record, hisaab] = await Promise.all([recordOf(db, worker), hisaabStatuses(db, worker.id)]);
   const { lang } = worker;
   const today = todayIST(new Date());
   const month = today.slice(0, 7);
@@ -65,7 +66,8 @@ export default async function Home(): Promise<ReactElement> {
               const { employer, tint } = employerOf(balance.employerId);
               return (
                 <BalanceCard key={employer.id} employer={employer} tint={tint} balance={balance}
-                  marks={dayMarks(record, fourWeeks.from, fourWeeks.to, today, { employerId: employer.id })} today={today} lang={lang} />
+                  marks={dayMarks(record, fourWeeks.from, fourWeeks.to, today, { employerId: employer.id })} today={today} lang={lang}
+                  hisaab={hisaab.get(employer.id)} />
               );
             })
           )}

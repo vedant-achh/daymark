@@ -35,9 +35,15 @@ export function DayStrip({ marks, today, lang, span }: {
     <div className="dm-strip" role="img" aria-label={label}>
       {weeks.map((week) => (
         <div className="dm-week" key={week[0]?.date} style={{ flexGrow: week.length }}>
-          {week.map((day) => (
-            <span key={day.date} className={["dm-day", worked(day) && "w", day.date === today && "t"].filter(Boolean).join(" ")} />
-          ))}
+          {week.map((day) => {
+            const plain = !worked(day) && day.date !== today;
+            // Wider marks, and a plain day in --mark-off (3:1 on the strip), so they read in sunlight. The width and the
+            // colour are set here because components.css belongs to another change.
+            return (
+              <span key={day.date} className={["dm-day", worked(day) && "w", day.date === today && "t"].filter(Boolean).join(" ")}
+                style={{ width: "var(--day-w)", ...(plain ? { background: "var(--mark-off)" } : {}) }} />
+            );
+          })}
         </div>
       ))}
     </div>
