@@ -1,3 +1,4 @@
+import { LANGUAGES } from "../engine/languages.ts";
 import { canonical } from "../engine/text.ts";
 import { isPlainObject } from "../engine/validate.ts";
 import { api } from "./api.ts";
@@ -31,8 +32,9 @@ const build = (toolId: (name: ToolName) => string) => ({
     tts: { model_id: "eleven_v4_turbo", voice_id: VOICE_ID, expressive_mode: false, text_normalisation_type: "elevenlabs" },
     conversation: { text_only: false, max_duration_seconds: MAX_DURATION_S, client_events: [...CLIENT_EVENTS],
       file_input: { enabled: false } },
-    // Further languages, so language_detection has somewhere to switch to.
-    language_presets: { en: { overrides: {} }, ta: { overrides: {} }, or: { overrides: {} } },
+    // Every language with a voice, so language_detection and the client's language override have somewhere to go.
+    language_presets: Object.fromEntries(LANGUAGES.filter((l) => l.voice === "agent" && l.code !== "hi")
+      .map((l) => [l.code, { overrides: {} }])),
     agent: {
       first_message: FIRST_MESSAGE,
       language: "hi",
