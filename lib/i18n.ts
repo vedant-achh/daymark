@@ -2,12 +2,14 @@ import type { Lang, Work } from "./engine/types.ts";
 import type { ProblemCode } from "./engine/validate.ts";
 import * as pack from "./i18n/board-pack.ts";
 import { ta as coreTa } from "./i18n/core-ta.ts";
+import * as cow from "./i18n/coworkers.ts";
 import * as decl from "./i18n/declaration.ts";
 import * as docs from "./i18n/documents.ts";
 import * as gen from "./i18n/general.ts";
 import * as gig from "./i18n/gig.ts";
 import * as print from "./i18n/print.ts";
 import * as priv from "./i18n/privacy.ts";
+import * as rest from "./i18n/restore.ts";
 import * as sign from "./i18n/signers.ts";
 
 // The language a screen is written in.
@@ -334,15 +336,16 @@ const en: Record<CoreKey, Message> = {
 
 // Every key: Phase 1's above, and each feature file's in lib/i18n, which starts with that file's prefix.
 export type MessageKey = CoreKey | keyof typeof print.hi | keyof typeof pack.hi | keyof typeof sign.hi
-  | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi;
+  | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi
+  | keyof typeof rest.hi | keyof typeof cow.hi;
 
 // Each screen language's whole table: Phase 1's strings, then every feature file's. Tamil has one only once
 // core-ta.ts holds Phase 1's strings in Tamil (plan 03 Task 5).
 const tables = {
-  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi },
-  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en },
+  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi, ...rest.hi, ...cow.hi },
+  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en, ...rest.en, ...cow.en },
   ta: coreTa === null ? null
-    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta },
+    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta, ...rest.ta, ...cow.ta },
 };
 
 // Phase 1's own tables, apart from the feature files', for the tests that check every table.

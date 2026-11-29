@@ -9,13 +9,13 @@ const STEMS = [
   // certificate (प्रमाण above covers प्रमाण-पत्र, and சான்ற covers சான்றிதழ்)
   "certificate", "सर्टिफिकेट",
   // legal
-  "legal", "कानूनी", "विधिक", "वैध", "சட்டப்பூர்வ", "சட்டபூர்வ", "சட்டரீதி",
+  "legal", "लीगल", "कानूनी", "विधिक", "वैध", "சட்டப்பூர்வ", "சட்டபூர்வ", "சட்டரீதி",
   // guaranteed
   "guarantee", "गारंटी", "உத்தரவாத", "கேரண்டி",
   // you will get
   "you will get", "you'll get", "you’ll get", "मिलेग", "मिलेंग", "கிடைக்கும",
   // entitled (not a bare உரிமை, which would catch உரிமைகள், "rights", and உரிமையாளர், "owner")
-  "entitle", "हकदार", "पात्र", "தகுதி", "உரிமையுடைய", "உரிமை பெற", "பெற உரிமை",
+  "entitle", "eligible", "हकदार", "पात्र", "योग्य", "தகுதி", "உரிமையுடைய", "உரிமை பெற", "பெற உரிமை",
 ].map(plain);
 
 // An official name keeps its own words (§9), so these are taken out before the check. Each one cites where it's from.

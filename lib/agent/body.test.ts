@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BACKUP_MODELS, LIMITS, MODEL, REASONING_EFFORT } from "./config.ts";
+import { bannedIn } from "../engine/wording.ts";
 import { agentBody, differences, readRemote, toolBody, trueFlags } from "./body.ts";
 import { PROMPT } from "./prompt.ts";
 import { TOOLS } from "./tools.ts";
@@ -98,10 +99,7 @@ test("the prompt carries the rules", () => {
   assert.doesNotMatch(PROMPT, /\{\{/);
   // No en or em dash, U+2013 and U+2014.
   for (const dash of [0x2013, 0x2014]) assert.ok(!PROMPT.includes(String.fromCodePoint(dash)), dash.toString(16));
-  assert.doesNotMatch(PROMPT, /proof|certificate|legal|guarantee|you will get|entitled|eligible/i);
-  for (const word of ["सबूत", "प्रमाण", "सर्टिफिकेट", "कानूनी", "गारंटी", "हकदार", "हक़दार", "मिलेगा", "मिलेंगे", "पात्र"]) {
-    assert.ok(!PROMPT.normalize("NFC").includes(word.normalize("NFC")), word);
-  }
+  assert.equal(bannedIn(PROMPT.normalize("NFC")), null);
 });
 
 test("differences names each path where the agent differs", () => {

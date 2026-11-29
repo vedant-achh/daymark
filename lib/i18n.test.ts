@@ -3,16 +3,18 @@ import assert from "node:assert/strict";
 import { bannedIn } from "./engine/wording.ts";
 import { core, dayPart, type Message } from "./i18n.ts";
 import * as pack from "./i18n/board-pack.ts";
+import * as cow from "./i18n/coworkers.ts";
 import * as decl from "./i18n/declaration.ts";
 import * as docs from "./i18n/documents.ts";
 import * as gen from "./i18n/general.ts";
 import * as gig from "./i18n/gig.ts";
 import * as print from "./i18n/print.ts";
 import * as priv from "./i18n/privacy.ts";
+import * as rest from "./i18n/restore.ts";
 import * as sign from "./i18n/signers.ts";
 
 // Each feature file under its key prefix.
-const files = { print, pack, sign, decl, gig, docs, priv, gen };
+const files = { print, pack, sign, decl, gig, docs, priv, gen, rest, cow };
 
 test("a co-worker's day names the person, as the read-back does; the worker's own day doesn't", () => {
   assert.equal(dayPart("hi", { part: "full", person: "राजू" }), "राजू का पूरा दिन");
@@ -58,6 +60,10 @@ test("bannedIn spares only the named bodies: the legal services authorities and 
   assert.equal(bannedIn("यह वैधानिक है"), "वैध");
   assert.equal(bannedIn("विधिक सलाह"), "विधिक");
   assert.equal(bannedIn("Your Employment Certificate is ready"), "certificate");
+  assert.equal(bannedIn("You may be eligible"), "eligible");
+  assert.equal(bannedIn("Eligible workers only"), "eligible");
+  assert.equal(bannedIn("यह लीगल है"), "लीगल");
+  assert.equal(bannedIn("आप योग्य हैं"), "योग्य");
 });
 
 test("no string uses a banned word", () => {
