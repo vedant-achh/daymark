@@ -13,7 +13,7 @@ The conversation runs on an ElevenLabs agent with Claude as its model. Built for
 - Gig workers need their own day count, because platforms report it: 90 aggregator-days in a financial year, or 120 across several.
 - Dictation tools rewrite words and can drop a "not", which is a problem when the words are an amount or a yes.
 
-The sources and the full list of 33 pain points are in `docs/research/pain-points.md`.
+The sources and the full list of 33 pain points are in `docs/research/pain-points.md`. Of the 33, 20 are covered, 11 partly and 2 are still a gap.
 
 ## What it does
 
@@ -21,13 +21,14 @@ The sources and the full list of 33 pain points are in `docs/research/pain-point
 - **Read-back and confirm.** Code writes a card from what was said. Nothing saves until the worker says yes or taps the tick. Undo stays open for 8 seconds, and a card can be crossed out or reopened.
 - **Employer balances and the settlement check.** Each employer shows what is owed, paid, days, rate and how the figure was worked out. The settlement check lists the days with no payment against them and the last payment.
 - **The hisaab card.** One employer's week as a document: each day with its pay, what came in and went out, and what is still owed. It can be sent to the worker's own WhatsApp.
-- **The board pack and Self Declaration.** For the construction pack, a tracker counts board days against the 90, with a copy sheet, a page to sign, a Self Declaration that lists every employer, and an age affidavit draft. The gig pack counts aggregator-days per platform.
-- **Scheme and help cards.** `check_scheme` sets out the conditions of the board, e-Shram and PM-SYM, each marked met, not met or unknown. Help cards carry numbers such as NALSA, India Labourline and e-Shram, with tap to call.
-- **Documents.** Make a document, share it, remove it, and export the record.
+- **The board pack and Self Declaration.** For the construction pack, a tracker counts board days against the 90, with a copy sheet, a page to sign, a Self Declaration that lists every employer with co-worker references, and an age affidavit draft. The gig pack counts aggregator-days per platform.
+- **Scheme and help cards.** `check_scheme` sets out the conditions of the board, e-Shram and PM-SYM, each marked met, not met or unknown. Help asks central or state first, then lists every number, such as NALSA, India Labourline and e-Shram, with tap to call. The chat explains pasted platform terms simply, in the worker's language, and says it is not advice.
+- **Documents.** Make a document, share it, remove it, and export the record. The full record and the case summary end with record details: chain head, entry count, first and last times, app version and device.
 - **Restore code.** A code brings a record back to a new phone, when the server has `RESTORE_PEPPER` set.
-- **Privacy, consent and deletion.** A first-run consent step, a Privacy screen with settings, and account deletion that removes everything.
+- **Privacy, consent and deletion.** A first-run consent step, a Privacy screen with settings, an optional PIN lock with hidden amounts in Settings, and account deletion that removes everything. The board screens say the record stays in your own account and goes nowhere unless you share it.
 - **Offline.** An offline banner, and hand entries made with no signal are kept on the phone (up to 50 per worker) and sent when the network returns.
-- **Languages.** 23 languages. Hindi, English and Tamil are written and checked by native speakers. The rest are translations marked as unchecked. 15 languages can use the voice agent, and the other 8 (Kashmiri, Bodo, Dogri, Konkani, Maithili, Manipuri, Sanskrit, Santali) open chat.
+- **Reminders.** A weekly calendar reminder (.ics) from Home.
+- **Languages.** 23 languages. Hindi, English and Tamil are written and checked by native speakers. The rest are translations marked as unchecked. 15 languages can use the voice agent, and the other 8 (Kashmiri, Bodo, Dogri, Konkani, Maithili, Manipuri, Sanskrit, Santali) open chat. Hindi can also be shown in Roman letters from Settings, and 10 languages have full screens.
 
 ## How it works
 
