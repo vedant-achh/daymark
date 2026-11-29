@@ -11,6 +11,8 @@ const config: NextConfig = {
   output: "standalone",
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
   serverExternalPackages: ["@electric-sql/pglite"],
+  // The migrations run at start (lib/db/client.ts) and are read from disk, which tracing can't see.
+  outputFileTracingIncludes: { "/*": ["./drizzle/**/*"], "/**/*": ["./drizzle/**/*"] },
   // next dev would otherwise write a managed AGENTS.md whenever it detects an AI agent.
   agentRules: false,
   async headers() {
