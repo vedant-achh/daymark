@@ -2,7 +2,7 @@ import { sha256Hex } from "./engine/hash.ts";
 import type { Lang } from "./engine/types.ts";
 import { t } from "./i18n.ts";
 
-// The notice's wording version. The two recording lines are in it from the start, so adding that feature changes no version.
+// The notice's wording version. The hash of the shown text, not this number, is what a consent is checked against.
 export const NOTICE_VERSION = "1";
 
 export type NoticeConfig = { elevenlabs: boolean; vercel: boolean; database: "postgres" | "pglite" };
@@ -21,8 +21,6 @@ export function noticeRows(config: NoticeConfig, lang: Lang): { who: string; wha
     ? [
       { who: "ElevenLabs", what: t(lang, "privWhatEleven") },
       { who: "Claude (Anthropic)", what: t(lang, "privWhatClaude") },
-      { who: "", what: t(lang, "privRecA") },
-      { who: "", what: t(lang, "privRecB") },
     ]
     : [{ who: "", what: t(lang, "privNothingLeaves") }];
   if (config.database === "pglite") rows.push({ who: t(lang, "privWhoServer"), what: t(lang, "privKeepsOne") });

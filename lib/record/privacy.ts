@@ -1,6 +1,6 @@
 import { desc, eq, lte } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { cards, consents, deletions, entries, workers } from "../db/schema.ts";
+import { agentUsage, cards, consents, deletions, entries, workers } from "../db/schema.ts";
 import type { Lang } from "../engine/types.ts";
 import { NOTICE_VERSION, type NoticeConfig, noticeHash } from "../privacy-notice.ts";
 
@@ -24,7 +24,8 @@ export async function readRecordings(db: Db, workerId: string): Promise<boolean>
 }
 
 // Appends a consent change. Turning it on takes a tap on its switch (§9), so words can only turn it off. A change
-// made on an old notice is refused, so what the worker agreed to is the text they saw.
+// made on an old notice is refused when it turns consent on, so what the worker agreed to is the text they saw. Turning
+// it off always works.
 export async function setConsent(
   db: Db,
   workerId: string,
@@ -33,7 +34,7 @@ export async function setConsent(
   { now, config, lang }: { now: Date; config: NoticeConfig; lang: Lang },
 ): Promise<{ ok: true } | { ok: false; reason: "notice_changed" | "tap_only" }> {
   if (input.on && input.how !== "tap") return { ok: false, reason: "tap_only" };
-  if (input.noticeHash !== noticeHash(config, lang)) return { ok: false, reason: "notice_changed" };
+  if (input.on && input.noticeHash !== noticeHash(config, lang)) return { ok: false, reason: "notice_changed" };
   const latest = await latestConsent(db, workerId);
   // Rows are told apart by their time, so one made in the same millisecond as the last still comes after it.
   const at = latest && latest.at.getTime() >= now.getTime() ? new Date(latest.at.getTime() + 1) : now;
@@ -73,14 +74,15 @@ export async function pendingDeletion(db: Db, workerId: string): Promise<{ delet
   return row ?? null;
 }
 
-// Each ElevenLabs conversation the worker's entries and cards name, once.
+// Each ElevenLabs conversation the worker's entries, cards and minted sessions name, once.
 export async function conversationIdsOf(db: Db, workerId: string): Promise<string[]> {
-  const [fromEntries, fromCards] = await Promise.all([
+  const [fromEntries, fromCards, fromUsage] = await Promise.all([
     db.selectDistinct({ id: entries.conversationId }).from(entries).where(eq(entries.workerId, workerId)),
     db.selectDistinct({ id: cards.conversationId }).from(cards).where(eq(cards.workerId, workerId)),
+    db.selectDistinct({ id: agentUsage.conversationId }).from(agentUsage).where(eq(agentUsage.workerId, workerId)),
   ]);
   const ids = new Set<string>();
-  for (const { id } of [...fromEntries, ...fromCards]) if (id !== null) ids.add(id);
+  for (const { id } of [...fromEntries, ...fromCards, ...fromUsage]) if (id !== null) ids.add(id);
   return [...ids];
 }
 
@@ -94,14 +96,19 @@ export async function sweepDeletions(
   const due = await db.select({ workerId: deletions.workerId }).from(deletions).where(lte(deletions.deleteAfter, now));
   let deleted = 0;
   for (const { workerId } of due) {
-    if (hooks.deleteConversations) {
-      try {
-        const ids = await conversationIdsOf(db, workerId);
-        if (ids.length > 0) await hooks.deleteConversations(ids);
-      } catch {
-        console.error(`sweepDeletions: kept ${workerId}, reason conversations_failed`);
-        continue;
+    try {
+      const ids = await conversationIdsOf(db, workerId);
+      if (ids.length > 0) {
+        // No way to reach ElevenLabs (no key at sweep time): postpone, so no transcript is left behind.
+        if (!hooks.deleteConversations) {
+          console.error(`sweepDeletions: kept ${workerId}, reason key_not_set`);
+          continue;
+        }
+        await hooks.deleteConversations(ids);
       }
+    } catch {
+      console.error(`sweepDeletions: kept ${workerId}, reason conversations_failed`);
+      continue;
     }
     await db.delete(workers).where(eq(workers.id, workerId));
     deleted += 1;

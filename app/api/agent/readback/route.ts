@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { cards } from "@/lib/db/schema";
 import { addDays, todayIST } from "@/lib/engine/dates";
 import { readJsonObject, sameOrigin } from "@/lib/http";
+import { readConsent } from "@/lib/record/privacy";
 import { uuidShape } from "@/lib/record/read";
 import { mintedFor, reserveSpeech } from "@/lib/record/usage";
 import { sessionWorker } from "@/lib/session";
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
   const db = await getDb();
   const worker = await sessionWorker(db);
   if (!worker) return refuse({ reason: "session" }, 401);
+  if (!(await readConsent(db, worker.id))) return refuse({ reason: "no_consent" }, 403);
   const key = process.env.ELEVENLABS_API_KEY;
   if (!key) return refuse({ reason: "key_not_set" }, 503);
   if (VOICE_ID === "") return refuse({ reason: "voice_not_set" }, 503);
