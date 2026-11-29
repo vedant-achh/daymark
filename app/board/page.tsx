@@ -1,7 +1,9 @@
 import { CalendarPlusIcon } from "@phosphor-icons/react/dist/ssr/CalendarPlus";
+import { ClipboardTextIcon } from "@phosphor-icons/react/dist/ssr/ClipboardText";
 import { SigmaIcon } from "@phosphor-icons/react/dist/ssr/Sigma";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import type { CSSProperties, ReactElement } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Checkbox } from "@/components/animate-ui/components/base/checkbox";
 import { DayStrip } from "@/components/day-strip";
@@ -15,6 +17,8 @@ import { addDays, daysBetween, fyOf, todayIST } from "@/lib/engine/dates";
 import { aggregatorDays, BOARD_AGES, BOARD_NEED, boardDays, dayMarks, PLATFORM_NEED, PLATFORMS_NEED } from "@/lib/engine/projections";
 import type { Lang, RecordView } from "@/lib/engine/types";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
+import { boardPackFor } from "@/lib/packs/board";
+import { readAnswers } from "@/lib/record/pack-answers";
 import { readRecord } from "@/lib/record/read";
 import { currentWorker } from "@/lib/session";
 
@@ -37,7 +41,7 @@ function stretches(from: string, to: string): Array<{ start: string; end: string
   }));
 }
 
-function Construction({ record, today }: { record: RecordView; today: string }) {
+function Construction({ record, today, otherBoard }: { record: RecordView; today: string; otherBoard: string | null }) {
   const { lang, dob } = record.worker;
   const { count, from, to, notCounted } = boardDays(record, today);
   const nameOf = (id: string) => record.employers.find((e) => e.id === id)?.name ?? "";
@@ -74,8 +78,10 @@ function Construction({ record, today }: { record: RecordView; today: string }) 
             </li>
           ))}
           <li className="dm-lrow">
-            <Checkbox checked={false} indeterminate readOnly tabIndex={-1} aria-labelledby="check-board" />
-            <span className="body" id="check-board">{t(lang, "otherBoard")}</span>
+            <Checkbox checked={otherBoard === "no"} indeterminate={otherBoard === null} readOnly tabIndex={-1} aria-labelledby="check-board" />
+            <span className="body" id="check-board">
+              {t(lang, otherBoard === "yes" ? "packOtherBoardYes" : otherBoard === "no" ? "packOtherBoardNo" : "otherBoard")}
+            </span>
           </li>
         </ul>
       </section>
@@ -132,9 +138,10 @@ export default async function Board(): Promise<ReactElement> {
   await connection();
   const db = await getDb();
   const worker = await currentWorker(db);
-  const record = await readRecord(db, worker.id);
   const { lang, pack } = worker;
+  const [record, answers] = await Promise.all([readRecord(db, worker.id), readAnswers(db, worker.id)]);
   const today = todayIST(new Date());
+  const boardPack = !countsPlatformDays(pack) && boardPackFor(worker.state) !== null;
   return (
     <>
       <header className="dm-row-h">
@@ -142,7 +149,13 @@ export default async function Board(): Promise<ReactElement> {
         <h1 className="title">{t(lang, "board")}</h1>
       </header>
       <main className="dm-home">
-        {countsPlatformDays(pack) ? <Gig record={record} today={today} /> : <Construction record={record} today={today} />}
+        {countsPlatformDays(pack) ? <Gig record={record} today={today} /> : <Construction record={record} today={today} otherBoard={answers.otherBoard ?? null} />}
+        {boardPack && (
+          <Link href="/board/pack" className="dm-btn dm-btn-primary dm-btn-lg dm-press dm-self-start">
+            <ClipboardTextIcon className="dm-i" weight="bold" aria-hidden />
+            {t(lang, "packOpen")}
+          </Link>
+        )}
         <div className="dm-self-start">
           <HandEntryButton name="board-days" label={t(lang, "missingDays")} worker={{ lang, pack }}
             icon={<CalendarPlusIcon className="dm-i" weight="bold" aria-hidden />}
