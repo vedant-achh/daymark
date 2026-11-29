@@ -11,6 +11,7 @@ export const rb: ReadbackTemplates | null = {
   daily: "প্রতিদিন",
   fullDay: "পূর্ণ দিন",
   halfDay: "অর্ধেক দিন",
+  platformOne: "{when}, {employer}-এ কাজ",
   platformDay: "{when}, {employer}-এ {n} দিন কাজ",
   platformEarned: "{money} আয়",
   payment: "{when}, {employer}-এর কাছ থেকে {money} পাওয়া গেছে",
