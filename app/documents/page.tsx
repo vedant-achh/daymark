@@ -47,7 +47,7 @@ export default async function Documents(): Promise<ReactElement> {
         </div>
         <MakeSheet boardPack={worker.pack === "construction" && boardPackFor(worker.state) !== null}
           labels={{ make: t(lang, "docsMake"), boardPart: t(lang, "docsBoardPart"), fullRecord: t(lang, "docsFullRecord"),
-            full: t(lang, "docsFull"), failed: t(lang, "notSent") }} />
+            caseSummary: t(lang, "caseMake"), full: t(lang, "docsFull"), failed: t(lang, "notSent") }} />
       </header>
       <main className="dm-home">
         {rows.length === 0 ? (

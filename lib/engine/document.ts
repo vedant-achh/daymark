@@ -6,7 +6,7 @@ import type { Entry, Lang, RecordView } from "./types.ts";
 // The kinds plan 03's tasks make: the full record (Task 1), the board pack's copy sheet (Task 2), its sign page and
 // age affidavit (Task 3) and the Self Declaration (Task 4). A task that makes a new kind adds it here.
 export type DocKind = "record" | "board_sheet" | "board_sign" | "board_affidavit" | "board_declaration"
-  | "hisaab";
+  | "hisaab" | "case";
 export type SourceTag = "record" | "said" | "portal";
 export type DocBlock =
   | { kind: "fields"; rows: { label: string; value: string; tag?: SourceTag }[] }

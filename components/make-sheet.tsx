@@ -12,7 +12,7 @@ import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/
 import { toast } from "@/components/ui/toast";
 import { useSheet } from "@/lib/use-sheet";
 
-export type MakeLabels = { make: string; boardPart: string; fullRecord: string; full: string; failed: string };
+export type MakeLabels = { make: string; boardPart: string; fullRecord: string; caseSummary: string; full: string; failed: string };
 
 // "बनाएँ": the documents a worker can make from here. The board pack's part is offered only where there is a pack, and
 // opens the pack. The full record is made at once and opened. A row replaces the sheet's history entry, as Home's
@@ -65,6 +65,14 @@ export function MakeSheet({ boardPack, labels }: { boardPack: boolean; labels: M
                 <span className="body">{labels.fullRecord}</span>
                 <CaretRightIcon className="dm-i dm-i-3 dm-i-flip" weight="bold" aria-hidden />
               </button>
+            </li>
+            <li>
+              <Link href="/help/case" replace className="dm-lrow dm-press">
+                <Pending />
+                <FileTextIcon className="dm-i dm-i-28" weight="bold" aria-hidden />
+                <span className="body">{labels.caseSummary}</span>
+                <CaretRightIcon className="dm-i dm-i-3 dm-i-flip" weight="bold" aria-hidden />
+              </Link>
             </li>
           </ul>
         </div>
