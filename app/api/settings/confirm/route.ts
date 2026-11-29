@@ -5,7 +5,7 @@ import { cardHash, openCard } from "@/lib/engine/signed-card";
 import { readJsonObject, sameOrigin } from "@/lib/http";
 import { cookieSecret } from "@/lib/record/settings";
 import { applySetting } from "@/lib/record/worker-settings";
-import { sessionWorker } from "@/lib/session";
+import { ownWorker } from "@/lib/session";
 
 // Confirms a signed setting card: the token, then the hash, then the worker's words when there are any, then the save.
 // The reply has the card route's shape, with nothing to undo: saving the same value again changes nothing.
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }
   const db = await getDb();
-  const worker = await sessionWorker(db);
+  const worker = await ownWorker(db);
   if (!worker) return Response.json({ reason: "no_session" }, { status: 403 });
   const card = openCard(cardId, worker.id, { now, secret: await cookieSecret(db) });
   if (!card || card.kind !== "setting") return Response.json({ reason: "not_found" }, { status: 409 });

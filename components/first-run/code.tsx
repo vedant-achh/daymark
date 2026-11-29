@@ -16,6 +16,10 @@ export function Code({ lang, onClosed }: { lang: LangCode; onClosed: () => void 
     sheet.show(null);
     const response = await fetch("/api/restore/new", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
       .catch(() => null);
+    if (response?.status === 503) { // no pepper on this copy, so no codes: skip the step rather than show a failure
+      onClosed();
+      return;
+    }
     const data: { code?: unknown } = response?.status === 200 ? await response.json().catch(() => ({})) : {};
     setShown(typeof data.code === "string" ? { kind: "code", code: data.code } : { kind: "failed" });
   });

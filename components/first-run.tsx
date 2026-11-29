@@ -198,7 +198,7 @@ export function FirstRun({ lang, languages, notice, shown, states }: {
         <Consent lang={shown} plan={plan} rowCount={notice.rows.length} active={speaker.active} on={on} phase={phase} live={notice.live}
           onToggle={setOn} onFinish={() => void finish()} />
       )}
-      {step === "mic" && <Mic lang={shown} onNext={(granted) => go(granted && agent ? "voice" : "name")} />}
+      {step === "mic" && <Mic lang={shown} onNext={(granted) => go(granted && agent && on ? "voice" : "name")} />}
       {step === "voice" && (
         <div className="dm-stack">
           <FirstRunVoice lang={shown} onDone={() => go("code")} />
