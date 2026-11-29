@@ -75,7 +75,10 @@ export function boardPack(view: RecordView, answers: Answers, today: string, pac
   });
   const countable = fields.filter((f) => f.counted);
   const filled = countable.filter((f) => !f.missing).length;
-  const first = countable.find((f) => f.missing);
+  // The ring goes to the first missing field the worker can answer: not a record-only one, and not an employer's phone
+  // or address when there's no employer to save them on.
+  const first = countable.find((f) => f.missing && ANSWERABLE.includes(f.id)
+    && (last !== null || (f.id !== "employerAddress" && f.id !== "employerPhone")));
 
   const signer = parseSigner(said("signer") ?? "", view.employers.map((e) => e.id));
   const noSignReason = said("noSignReason");
@@ -113,9 +116,13 @@ export function checkPackAnswer(field: string, value: unknown, employers: Pick<E
   const text = value.trim().normalize("NFC");
   if (text.length < 1 || text.length > 200 || !isStorable(text) || HIDDEN.test(text)) return bad("bad_value");
   // A phone's +91 or 0 in front of 10 digits comes off first; a bare 91 stays, since an Aadhaar number can start with it.
-  const digits = asciiDigits(text).replace(/[\s-]/g, "");
+  // Any separator between digits (space, hyphen, dot, slash, underscore, comma) is taken out first, so a number can't be
+  // split to get past the check. A phone keeps its +, so only spaces and hyphens go. A signer holds the worker's own
+  // employer ids, which parseSigner checks, and a uuid can hold 12 digits in a row.
+  const digits = field === "employerPhone" ? asciiDigits(text).replace(/[\s-]/g, "")
+    : asciiDigits(text).replace(/(?<=\d)[^\p{L}\p{N}]+(?=\d)/gu, "");
   const bare = field === "employerPhone" ? digits.replace(/^(?:\+91|0)(?=\d{10}$)/, "") : digits;
-  if (/\d{12,}/.test(bare)) return bad("number_refused");
+  if (field !== "signer" && /\d{12,}/.test(bare)) return bad("number_refused");
   const ok = (stored: string) => ({ ok: true, field, value: stored }) as const;
   if (field === "employerPhone") {
     const dial = asciiDigits(text);
