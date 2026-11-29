@@ -4,7 +4,7 @@ export const PREFS_COOKIE = { name: "dm_p", httpOnly: true, sameSite: "lax", pat
 export type Prefs = { size: 100 | 125 | 150 | 200; aloud: boolean };
 export const DEFAULT_PREFS: Prefs = { size: 100, aloud: true };
 
-const SIZES: readonly Prefs["size"][] = [100, 125, 150, 200];
+export const SIZES: readonly Prefs["size"][] = [100, 125, 150, 200];
 
 // Anything that isn't a good version-1 value gives the defaults.
 export function parsePrefs(value: string | undefined): Prefs {

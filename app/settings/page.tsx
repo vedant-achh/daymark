@@ -1,0 +1,86 @@
+import { sql } from "drizzle-orm";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { connection } from "next/server";
+import type { ReactElement } from "react";
+import { SettingsForm } from "@/components/settings-form";
+import { BackButton } from "@/components/navigation";
+import { getDb } from "@/lib/db/client";
+import { LANGUAGES } from "@/lib/engine/languages";
+import { STATES, stateKey } from "@/lib/engine/setting";
+import { t } from "@/lib/i18n";
+import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
+import { readAnswers } from "@/lib/record/pack-answers";
+import { currentWorker } from "@/lib/session";
+import { boardPackFor } from "@/lib/packs/board";
+import "./settings.css";
+
+// Settings (§6.5): language, text size, read-aloud, work type, place and the board pack's profile, each section with its
+// own save button, then the providers' status and the links to Privacy and About. It reads the environment at request
+// time and writes nothing; the buttons post to /api/settings and /api/prefs.
+export default async function SettingsPage(): Promise<ReactElement> {
+  await connection();
+  const db = await getDb();
+  const worker = await currentWorker(db);
+  const { lang } = worker;
+  const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE.name)?.value);
+  const hasPackFields = worker.pack === "construction" && boardPackFor(worker.state) !== null;
+  const [answers, dbUp] = await Promise.all([
+    readAnswers(db, worker.id),
+    db.execute(sql`select 1`).then(() => true, () => false),
+  ]);
+  const keySet = Boolean(process.env.ELEVENLABS_API_KEY);
+  const field = (key: "fatherName" | "post" | "presentAddress" | "nomineeName" | "nomineeRelation") => answers[key] ?? "";
+
+  return (
+    <>
+      <header className="dm-row-h">
+        <BackButton lang={lang} parent="/" />
+        <h1 className="title">{t(lang, "setTitle")}</h1>
+      </header>
+      <main className="dm-home set">
+        <SettingsForm
+          lang={worker.lang} pack={worker.pack} state={worker.state} city={worker.city} name={worker.name} dob={worker.dob ?? ""}
+          prefs={prefs} hasPackFields={hasPackFields}
+          answers={{ fatherName: field("fatherName"), post: field("post"), presentAddress: field("presentAddress"),
+            nomineeName: field("nomineeName"), nomineeRelation: field("nomineeRelation") }}
+          languages={LANGUAGES.map(({ code, name, dir, checked }) => ({ code, name, dir, checked }))}
+          states={STATES.map((code) => ({ code, name: t(lang, stateKey(code)) }))}
+          words={{
+            lang: t(lang, "setLang"), unchecked: t(lang, "setLangUnchecked"), size: t(lang, "setSize"), preview: t(lang, "setPreview"),
+            aloud: t(lang, "setAloud"), aloudNote: t(lang, "setAloudNote"), on: t(lang, "setOn"), off: t(lang, "setOff"),
+            work: t(lang, "setWork"), construction: t(lang, "setPackConstruction"), gig: t(lang, "setPackGig"),
+            recordStays: t(lang, "setRecordStays"), place: t(lang, "setPlace"), state: t(lang, "setState"), city: t(lang, "setCity"),
+            profile: t(lang, "setProfile"), profileNote: t(lang, "setProfileNote"), profileNoPack: t(lang, "setProfileNoPack"),
+            name: t(lang, "setName"), dob: t(lang, "setDob"), save: t(lang, "save"), saving: t(lang, "saving"),
+            saved: t(lang, "setSavedLine"), failed: t(lang, "notSent"),
+            problems: { setProblemBad: t(lang, "setProblemBad"), setProblemNumber: t(lang, "setProblemNumber"),
+              setProblemAge: t(lang, "setProblemAge"), setProblemNoPack: t(lang, "setProblemNoPack") },
+            fields: { fatherName: t(lang, "packField_fatherName"), post: t(lang, "packField_post"),
+              presentAddress: t(lang, "packField_presentAddress"), nomineeName: t(lang, "packField_nomineeName"),
+              nomineeRelation: t(lang, "packField_nomineeRelation") },
+          }}
+        />
+
+        <section className="dm-stack" aria-labelledby="set-providers">
+          <h2 className="title" id="set-providers">{t(lang, "setProviders")}</h2>
+          <ul className="dm-stack">
+            <li className="set-status">
+              <span className="set-dot" data-ok={keySet ? "" : undefined} aria-hidden />
+              <span className="body"><span className="dm-strong" translate="no">ElevenLabs</span>: {t(lang, "setElevenLabs")}, {keySet ? t(lang, "setKeySet") : t(lang, "keyNotSet")}</span>
+            </li>
+            <li className="set-status">
+              <span className="set-dot" data-ok={dbUp ? "" : undefined} aria-hidden />
+              <span className="body">{t(lang, "setDatabase")}: {dbUp ? t(lang, "setDbOk") : t(lang, "setDbDown")}</span>
+            </li>
+          </ul>
+        </section>
+
+        <nav className="dm-stack" aria-label={t(lang, "setTitle")}>
+          <Link href="/privacy" className="dm-btn dm-btn-secondary dm-btn-lg dm-press dm-btn-block">{t(lang, "privTitle")}</Link>
+          <Link href="/about" className="dm-btn dm-btn-secondary dm-btn-lg dm-press dm-btn-block">{t(lang, "aboutTitle")}</Link>
+        </nav>
+      </main>
+    </>
+  );
+}

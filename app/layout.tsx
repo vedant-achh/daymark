@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const hasKey = Boolean(process.env.ELEVENLABS_API_KEY);
   return (
     // lang is the language the strings are in.
-    <html lang={screenLang(worker.lang)} dir={dirOf(screenLang(worker.lang))} data-size={prefs.size} className={fonts}>
+    <html lang={screenLang(worker.lang)} dir={dirOf(screenLang(worker.lang))} data-size={prefs.size} data-aloud={prefs.aloud ? "1" : "0"} className={fonts}>
       <body>
         <StringsProvider lang={worker.lang} table={registeredStrings(worker.lang)}>
           <OutboxSender mark={sha256Hex(worker.id).slice(0, 12)}>
