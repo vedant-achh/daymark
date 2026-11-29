@@ -19,17 +19,17 @@ body:has(.dm-doc) .dm-screen { padding-block-end: max(var(--space-6), env(safe-a
 .dm-doc { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); background: var(--surface);
   color: var(--ink); border: 1px solid var(--hairline); border-radius: var(--radius-s); break-after: page; }
 .dm-doc:last-child { break-after: auto; }
-.dm-doc-title { font-size: 26px; line-height: 36px; font-weight: 600; }
-.dm-doc-note, .dm-doc-text { font-size: 15px; line-height: 24px; }
+.dm-doc-title { font-size: 26px; line-height: 1.38; font-weight: 600; }
+.dm-doc-note, .dm-doc-text { font-size: 15px; line-height: 1.6; }
 .dm-doc-text { font-weight: 600; }
 
 .dm-doc-fields { display: flex; flex-direction: column; gap: var(--space-2); }
 .dm-doc-field { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
-.dm-doc-field dt { color: var(--ink-2); font-size: 15px; line-height: 24px; min-inline-size: 9em; }
-.dm-doc-field dd { font-size: 18px; line-height: 28px; font-weight: 600; margin: 0; }
-.dm-doc-field .dm-doc-tag { font-size: 14px; line-height: 21px; font-weight: 400; color: var(--ink-2); }
+.dm-doc-field dt { color: var(--ink-2); font-size: 15px; line-height: 1.6; min-inline-size: 9em; }
+.dm-doc-field dd { font-size: 18px; line-height: 1.56; font-weight: 600; margin: 0; }
+.dm-doc-field .dm-doc-tag { font-size: 14px; line-height: 1.5; font-weight: 400; color: var(--ink-2); }
 
-.dm-doc-table { inline-size: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.dm-doc-table { inline-size: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.43; }
 .dm-doc-table th { text-align: start; font-weight: 600; color: var(--ink-2); padding: var(--space-1) var(--space-1) var(--space-1) 0;
   border-block-end: 1px solid var(--ink-3); }
 .dm-doc-table td { padding: var(--space-2) var(--space-1) var(--space-2) 0; border-block-end: 1px solid var(--hairline); vertical-align: top;
@@ -38,8 +38,8 @@ body:has(.dm-doc) .dm-screen { padding-block-end: max(var(--space-6), env(safe-a
 .dm-doc-table tr { break-inside: avoid; }
 
 .dm-doc-sign p { border-block-end: 1px solid var(--ink-3); padding-block-start: var(--space-8); font-size: 14px; color: var(--ink-2); }
-.dm-doc-receipt { font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dm-doc-footer { font-size: 14px; line-height: 22px; color: var(--ink-2); }
+.dm-doc-receipt { font-size: 15px; line-height: 1.47; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dm-doc-footer { font-size: 14px; line-height: 1.57; color: var(--ink-2); }
 
 /* Save and Send, 8px apart, with the Save as PDF line under the first. */
 .dm-doc-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-4); max-inline-size: 210mm; }

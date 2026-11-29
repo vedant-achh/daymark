@@ -3,12 +3,12 @@
 .dm-pack-part { font: inherit; color: var(--ink); text-align: start; text-decoration: none; inline-size: 100%; min-block-size: var(--target-primary); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-l); }
 .dm-pack-part[aria-disabled="true"] { background: var(--sunken); color: var(--ink-2); }
 .dm-pack-n { inline-size: 32px; block-size: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--sunken); font-weight: 700; }
-.dm-pack-state { font-size: 0.875rem; line-height: 21px; color: var(--ink-2); }
+.dm-pack-state { font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); }
 .dm-pack-fields { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .dm-pack-row { font: inherit; color: var(--ink); text-align: start; position: relative; isolation: isolate; inline-size: 100%; min-block-size: var(--target-primary); display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); padding: var(--space-2) var(--space-4); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-s); }
 button.dm-pack-row { border-color: var(--ink-3); }
 .dm-pack-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
-.dm-pack-tag { font-size: 0.8125rem; line-height: 20px; color: var(--ink-2); background: var(--sunken); border-radius: var(--radius-pill); padding-inline: var(--space-2); }
+.dm-pack-tag { font-size: 0.8125rem; line-height: 1.54; color: var(--ink-2); background: var(--sunken); border-radius: var(--radius-pill); padding-inline: var(--space-2); }
 .dm-pack-tag[data-source="portal"] { background: transparent; border: 1px dashed var(--ink-3); }
 .dm-pack-missing { font-weight: 600; color: var(--gap); }
 /* The ring that moves to the next missing field. Only its transform animates, through layoutId. */
