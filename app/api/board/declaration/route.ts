@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { readJsonObject, sameOrigin } from "@/lib/http";
-import { makeDeclaration } from "@/lib/record/declaration";
+import { makeDeclaration, readDeclarationReview } from "@/lib/record/declaration";
 import { writer } from "@/lib/session";
 
 const HASH = /^[0-9a-f]{64}$/;
@@ -20,7 +20,11 @@ export async function POST(request: Request) {
   const own = await writer(db, {}, { now }); // a demo visitor declares on their own copy, so the review hash may no longer match
   if (!own.ok) return Response.json({ reason: own.reason }, { status: own.status });
   const { worker } = own;
-  const made = await makeDeclaration(db, worker.id, { reviewHash, how: "tap", warning, mode: "tap" }, { now, lang: worker.lang });
+  // The review the visitor saw was the shared demo's, and the copy has ids and receipts of its own, so a copy made by this
+  // very tap is reviewed again here and its hash is the one that counts.
+  const fresh = own.copied ? await readDeclarationReview(db, worker.id, now, worker.lang) : null;
+  const made = await makeDeclaration(db, worker.id, { reviewHash: fresh?.review.reviewHash ?? reviewHash, how: "tap", warning, mode: "tap" },
+    { now, lang: worker.lang });
   if (made.ok) return Response.json({ id: made.id });
   return Response.json({ reason: made.reason }, { status: made.reason === "changed" ? 409 : 422 });
 }

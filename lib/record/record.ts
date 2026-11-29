@@ -330,6 +330,16 @@ function nameTaken(others: Employer[], { name, aliases }: Profile): Problem[] {
 const employerOf = ({ id, name, aliases, phone, site, kind }: typeof employers.$inferSelect): Employer =>
   ({ id, name, aliases, phone, site, kind });
 
+// What addEmployer (or editEmployer, with the id) would refuse, read only: for a request that has no worker of its own yet.
+export async function employerProblems(db: Db, workerId: string, input: unknown, editId?: string): Promise<Problem[]> {
+  const known = await listEmployers(db, workerId);
+  if (editId !== undefined && !known.some((e) => e.id === editId)) return [{ code: "employer_unknown" }];
+  const read = readProfile(input);
+  if (!read.ok) return read.problems;
+  if (editId === undefined && known.length >= MAX_EMPLOYERS) return [{ code: "bad_input" }];
+  return nameTaken(known.filter((e) => e.id !== editId), read.profile);
+}
+
 // A new employer, of the kind the worker's pack works for.
 export async function addEmployer(db: Db, workerId: string, input: unknown): Promise<Profiled> {
   const read = readProfile(input);
