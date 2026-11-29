@@ -176,7 +176,7 @@ Phosphor Icons, `@phosphor-icons/react` 2.1.10 (MIT, about 1,500 icons, six weig
 | Everything (the list of screens) | `ListIcon` |
 | Log (all entries) | `ListBulletsIcon` |
 | Employers | `UsersThreeIcon` |
-| Board (the days a board counts) | `CertificateIcon` |
+| Board (the days a board counts) | `IdentificationCardIcon` |
 | Open a screen (a row's caret) | `CaretRightIcon` (mirrored in right-to-left scripts) |
 | Cards waiting for a tick | `HourglassMediumIcon` |
 | Key not set | `WarningCircleIcon` (fill) |

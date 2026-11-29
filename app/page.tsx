@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import type { ReactElement } from "react";
 import { BalanceCard } from "@/components/balance-card";
 import { DayStrip } from "@/components/day-strip";
 import { DemoBanner } from "@/components/demo-banner";
@@ -6,31 +7,15 @@ import { LedgerRow } from "@/components/ledger-row";
 import { TopBar } from "@/components/top-bar";
 import { WaitingBanner } from "@/components/waiting-banner";
 import { getDb } from "@/lib/db/client";
-import { addDays, fyOf, mondayOf, todayIST } from "@/lib/engine/dates";
-import { aggregatorDays, balances, boardDays, dayMarks, filterLog, monthMarks } from "@/lib/engine/projections";
-import type { RecordView } from "@/lib/engine/types";
+import { boardLine, countsPlatformDays } from "@/lib/engine/board";
+import { addDays, mondayOf, todayIST } from "@/lib/engine/dates";
+import { dayMarks, filterLog, monthMarks, orderedBalances } from "@/lib/engine/projections";
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
 import { readRecord } from "@/lib/record/read";
 import { currentWorker } from "@/lib/session";
 
-// The days in the last 12 months that the construction board asks for.
-const BOARD_NEED = 90;
-
-function boardLine(record: RecordView, today: string): string {
-  const { lang, pack } = record.worker;
-  if (packs[pack].counter === "aggregator_days") {
-    const { total } = aggregatorDays(record, fyOf(today));
-    return total === 0 ? t(lang, "boardZero") : t(lang, "platformDays", { count: total });
-  }
-  const { count } = boardDays(record, today);
-  if (count === 0) return t(lang, "boardZero");
-  return count < BOARD_NEED
-    ? t(lang, "boardLeft", { count, need: BOARD_NEED, left: BOARD_NEED - count })
-    : t(lang, "boardDone", { count, need: BOARD_NEED });
-}
-
-export default async function Home() {
+export default async function Home(): Promise<ReactElement> {
   await connection();
   const db = await getDb();
   const worker = await currentWorker(db);
@@ -40,7 +25,7 @@ export default async function Home() {
   const month = today.slice(0, 7);
   // The board line's strip marks only the days the line counts: platform days on the gig pack, and otherwise own work
   // at construction employers.
-  const counted = packs[worker.pack].counter === "aggregator_days" ? "platform" : "construction";
+  const counted = countsPlatformDays(worker.pack) ? "platform" : "construction";
   // A card's strip: the four weeks, Monday to Sunday, that end with this one.
   const thisMonday = mondayOf(today);
   const fourWeeks = { from: addDays(thisMonday, -21), to: addDays(thisMonday, 6) };
@@ -51,8 +36,8 @@ export default async function Home() {
     if (!found) throw new Error(`Home: the record names employer ${id}, which the worker doesn't have`);
     return found;
   };
-  // The employer who owes the most comes first.
-  const cards = balances(record).byEmployer.toSorted((a, b) => b.owedPaise - a.owedPaise);
+  // Who owes money first, the most first, then the latest day worked for them; the employers screen lists them alike.
+  const cards = orderedBalances(record);
   const recent = filterLog(record, {}).filter((row) => row.state === "in_effect").slice(0, 5);
 
   return (

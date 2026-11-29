@@ -113,6 +113,12 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 
   --shadow-sheet: var(--shadow-sheet);
+
+  /* GodUI's skeleton band, the one GodUI animation the app keeps. */
+  --animate-godui-shimmer: godui-shimmer 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  @keyframes godui-shimmer {
+    to { translate: 100% 0; }
+  }
 }
 
 /* Emitted as real variables, because components.css reads them with var(). */

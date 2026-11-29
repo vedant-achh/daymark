@@ -4,6 +4,8 @@ import { freshWorker, openTodayCard, TODAY_CARD } from "./helpers";
 // Nothing reaches past either side of the window. Fixed and portalled elements, the dock and the sheets, don't widen
 // the page's scroll area, so every element is measured as well as the page.
 async function expectNoSidewaysScroll(page: Page) {
+  // Measured at rest: the paid-and-owed bar slides in from its start, inside a track that clips it.
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const { width, scrollWidth, outside } = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const outside = [...document.body.querySelectorAll("*")]
@@ -16,6 +18,18 @@ async function expectNoSidewaysScroll(page: Page) {
   });
   expect(scrollWidth).toBeLessThanOrEqual(width);
   expect(outside).toEqual([]);
+}
+
+// The screens past Home, each with the sheet it opens: the employers list, Ramesh's first employer and the Board.
+async function screens(page: Page): Promise<Array<{ path: string; sheet: string }>> {
+  await page.goto("/employers");
+  const employer = await page.getByRole("list", { name: "ठेकेदार" }).getByRole("link").first().getAttribute("href");
+  if (!employer) throw new Error("the employers list has no link to an employer");
+  return [
+    { path: "/employers", sheet: "ठेकेदार जोड़ें" },
+    { path: employer, sheet: "बदलें" },
+    { path: "/board", sheet: "छूटे दिन लिखें" },
+  ];
 }
 
 async function expectCentredColumn(page: Page, locator: Locator) {
@@ -88,6 +102,17 @@ test.describe("at 360 by 800", () => {
     await expectNoSidewaysScroll(page);
   });
 
+  test("the employers list, an employer and the Board don't scroll sideways, with or without their sheet open", async ({ page }) => {
+    await freshWorker(page, "ramesh");
+    for (const { path, sheet } of await screens(page)) {
+      await page.goto(path);
+      await expectNoSidewaysScroll(page);
+      await page.getByRole("button", { name: sheet, exact: true }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
   test("Home with the no-key sheet open doesn't scroll sideways", async ({ page }) => {
     const { elevenlabs } = await (await page.request.get("/api/status")).json();
     test.skip(elevenlabs === true, "this copy has an ElevenLabs key");
@@ -111,5 +136,17 @@ test.describe("at 1280 by 800", () => {
     await expectCentredColumn(page, page.locator(".dm-dockbar"));
     await page.getByRole("button", { name: "सब कुछ" }).click();
     await expectCentredColumn(page, page.getByRole("dialog"));
+  });
+
+  test("on the employers list, an employer and the Board, the column, the dock and an open sheet are centred", async ({ page }) => {
+    await freshWorker(page, "ramesh");
+    for (const { path, sheet } of await screens(page)) {
+      await page.goto(path);
+      await expectNoSidewaysScroll(page);
+      await expectCentredColumn(page, page.getByRole("main"));
+      await expectCentredColumn(page, page.locator(".dm-dockbar"));
+      await page.getByRole("button", { name: sheet, exact: true }).click();
+      await expectCentredColumn(page, page.getByRole("dialog"));
+    }
   });
 });

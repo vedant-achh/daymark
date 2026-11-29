@@ -16,8 +16,10 @@ export async function getWorker(db: Db, idOrSlug: string): Promise<Worker | null
   return worker;
 }
 
+// In the order they were added. Employers added together tie on that, so their ids order them: a rename then can't
+// move one, and each keeps the tint its place gives it.
 export async function listEmployers(db: Db, workerId: string): Promise<Employer[]> {
-  const rows = await db.select().from(employers).where(eq(employers.workerId, workerId)).orderBy(employers.createdAt, employers.name);
+  const rows = await db.select().from(employers).where(eq(employers.workerId, workerId)).orderBy(employers.createdAt, employers.id);
   return rows.map(({ id, name, aliases, phone, site, kind }) => ({ id, name, aliases, phone, site, kind }));
 }
 
