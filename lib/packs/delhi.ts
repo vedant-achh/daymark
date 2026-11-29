@@ -42,7 +42,7 @@ export const DELHI = {
   partLabels: { sheet: "packPartSheet", sign: "packPartSign", statement: "packPartStatement", affidavit: "packPartAffidavit" },
   signers: ["employer", "union", "officer"],
   signerLabels: { union: "packSignerUnion", officer: "packSignerOfficer" },
-  signHeadings: {}, // Task 3 writes the three page headings
+  signHeadings: { employer: "packSignHeadEmployer", union: "packSignHeadUnion", officer: "packSignHeadOfficer" },
   officeLang: "hi",
   statementNeedsNoSigner: true,
   bring: "packBring", go: "packGo",
