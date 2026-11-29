@@ -22,6 +22,17 @@ const config: NextConfig = {
           { key: "Content-Security-Policy-Report-Only", value: csp },
         ],
       },
+      // HTTPS only: a header on plain http is ignored by browsers and would pin a local run to https. The proxy in front
+      // says which it was with x-forwarded-proto. upgrade-insecure-requests is ignored while the CSP is Report-Only; it takes
+      // effect when the policy is enforced (S16).
+      {
+        source: "/:path*",
+        has: [{ type: "header", key: "x-forwarded-proto", value: "https" }],
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Content-Security-Policy-Report-Only", value: `${csp}; upgrade-insecure-requests` },
+        ],
+      },
       // Next's PWA guide: the worker is never cached, so a new one is always found, and it runs under its own CSP.
       {
         source: "/sw.js",

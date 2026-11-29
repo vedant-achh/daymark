@@ -204,7 +204,8 @@ export function CardFlow({ card, lang, employers, onClosed }: {
       // Asking again can't change these: input the record refuses, or a card already crossed, undone or gone.
       setFailed(answered(response.data.problems));
     } else {
-      setFailed(t(lang, "notSaved"));
+      // A 503 is the demo being full (copies_full), which waiting fixes and asking again right away doesn't.
+      setFailed(t(lang, response?.status === 503 ? "demoFull" : "notSaved"));
     }
     busy.current = false;
     setPending(null);
@@ -221,7 +222,7 @@ export function CardFlow({ card, lang, employers, onClosed }: {
     setPending(null);
     if (response?.status === 200) close("crossed");
     else if (response?.status === 409) setFailed(answered(undefined));
-    else setFailed(t(lang, "notSent"));
+    else setFailed(t(lang, response?.status === 503 ? "demoFull" : "notSent"));
   };
 
   const change = () => {

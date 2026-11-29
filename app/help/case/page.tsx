@@ -28,7 +28,7 @@ export default async function CasePage(): Promise<ReactElement> {
         ) : (
           <>
             <p className="body dm-2">{t(lang, "casePick")}</p>
-            <CasePicker employers={employers} words={{ making: t(lang, "caseMaking"), failed: t(lang, "caseFailed"), full: t(lang, "docsFull") }} />
+            <CasePicker employers={employers} lang={lang} words={{ making: t(lang, "caseMaking"), failed: t(lang, "caseFailed"), full: t(lang, "docsFull") }} />
           </>
         )}
       </main>

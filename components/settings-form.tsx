@@ -4,22 +4,25 @@ import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { useRouter } from "next/navigation";
 import { type ReactElement, type ReactNode, useId, useState } from "react";
+import { SlowWait, useAbort } from "@/components/slow-wait";
 import { Switch } from "@/components/ui/switch";
+import type { LangCode } from "@/lib/engine/languages";
 import type { Prefs } from "@/lib/prefs";
 import type { Setting, SettingProblem } from "@/lib/engine/setting";
+import { useOnline } from "@/lib/use-outbox";
 
 export type SettingsWords = {
   lang: string; unchecked: string; size: string; preview: string; aloud: string; aloudNote: string; on: string; off: string;
   work: string; construction: string; gig: string; recordStays: string; place: string; state: string; city: string;
   profile: string; profileNote: string; profileNoPack: string; name: string; dob: string; save: string; saving: string;
-  saved: string; failed: string; problems: Record<SettingProblem, string>;
+  saved: string; failed: string; tryAgain: string; offSaveWaits: string; problems: Record<SettingProblem, string>;
   fields: { fatherName: string; post: string; presentAddress: string; nomineeName: string; nomineeRelation: string };
 };
 
 type Props = {
   words: SettingsWords;
   prefs: Prefs;
-  lang: string;
+  lang: LangCode;
   pack: "construction" | "gig";
   state: string;
   city: string;
@@ -36,8 +39,8 @@ const SIZES = [100, 125, 150, 200] as const;
 const ANSWER_KEYS = ["fatherName", "post", "presentAddress", "nomineeName", "nomineeRelation"] as const;
 
 // A POST of JSON. Null when the network failed; otherwise the status and the body when it is a plain object.
-async function post(path: string, body: object): Promise<{ status: number; data: Record<string, unknown> } | null> {
-  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+async function post(path: string, body: object, signal: AbortSignal): Promise<{ status: number; data: Record<string, unknown> } | null> {
+  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal })
     .catch(() => null);
   if (!response) return null;
   const data: unknown = await response.json().catch(() => null);
@@ -48,37 +51,46 @@ const PROBLEM_KEYS: readonly SettingProblem[] = ["setProblemBad", "setProblemNum
 
 // Each section's own save button, which is the yes. `run` returns the problem line to show, or null once it all saved;
 // the page is read again after a save, so a new language or size shows at once.
-function SaveRow({ words, run }: { words: SettingsWords; run: () => Promise<string | null> }): ReactElement {
+// The save button waits while the phone is offline, shows the slow-network lines while a save runs, and a failed save keeps
+// its line with a Try again.
+function SaveRow({ words, lang, run }: { words: SettingsWords; lang: LangCode; run: (signal: AbortSignal) => Promise<string | null> }): ReactElement {
   const router = useRouter();
+  const online = useOnline();
+  const abort = useAbort();
   const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" } | { kind: "failed"; line: string }>({ kind: "idle" });
   const save = async () => {
-    if (state.kind === "saving") return;
+    if (state.kind === "saving" || !online) return;
     setState({ kind: "saving" });
-    const line = await run();
+    const line = await run(abort.start());
     if (line !== null) return setState({ kind: "failed", line });
     setState({ kind: "saved" });
     router.refresh();
   };
   return (
     <div className="dm-stack">
-      <button type="button" className="dm-btn dm-btn-primary dm-btn-lg dm-press dm-self-start" aria-disabled={state.kind === "saving"}
+      <button type="button" className="dm-btn dm-btn-primary dm-btn-lg dm-press dm-self-start" aria-disabled={state.kind === "saving" || !online}
         onClick={() => void save()}>
         {state.kind === "saving" ? words.saving : words.save}
       </button>
+      <SlowWait active={state.kind === "saving"} lang={lang} onCancel={abort.cancel} />
       <div role="status" aria-live="polite">
         {state.kind === "saved" && <p className="dm-note"><CheckIcon className="dm-i" weight="bold" aria-hidden />{words.saved}</p>}
         {state.kind === "failed" && (
-          <p className="dm-problem"><WarningCircleIcon className="dm-i" weight="fill" aria-hidden />{state.line}</p>
+          <>
+            <p className="dm-problem"><WarningCircleIcon className="dm-i shrink-0" weight="fill" aria-hidden />{state.line}</p>
+            <button type="button" className="dm-btn dm-btn-secondary dm-press dm-self-start" onClick={() => void save()}>{words.tryAgain}</button>
+          </>
         )}
+        {!online && <p className="dm-tag">{words.offSaveWaits}</p>}
       </div>
     </div>
   );
 }
 
 // Posts each setting in turn and stops at the first the server refuses.
-async function saveSettings(words: SettingsWords, changes: [Setting, string][]): Promise<string | null> {
+async function saveSettings(words: SettingsWords, changes: [Setting, string][], signal: AbortSignal): Promise<string | null> {
   for (const [setting, value] of changes) {
-    const reply = await post("/api/settings", { setting, value });
+    const reply = await post("/api/settings", { setting, value }, signal);
     if (reply?.status === 200) continue;
     const problem = PROBLEM_KEYS.find((key) => key === reply?.data.problem);
     return problem ? words.problems[problem] : words.failed;
@@ -86,8 +98,8 @@ async function saveSettings(words: SettingsWords, changes: [Setting, string][]):
   return null;
 }
 
-async function savePrefs(words: SettingsWords, prefs: Prefs): Promise<string | null> {
-  return (await post("/api/prefs", prefs))?.status === 204 ? null : words.failed;
+async function savePrefs(words: SettingsWords, prefs: Prefs, signal: AbortSignal): Promise<string | null> {
+  return (await post("/api/prefs", prefs, signal))?.status === 204 ? null : words.failed;
 }
 
 function Choice({ on, onPick, className, children }: { on: boolean; onPick: () => void; className: string; children: ReactNode }): ReactElement {
@@ -106,7 +118,7 @@ function Field({ label, children }: { label: string; children: ReactNode }): Rea
 export function SettingsForm(props: Props): ReactElement {
   const { words, prefs, languages, states } = props;
   const ids = useId();
-  const [lang, setLang] = useState(props.lang);
+  const [lang, setLang] = useState<string>(props.lang);
   const [size, setSize] = useState<Prefs["size"]>(prefs.size);
   const [aloud, setAloud] = useState(prefs.aloud);
   const [pack, setPack] = useState(props.pack);
@@ -143,7 +155,7 @@ export function SettingsForm(props: Props): ReactElement {
             </li>
           ))}
         </ul>
-        <SaveRow words={words} run={() => saveSettings(words, lang === props.lang ? [] : [["lang", lang]])} />
+        <SaveRow words={words} lang={props.lang} run={(s) => saveSettings(words, lang === props.lang ? [] : [["lang", lang]], s)} />
       </section>
 
       <section className="dm-stack" aria-labelledby={`${ids}-size`}>
@@ -155,7 +167,7 @@ export function SettingsForm(props: Props): ReactElement {
         </div>
         {/* The sentence is sized against the page's own size, so it shows what the chosen size will look like. */}
         <p className="set-preview" style={{ fontSize: `${(size / prefs.size) * 1.125}rem` }}>{words.preview}</p>
-        <SaveRow words={words} run={() => savePrefs(words, { size, aloud: prefs.aloud })} />
+        <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { size, aloud: prefs.aloud }, s)} />
       </section>
 
       <section className="dm-stack" aria-labelledby={`${ids}-aloud`}>
@@ -168,7 +180,7 @@ export function SettingsForm(props: Props): ReactElement {
           </span>
         </label>
         <p className="dm-tag">{words.aloudNote}</p>
-        <SaveRow words={words} run={() => savePrefs(words, { size: prefs.size, aloud })} />
+        <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { size: prefs.size, aloud }, s)} />
       </section>
 
       <section className="dm-stack" aria-labelledby={`${ids}-work`}>
@@ -178,7 +190,7 @@ export function SettingsForm(props: Props): ReactElement {
           <Choice on={pack === "gig"} onPick={() => setPack("gig")} className="dm-chip dm-chip-plain">{words.gig}</Choice>
         </div>
         <p className="dm-tag">{words.recordStays}</p>
-        <SaveRow words={words} run={() => saveSettings(words, pack === props.pack ? [] : [["pack", pack]])} />
+        <SaveRow words={words} lang={props.lang} run={(s) => saveSettings(words, pack === props.pack ? [] : [["pack", pack]], s)} />
       </section>
 
       <section className="dm-stack" aria-labelledby={`${ids}-place`}>
@@ -192,7 +204,7 @@ export function SettingsForm(props: Props): ReactElement {
           <input className="dm-input" name="city" value={city} maxLength={60} autoComplete="address-level2"
             onChange={(e) => setCity(e.target.value)} />
         </Field>
-        <SaveRow words={words} run={() => saveSettings(words, place())} />
+        <SaveRow words={words} lang={props.lang} run={(s) => saveSettings(words, place(), s)} />
       </section>
 
       <section className="dm-stack" aria-labelledby={`${ids}-profile`}>
@@ -212,7 +224,7 @@ export function SettingsForm(props: Props): ReactElement {
             </Field>
           ))
         ) : <p className="dm-tag">{words.profileNoPack}</p>}
-        <SaveRow words={words} run={() => saveSettings(words, profile())} />
+        <SaveRow words={words} lang={props.lang} run={(s) => saveSettings(words, profile(), s)} />
       </section>
     </>
   );

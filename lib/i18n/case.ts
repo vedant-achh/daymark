@@ -5,7 +5,7 @@ import type { Message } from "../i18n.ts";
 export const hi = {
   caseMake: "केस बनाएँ",
   casePick: "किसके यहाँ का केस बनाना है?",
-  caseNone: "अभी किसी के यहाँ कुछ नहीं लिखा। पहले कोई दिन लिखिए।",
+  caseNone: "अभी कोई मालिक नहीं। बोलिए: “शर्मा जी के यहाँ आज काम किया”",
   caseMaking: "बन रहा है…",
   caseFailed: "केस नहीं बन पाया। फिर से दबाइए।",
   caseDocTitle: "{employer}: केस का सार",
@@ -39,7 +39,7 @@ export const hi = {
 export const en: Record<keyof typeof hi, Message> = {
   caseMake: "Make a case summary",
   casePick: "Whose case do you want to make?",
-  caseNone: "Nothing is written for any employer yet. Write a day first.",
+  caseNone: "No employers yet. Say: “Worked at Sharma ji's today”",
   caseMaking: "Making it…",
   caseFailed: "Couldn't make the case summary. Tap again.",
   caseDocTitle: "{employer}: case summary",
@@ -80,7 +80,7 @@ export const en: Record<keyof typeof hi, Message> = {
 export const ta: Record<keyof typeof hi, Message> = {
   caseMake: "கணக்குச் சுருக்கம் உருவாக்குங்கள்",
   casePick: "யாரிடம் செய்த வேலையின் சுருக்கம் வேண்டும்?",
-  caseNone: "இன்னும் யாரிடமும் எதுவும் எழுதப்படவில்லை. முதலில் ஒரு நாளை எழுதுங்கள்.",
+  caseNone: "இன்னும் முதலாளிகள் இல்லை. சொல்லுங்கள்: “இன்று சர்மா ஜி இடம் வேலை செய்தேன்”",
   caseMaking: "உருவாகிறது…",
   caseFailed: "சுருக்கத்தை உருவாக்க முடியவில்லை. மீண்டும் தொடுங்கள்.",
   caseDocTitle: "{employer}: கணக்குச் சுருக்கம்",

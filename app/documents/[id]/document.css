@@ -19,6 +19,8 @@ body:has(.dm-doc) .dm-screen { padding-block-end: max(var(--space-6), env(safe-a
 .dm-doc { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); background: var(--surface);
   color: var(--ink); border: 1px solid var(--hairline); border-radius: var(--radius-s); break-after: page; }
 .dm-doc:last-child { break-after: auto; }
+/* A long name or city wraps inside the page at 360 px instead of pushing it wider. */
+.dm-doc { min-inline-size: 0; overflow-wrap: anywhere; }
 .dm-doc-title { font-size: 26px; line-height: 1.38; font-weight: 600; }
 .dm-doc-note, .dm-doc-text { font-size: 15px; line-height: 1.6; }
 .dm-doc-text { font-weight: 600; }
@@ -30,9 +32,9 @@ body:has(.dm-doc) .dm-screen { padding-block-end: max(var(--space-6), env(safe-a
 .dm-doc-field .dm-doc-tag { font-size: 14px; line-height: 1.5; font-weight: 400; color: var(--ink-2); }
 
 .dm-doc-table { inline-size: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.43; }
-.dm-doc-table th { text-align: start; font-weight: 600; color: var(--ink-2); padding: var(--space-1) var(--space-1) var(--space-1) 0;
+.dm-doc-table th { text-align: start; font-weight: 600; color: var(--ink-2); padding-block: var(--space-1); padding-inline: 0 var(--space-1);
   border-block-end: 1px solid var(--ink-3); }
-.dm-doc-table td { padding: var(--space-2) var(--space-1) var(--space-2) 0; border-block-end: 1px solid var(--hairline); vertical-align: top;
+.dm-doc-table td { padding-block: var(--space-2); padding-inline: 0 var(--space-1); border-block-end: 1px solid var(--hairline); vertical-align: top;
   font-variant-numeric: tabular-nums; }
 .dm-doc-table thead { display: table-header-group; }
 .dm-doc-table tr { break-inside: avoid; }

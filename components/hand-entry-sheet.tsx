@@ -260,13 +260,13 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const [replacing, setReplacing] = useState<Card | null>(null);
   const [crossed, setCrossed] = useState(false);
   const [making, setMaking] = useState(false);
-  const [notMade, setNotMade] = useState(false);
+  const [notMade, setNotMade] = useState<"notMade" | "demoFull" | null>(null);
   const [alreadySaved, setAlreadySaved] = useState(false);
 
   const make = async () => {
     if (!ready || making || body === null) return;
     setMaking(true);
-    setNotMade(false);
+    setNotMade(null);
     setAlreadySaved(false);
     // The server crosses the card this one replaces in the same step that makes it. An entry kept on the phone goes up
     // under its own key, so it makes one card however often it is sent.
@@ -291,7 +291,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
       setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: [], failed: true, network: true } }));
       setTries((n) => n + 1);
     } else {
-      setNotMade(true);
+      setNotMade(response?.status === 503 ? "demoFull" : "notMade"); // 503 is a full demo (copies_full)
     }
     setMaking(false);
   };
@@ -490,7 +490,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                 {offline ? t(lang, "keepOnPhone") : t(lang, making ? "making" : "next")}
               </button>
               {keepError !== null && <p className="dm-problem" role="alert">{t(lang, keepError === "full" ? "keepFull" : "keepFailed")}</p>}
-              {notMade && <p className="dm-problem" role="alert">{t(lang, "notMade")}</p>}
+              {notMade !== null && <p className="dm-problem" role="alert">{t(lang, notMade)}</p>}
               {alreadySaved && <p className="dm-problem" role="alert">{t(lang, "dayAlreadySaved")}</p>}
             </div>
           </div>

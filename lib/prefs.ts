@@ -1,5 +1,5 @@
 // The reader's own settings, kept in one cookie. The value is versioned: `1.<size>.<0|1>`.
-export const PREFS_COOKIE = { name: "dm_p", httpOnly: true, sameSite: "lax", path: "/", maxAge: 365 * 24 * 60 * 60 } as const;
+export const PREFS_COOKIE = { name: "dm_p", httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 365 * 24 * 60 * 60 } as const;
 
 export type Prefs = { size: 100 | 125 | 150 | 200; aloud: boolean };
 export const DEFAULT_PREFS: Prefs = { size: 100, aloud: true };

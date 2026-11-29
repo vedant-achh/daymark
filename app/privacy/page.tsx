@@ -1,7 +1,7 @@
-import { FileCsvIcon } from "@phosphor-icons/react/dist/ssr/FileCsv";
 import { connection } from "next/server";
 import type { ReactElement } from "react";
 import { ConsentSwitch } from "@/components/consent-switch";
+import { CsvButton } from "@/components/csv-button";
 import { DeleteSheet } from "@/components/delete-sheet";
 import { BackButton } from "@/components/navigation";
 import { RestoreCodeSheet } from "@/components/restore-code-sheet";
@@ -57,10 +57,7 @@ export default async function PrivacyPage(): Promise<ReactElement> {
         <section className="dm-stack" aria-labelledby="priv-take">
           <h2 className="title" id="priv-take">{t(lang, "privTake")}</h2>
           <TakeRecord label={t(lang, "privTakePdf")} making={t(lang, "privMaking")} failed={t(lang, "notSent")} primary />
-          <a href="/api/export/csv" download className="dm-btn dm-btn-secondary dm-btn-lg dm-btn-block dm-press">
-            <FileCsvIcon className="dm-i" weight="bold" aria-hidden />
-            {t(lang, "csvButton")}
-          </a>
+          <CsvButton lang={lang} />
           <p className="dm-tag">{t(lang, "privTakeNote")} {t(lang, "restTakeNote")}</p>
         </section>
 
