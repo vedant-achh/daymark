@@ -234,10 +234,10 @@ export const ta: Record<keyof typeof hi, Message> = {
 export type PackKey = keyof typeof hi;
 
 // A document's own strings, in the language of the page it's written for (a page's language isn't always the screen's,
-// so this reads the file's table for that language directly, as printText does).
+// so this reads the file's table for that language directly, as printText does). A language with no table here reads in English.
 const tables = { hi, en, ta };
 export function packText(lang: Lang, key: PackKey, vars: Record<string, string | number> = {}): string {
-  const message = tables[lang][key];
+  const message = tables[lang === "hi" || lang === "ta" ? lang : "en"][key];
   const template = typeof message === "string" ? message : message.other;
-  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(vars[name] ?? placeholder));
+  return template.replace(/\{(\w+)\}/g, (placeholder: string, name: string) => String(vars[name] ?? placeholder));
 }

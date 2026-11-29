@@ -5,6 +5,7 @@ import { ANSWERABLE, YES_NO } from "../packs/board.ts";
 import { addDays, todayIST } from "./dates.ts";
 import { type DocBlock, type DocDraft, type DocPage, receiptOf } from "./document.ts";
 import { boardDays, inEffect } from "./projections.ts";
+import { LOCALE } from "./languages.ts";
 import { asciiDigits } from "./text.ts";
 import type { Employer, Lang, RecordView } from "./types.ts";
 import { isStorable } from "./validate.ts";
@@ -130,7 +131,6 @@ export function checkPackAnswer(field: string, value: unknown, employers: Pick<E
   return ok(text);
 }
 
-const LOCALE = { hi: "hi-IN", en: "en-IN", ta: "ta-IN" } as const;
 const PART_HEADINGS = { work: "packSecWork", personal: "packSecPersonal", other: "packSecOther" } as const;
 const TAGS = { record: "record", said: "said", portal: "portal" } as const;
 type FieldRow = Extract<DocBlock, { kind: "fields" }>["rows"][number];
