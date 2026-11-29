@@ -23,12 +23,11 @@ import * as sign from "./i18n/signers.ts";
 import * as start from "./i18n/start.ts";
 import * as st from "./i18n/states.ts";
 
-// The language a screen is written in.
-// ponytail: Tamil screens read in English, because only Hindi and English have strings yet. Once the Tamil strings
-// arrive, add "ta" to ScreenLang with its own table here, and do the same for each language after it.
-export type ScreenLang = "hi" | "en";
-export const screenLang = (lang: LangCode): ScreenLang => (lang === "hi" ? "hi" : "en");
-export const LOCALE = { hi: "hi-IN", en: "en-IN" } as const;
+// The language a screen is written in. Tamil screens turn on once core-ta.ts holds Phase 1's strings in Tamil; until
+// then a Tamil worker's screens read in English. Every other language reads in English until it registers a table.
+export type ScreenLang = "hi" | "en" | "ta";
+export const screenLang = (lang: LangCode): ScreenLang => (lang === "hi" ? "hi" : lang === "ta" && coreTa !== null ? "ta" : "en");
+export const LOCALE = { hi: "hi-IN", en: "en-IN", ta: "ta-IN" } as const;
 
 // A string that depends on a count has a form for each plural category, picked with Intl.PluralRules.
 export type Message = string | { one: string; other: string };

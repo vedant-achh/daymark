@@ -15,7 +15,8 @@ import type { Draft, Problem } from "../engine/validate.ts";
 import { packs } from "../packs.ts";
 import { cardOf, entryCanonical, FIRST_PREV_HASH, getWorker, listEmployers, readRecord, uuidShape } from "./read.ts";
 
-export type Card = { id: string; status: "open" | "saved" | "crossed" | "undone"; text: string; say: string;
+// lang is the language text and say are written in, which the voice that reads them aloud follows.
+export type Card = { id: string; status: "open" | "saved" | "crossed" | "undone"; text: string; say: string; lang: Lang;
   hash: string; verb: Verb; numbers: number[]; draft: Draft; source: Source; createdAt: string; decidedAt: string | null };
 export type Saved = { seq: number; receipt: string; lateByDays: number };
 export const UNDO_MS = 15_000; // the toast offers Undo for 8 s; the rest is network slack

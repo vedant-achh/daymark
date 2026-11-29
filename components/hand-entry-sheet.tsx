@@ -27,7 +27,9 @@ export type HandEntryPreset = {
 type Form = {
   of: number | null; // the seq of the entry a fix replaces
   kind: BaseBody["kind"];
-  employer: string | null; // an employer's id, or NEW_EMPLOYER, or null until one is picked
+  // The employers picked, an employer's id or NEW_EMPLOYER each, in the order picked. A day of platform work may pick
+  // several; every other entry picks one.
+  employers: string[];
   newName: string;
   date: string | null; // null is today
   range: boolean;
@@ -35,7 +37,8 @@ type Form = {
   part: "full" | "half" | "hours";
   hours: string;
   rate: string | null; // null until the worker types one
-  amount: string; // the amount, or a platform day's earnings
+  amount: string; // the amount of a payment, an advance or a deduction
+  earned: Record<string, string>; // a platform day's earnings, by employer id or NEW_EMPLOYER; "" before one is picked
 };
 
 // A preview that failed, offline or on a server fault, has no problems to show and says so.
@@ -52,30 +55,49 @@ const textOf = (value: string | number | undefined) => (value === undefined ? ""
 // The place of a part of the form in its entrance, one after another.
 const order = (i: number) => ({ "--i": i }) as CSSProperties;
 
+// Several platforms can be picked for one day of platform work. A fix or a range keeps to one.
+const severalAllowed = (form: Pick<Form, "kind" | "of" | "range">) => form.kind === "platform_day" && form.of === null && !form.range;
+
 function fromBody(body: BaseBody): Partial<Form> {
-  const common = { kind: body.kind, employer: body.employerId, date: body.date };
+  const common = { kind: body.kind, employers: [body.employerId], date: body.date };
   if (body.kind === "work") return { ...common, ...(body.hours === undefined ? { part: body.part } : { part: "hours", hours: String(body.hours) }) };
-  if (body.kind === "platform_day") return { ...common, amount: body.earnedPaise === undefined ? "" : rupeesText(body.earnedPaise) };
+  if (body.kind === "platform_day") return { ...common, earned: body.earnedPaise === undefined ? {} : { [body.employerId]: rupeesText(body.earnedPaise) } };
   return { ...common, amount: rupeesText(body.amountPaise) };
 }
 
 function fromItem(item: BaseItem): Partial<Form> {
-  const employer = "id" in item.employer ? { employer: item.employer.id } : { employer: NEW_EMPLOYER, newName: item.employer.newName };
+  const key = "id" in item.employer ? item.employer.id : NEW_EMPLOYER;
+  const employer = "id" in item.employer ? { employers: [key] } : { employers: [key], newName: item.employer.newName };
   const common = { kind: item.kind, ...employer, date: item.date };
   if (item.kind === "work") {
     return { ...common, range: item.to !== undefined, to: textOf(item.to), rate: item.rate === undefined ? null : String(item.rate),
       ...(item.hours === undefined ? { part: item.part ?? "full" } : { part: "hours", hours: String(item.hours) }) };
   }
-  if (item.kind === "platform_day") return { ...common, range: item.to !== undefined, to: textOf(item.to), amount: textOf(item.earned) };
+  if (item.kind === "platform_day") {
+    return { ...common, range: item.to !== undefined, to: textOf(item.to), earned: item.earned === undefined ? {} : { [key]: textOf(item.earned) } };
+  }
   return { ...common, amount: String(item.amount) };
+}
+
+// A card of one day at several platforms, back as a form: each platform in the order it was picked, with its earnings.
+function fromPlatforms(items: ItemInput[]): Partial<Form> | null {
+  const days = items.flatMap((item) => (item.kind === "platform_day" && item.to === undefined ? [item] : []));
+  const [first] = days;
+  if (!first || days.length !== items.length || days.some((day) => day.date !== first.date)) return null;
+  const keys = days.map((day) => ("id" in day.employer ? day.employer.id : NEW_EMPLOYER));
+  const fresh = days.flatMap((day) => ("newName" in day.employer ? [day.employer.newName] : []));
+  return { kind: "platform_day", date: first.date, employers: keys, newName: fresh[0] ?? "",
+    earned: Object.fromEntries(days.flatMap((day, i) => (day.earned === undefined ? [] : [[keys[i] ?? "", textOf(day.earned)] as const]))) };
 }
 
 // The form a preset fills. A removal isn't a form, so its card's input opens a blank one.
 function formOf(preset: HandEntryPreset, first: BaseBody["kind"]): Form {
-  const blank: Form = { of: null, kind: preset.kind ?? first, employer: preset.employerId ?? null, newName: "", date: null,
-    range: preset.range ?? false, to: "", part: "full", hours: "", rate: null, amount: "" };
+  const blank: Form = { of: null, kind: preset.kind ?? first, employers: preset.employerId === undefined ? [] : [preset.employerId],
+    newName: "", date: null, range: preset.range ?? false, to: "", part: "full", hours: "", rate: null, amount: "", earned: {} };
   const fixed = preset.fixOf && carried(preset.fixOf.body);
   if (preset.fixOf && fixed) return { ...blank, ...fromBody(fixed), of: preset.fixOf.seq };
+  const several = preset.card && preset.card.draft.input.items.length > 1 ? fromPlatforms(preset.card.draft.input.items) : null;
+  if (several) return { ...blank, ...several };
   const { item } = preset;
   if (!item || item.kind === "removal") return blank;
   return { ...blank, ...fromItem(item.kind === "fix" ? item.item : item), of: item.kind === "fix" ? item.of : null };
@@ -89,24 +111,29 @@ function rateToSend(form: Form, usualRate: number | null): string | null {
   return paise === null || paise !== usualRate ? typed : null;
 }
 
-// The one item the form sends, as the worker filled it. Null while घंटे is picked and blank: validate reads blank hours
-// as none, which would make a full day.
-function itemOf(form: Form, today: string, rate: string | null): object | null {
-  const employer = form.employer === null ? undefined : form.employer === NEW_EMPLOYER ? { newName: form.newName } : { id: form.employer };
-  const common = { kind: form.kind, employer, date: form.date ?? today };
+// The items the form sends, as the worker filled them: one for each platform picked on a day of platform work, and one
+// for anything else. Null while घंटे is picked and blank: validate reads blank hours as none, which would make a full day.
+function itemsOf(form: Form, today: string, rate: string | null): object[] | null {
+  const picked: (string | null)[] = form.employers.length === 0 ? [null] : form.employers;
   const to = form.range && form.of === null && form.to !== "" ? { to: form.to } : {};
-  let base: object;
-  if (form.kind === "work") {
-    if (form.part === "hours" && form.hours.trim() === "") return null;
-    const hours = Number(asciiDigits(form.hours.trim()));
-    base = { ...common, ...to, ...(form.part === "hours" ? { hours: Number.isFinite(hours) ? hours : form.hours } : { part: form.part }),
-      ...(rate === null ? {} : { rate }) };
-  } else if (form.kind === "platform_day") {
-    base = { ...common, ...to, ...(form.amount.trim() === "" ? {} : { earned: form.amount }) };
-  } else {
-    base = { ...common, amount: form.amount };
-  }
-  return form.of === null ? base : { kind: "fix", of: form.of, item: base };
+  const items = picked.map((key): object | null => {
+    const employer = key === null ? undefined : key === NEW_EMPLOYER ? { newName: form.newName } : { id: key };
+    const common = { kind: form.kind, employer, date: form.date ?? today };
+    let base: object;
+    if (form.kind === "work") {
+      if (form.part === "hours" && form.hours.trim() === "") return null;
+      const hours = Number(asciiDigits(form.hours.trim()));
+      base = { ...common, ...to, ...(form.part === "hours" ? { hours: Number.isFinite(hours) ? hours : form.hours } : { part: form.part }),
+        ...(rate === null ? {} : { rate }) };
+    } else if (form.kind === "platform_day") {
+      const earned = form.earned[key ?? ""] ?? "";
+      base = { ...common, ...to, ...(earned.trim() === "" ? {} : { earned }) };
+    } else {
+      base = { ...common, amount: form.amount };
+    }
+    return form.of === null ? base : { kind: "fix", of: form.of, item: base };
+  });
+  return items.every((item): item is object => item !== null) ? items : null;
 }
 
 // The rate a draft's work carries: the one the card would remember, or the one a fix keeps.
@@ -145,13 +172,20 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const refresh = useRefresh();
   const [form, setForm] = useState(() => formOf(preset, kinds[0] ?? "work"));
   const set = (patch: Partial<Form>) => setForm((was) => ({ ...was, ...patch }));
+  // A tap on an employer's chip: on a day of platform work it picks or drops that platform, and elsewhere it picks the
+  // one employer. Earnings typed before any platform was picked go to the first one.
+  const pick = (key: string) => setForm((was) => {
+    const employers = !severalAllowed(was) ? [key] : was.employers.includes(key) ? was.employers.filter((e) => e !== key) : [...was.employers, key];
+    const early = was.employers.length === 0 && was.earned[""] !== undefined && was.earned[key] === undefined;
+    return { ...was, employers, rate: null, ...(early ? { earned: { ...was.earned, [key]: was.earned[""] ?? "" } } : {}) };
+  });
   // The latest preview, and the rate the card would use, from the last preview that sent no rate.
   const [{ preview, usual }, setPreviewed] = useState<{ preview: Preview | null; usual: Usual | null }>({ preview: null, usual: null });
-  const usualRate = usual?.employer === form.employer ? usual.paise : null;
+  const employer = form.employers[0] ?? null;
+  const usualRate = usual?.employer === employer ? usual.paise : null;
   const rate = rateToSend(form, usualRate);
-  const item = itemOf(form, today, rate);
-  const body = item === null || today === "" ? null : JSON.stringify({ items: [item] });
-  const { employer } = form;
+  const items = itemsOf(form, today, rate);
+  const body = items === null || today === "" ? null : JSON.stringify({ items });
   // A preview that failed asks again 3 seconds later.
   const [tries, setTries] = useState(0);
   // The card the form would make, asked for 300 ms after the last change.
@@ -184,19 +218,23 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
 
   const problems = current?.ok === false ? current.problems : [];
   const filled: Record<string, boolean> = {
-    employer: form.employer !== null && (form.employer !== NEW_EMPLOYER || form.newName.trim() !== ""),
+    employer: form.employers.length > 0 && (!form.employers.includes(NEW_EMPLOYER) || form.newName.trim() !== ""),
     date: true, to: form.range, rate: true,
-    hours: form.hours.trim() !== "", amount: form.amount.trim() !== "", earned: form.amount.trim() !== "",
+    hours: form.hours.trim() !== "", amount: form.amount.trim() !== "",
   };
   // A field's problem shows once the worker has filled it. Problems with no field on the form show by the preview.
   const problemAt = (field: string) => (filled[field] ? problems.find((p) => p.field === field)?.code : undefined);
+  // A platform's earnings problem: the card's items follow the order the platforms were picked, so item i is platform i.
+  const earnedProblemAt = (i: number, key: string) =>
+    ((form.earned[key] ?? "").trim() === "" ? undefined : problems.find((p) => p.field === "earned" && (p.item ?? 0) === i)?.code);
   const elsewhere = [...new Set(problems.filter((p) => p.field === undefined || !FORM_FIELDS.has(p.field)).map((p) => p.code))];
   const described = (field: string) => {
     const code = problemAt(field);
     return { "aria-invalid": code !== undefined, "aria-describedby": code === undefined ? undefined : `${id}${field}-problem` };
   };
-  const moneyField = form.kind === "platform_day" ? "earned" : "amount";
   const noun = packs[pack].employerNoun[screenLang(lang)];
+  const nameOf = (key: string) => (key === NEW_EMPLOYER ? form.newName.trim() || t(lang, "newEmployer") : employers.find((e) => e.id === key)?.name ?? "");
+  const several = severalAllowed(form);
   const ready = current?.ok === true && current.body === body;
 
   // The card आगे made, kept after a save so its Undo can bring it back.
@@ -272,7 +310,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                 <div className="dm-chips">
                   {kinds.map((kind) => (
                     <button key={kind} type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.kind === kind}
-                      onClick={() => set({ kind })}>
+                      onClick={() => set({ kind, employers: kind === "platform_day" ? form.employers : form.employers.slice(0, 1) })}>
                       <Tick on={form.kind === kind} />
                       {t(lang, `kind_${kind}`)}
                     </button>
@@ -282,23 +320,24 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
             )}
             <fieldset className="dm-field dm-rise" style={order(1)}>
               <legend className="label">{t(lang, "whichEmployer", { noun })}</legend>
+              {several && <p className="body dm-2">{t(lang, "gigPickSeveral")}</p>}
               <div className="dm-chips">
                 {employers.map((employer, i) => (
-                  <button key={employer.id} type="button" className="dm-chip dm-press" aria-pressed={form.employer === employer.id}
-                    onClick={() => set({ employer: employer.id, rate: null })}>
-                    <Tick on={form.employer === employer.id} />
+                  <button key={employer.id} type="button" className="dm-chip dm-press" aria-pressed={form.employers.includes(employer.id)}
+                    onClick={() => pick(employer.id)}>
+                    <Tick on={form.employers.includes(employer.id)} />
                     <Monogram name={employer.name} tint={(i % 6) + 1} />
                     {employer.name}
                   </button>
                 ))}
-                <button type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.employer === NEW_EMPLOYER}
-                  onClick={() => set({ employer: NEW_EMPLOYER, rate: null })}>
-                  <Tick on={form.employer === NEW_EMPLOYER} />
+                <button type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.employers.includes(NEW_EMPLOYER)}
+                  onClick={() => pick(NEW_EMPLOYER)}>
+                  <Tick on={form.employers.includes(NEW_EMPLOYER)} />
                   <PlusIcon className="dm-i" weight="bold" aria-hidden />
                   {t(lang, "newEmployer")}
                 </button>
               </div>
-              {form.employer === NEW_EMPLOYER ? (
+              {form.employers.includes(NEW_EMPLOYER) ? (
                 <label className="dm-field">
                   <span className="label">{t(lang, "newName")}</span>
                   <input className="dm-input" autoComplete="off" value={form.newName} {...described("employer")}
@@ -316,7 +355,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
               <FieldProblem id={`${id}date-problem`} code={problemAt("date")} lang={lang} />
               {form.of === null && form.kind !== "payment" && form.kind !== "advance" && form.kind !== "deduction" && (
                 <button type="button" role="switch" aria-checked={form.range} className="dm-switchrow"
-                  onClick={() => set({ range: !form.range })}>
+                  onClick={() => set({ range: !form.range, employers: form.range ? form.employers : form.employers.slice(0, 1) })}>
                   <span className="label">{t(lang, "severalDays")}</span>
                   <span className="dm-switch" aria-hidden="true" />
                 </button>
@@ -364,19 +403,36 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                   <FieldProblem id={`${id}rate-problem`} code={problemAt("rate")} lang={lang} />
                 </div>
               </>
+            ) : form.kind === "platform_day" ? (
+              <div className="dm-field dm-rise" style={order(3)}>
+                {(form.employers.length === 0 ? [""] : form.employers).map((key, i, all) => {
+                  const code = earnedProblemAt(i, key);
+                  return (
+                    <div key={key} className="dm-field">
+                      <label className="dm-field">
+                        <span className="label">{all.length > 1 ? t(lang, "gigEarnedFor", { name: nameOf(key) }) : t(lang, "earnings")}</span>
+                        <input className="dm-input" inputMode="decimal" autoComplete="off" value={form.earned[key] ?? ""}
+                          aria-invalid={code !== undefined} aria-describedby={code === undefined ? undefined : `${id}earned${i}-problem`}
+                          onChange={(event) => set({ earned: { ...form.earned, [key]: event.target.value } })} />
+                      </label>
+                      <FieldProblem id={`${id}earned${i}-problem`} code={code} lang={lang} />
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <div className="dm-field dm-rise" style={order(3)}>
                 <label className="dm-field">
-                  <span className="label">{t(lang, form.kind === "platform_day" ? "earnings" : "amount")}</span>
-                  <input className="dm-input" inputMode="decimal" autoComplete="off" value={form.amount} {...described(moneyField)}
+                  <span className="label">{t(lang, "amount")}</span>
+                  <input className="dm-input" inputMode="decimal" autoComplete="off" value={form.amount} {...described("amount")}
                     onChange={(event) => set({ amount: event.target.value })} />
                 </label>
-                <FieldProblem id={`${id}${moneyField}-problem`} code={problemAt(moneyField)} lang={lang} />
+                <FieldProblem id={`${id}amount-problem`} code={problemAt("amount")} lang={lang} />
               </div>
             )}
             <section className="dm-preview dm-rise" aria-label={t(lang, "previewLabel")} aria-live="polite" style={order(5)}>
               <p className="label dm-2">{t(lang, "previewLabel")}</p>
-              {current?.ok ? <p className="readback">{current.text}</p>
+              {current?.ok ? <p className="readback" lang={lang}>{current.text}</p>
                 : current?.failed ? <p className="dm-problem" role="status">{t(lang, "previewFailed")}</p>
                 : <p className="body dm-2">{t(lang, problems.length > 0 ? "previewFix" : "previewEmpty")}</p>}
               {elsewhere.map((code) => <FieldProblem key={code} id={`${id}${code}`} code={code} lang={lang} />)}
@@ -391,7 +447,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
           </div>
         </form>
       </DrawerContent>
-      {card && <CardFlow key={card.id} card={card} lang={lang} onClosed={cardClosed} />}
+      {card && <CardFlow key={card.id} card={card} lang={lang} employers={employers} onClosed={cardClosed} />}
     </Drawer>
   );
 }

@@ -125,23 +125,74 @@ function englishPhrase({ body, dates, employer, remembered }: Phrase, s: Style):
   }
 }
 
-const HINDI_VERBS: Record<Verb, string> = { write: "लिख दूँ?", change: "बदल दूँ?", remove: "हटा दूँ?" };
-const ENGLISH_VERBS: Record<Verb, string> = { write: "Shall I write it down?", change: "Shall I change it?", remove: "Shall I remove it?" };
+// Tamil's templates are Claude's draft until the Tamil speaker's check. A line ends with "." and starts with the date.
+function tamil(line: Line, s: Style): string {
+  switch (line.kind) {
+    case "note":
+      return `குறிப்பு: ${line.note}`;
+    case "reason":
+      return `காரணம்: ${line.reason}`;
+    case "new_employer":
+      return `${line.name} புதியது`;
+    case "unusual":
+      return `கவனிக்கவும், வழக்கமாக ${s.money(line.usualPaise)}`;
+    case "late":
+      return `இது ${s.count(line.days)} நாள் கழித்து ${line.change ? "மாற்றப்படுகிறது" : "எழுதப்படுகிறது"}`;
+    case "phrase": {
+      const said = tamilPhrase(line.phrase, s);
+      return line.label === "before" ? `முன்பு: ${said}` : line.label === "now" ? `இப்போது: ${said}` : said;
+    }
+  }
+}
+
+function tamilPhrase({ body, dates, employer, remembered }: Phrase, s: Style): string {
+  const days = dates.length;
+  const when = whenOf(dates, body.date, s);
+  const daily = days > 1 ? " தினமும்" : "";
+  switch (body.kind) {
+    case "work": {
+      const part = body.part === "full" ? "முழு நாள்" : "அரை நாள்";
+      const whose = body.person === undefined ? "" : `${body.person}-இன் `;
+      const hours = body.hours === undefined ? [] : [`${s.hours(body.hours)} மணி நேரம்${daily}`];
+      return [`${when} ${employer}-இடம் ${whose}${days > 1 ? `${s.count(days)} ` : ""}${part} வேலை`, ...hours,
+        `${s.money(body.ratePaise)}${daily}`, ...(remembered ? ["கடந்த முறை போல"] : []),
+        ...(body.overtimePaise === undefined ? [] : [`கூடுதல் நேரம் ${s.money(body.overtimePaise)}${daily}`])].join(", ");
+    }
+    case "platform_day":
+      return [`${when} ${employer}-ல் ${days > 1 ? `${s.count(days)} நாள் ` : ""}வேலை`,
+        ...(body.earnedPaise === undefined ? [] : [`${s.money(body.earnedPaise)}${daily} வருமானம்`])].join(", ");
+    case "payment":
+      return `${when} ${employer}-இடமிருந்து ${s.money(body.amountPaise)} கிடைத்தது`;
+    case "advance":
+      return `${when} ${employer}-இடமிருந்து ${s.money(body.amountPaise)} முன்பணம் கிடைத்தது`;
+    case "deduction":
+      return `${when} ${employer} ${s.money(body.amountPaise)} பிடித்தம் செய்தது`;
+  }
+}
+
+// Each language's line writer, the mark that ends a line, and the question that ends the card.
+const LANGUAGE_OF_CARD = {
+  hi: { line: hindi, stop: "।", verbs: { write: "लिख दूँ?", change: "बदल दूँ?", remove: "हटा दूँ?" } },
+  en: { line: english, stop: ".", verbs: { write: "Shall I write it down?", change: "Shall I change it?", remove: "Shall I remove it?" } },
+  ta: { line: tamil, stop: ".", verbs: { write: "எழுதட்டுமா?", change: "மாற்றட்டுமா?", remove: "நீக்கட்டுமா?" } },
+} satisfies Record<Lang, { line: (line: Line, s: Style) => string; stop: string; verbs: Record<Verb, string> }>;
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// ponytail: Tamil reads back in English until Phase 3 writes its templates.
-const wordsFor = (lang: Lang) => (lang === "hi" ? "hi" : "en");
 // ponytail: hours are spoken digit by digit after the point, "चार दशमलव पाँच". Natural Hindi fractions
 // (साढ़े चार, सवा चार) wait for the Hindi speaker's check.
-function spokenDecimal(n: number, words: "hi" | "en"): string {
+const POINT: Record<Lang, string> = { hi: "दशमलव", en: "point", ta: "புள்ளி" };
+function spokenDecimal(n: number, words: Lang): string {
   const [whole, fraction = ""] = String(n).split(".");
-  return [numberWords(Number(whole), words), ...(fraction ? [words === "hi" ? "दशमलव" : "point"] : []),
+  return [numberWords(Number(whole), words), ...(fraction ? [POINT[words]] : []),
     ...[...fraction].map((digit) => numberWords(Number(digit), words))].join(" ");
 }
 
-function style(words: "hi" | "en", today: string, spoken: boolean): Style {
+// Tamil money is spoken as its digits then "ரூபாய்", so money.ts keeps its own Tamil as it is.
+const tamilSpokenMoney = (paise: number) => `${rupees(paise).replace("₹", "")} ரூபாய்`;
+
+function style(words: Lang, today: string, spoken: boolean): Style {
   return {
-    money: spoken ? (paise) => spokenRupees(paise, words) : rupees,
+    money: spoken ? (paise) => (words === "ta" ? tamilSpokenMoney(paise) : spokenRupees(paise, words)) : rupees,
     count: spoken ? (n) => numberWords(n, words) : String,
     hours: spoken ? (hours) => spokenDecimal(hours, words) : String,
     when: (date) => whenPhrase(date, today, words, spoken),
@@ -193,10 +244,9 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
   });
   const verb: Verb = draft.bodies[0]?.kind === "fix" ? "change" : draft.bodies[0]?.kind === "removal" ? "remove" : "write";
   for (const w of draft.warnings) if (w.code === "late") lines.push({ kind: "late", days: w.days, change: verb === "change" });
-  const words = wordsFor(lang);
-  const render = (s: Style, shown = lines) => (words === "hi"
-    ? [...shown.map((line) => `${hindi(line, s)}।`), HINDI_VERBS[verb]]
-    : [...shown.map((line) => `${english(line, s)}.`), ENGLISH_VERBS[verb]]).join(" ");
+  const words = lang;
+  const { line: lineText, stop, verbs } = LANGUAGE_OF_CARD[words];
+  const render = (s: Style, shown = lines) => [...shown.map((line) => `${lineText(line, s)}${stop}`), verbs[verb]].join(" ");
   const written = style(words, today, false);
   // The figures a yes may repeat: each one the text shows, the worker's own words included, and the day of the month
   // of every date, which "आज" or "2 days ago" doesn't show. The unusual warning's line is left out of the scan. It
@@ -211,8 +261,8 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
 
 // One body in the read-back's words, without the remembered note, warnings or the verb. The entry sheet shows it.
 export function sentence(body: BaseBody, view: RecordView, now: Date, lang: Lang): string {
-  const words = wordsFor(lang);
+  const words = lang;
   const said: Phrase = { body, dates: [body.date], employer: nameOf(view, body.employerId), remembered: false };
   const s = style(words, todayIST(now), false);
-  return words === "hi" ? hindiPhrase(said, s) : capitalized(englishPhrase(said, s));
+  return words === "hi" ? hindiPhrase(said, s) : words === "ta" ? tamilPhrase(said, s) : capitalized(englishPhrase(said, s));
 }
