@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactElement } from "react";
 import { BalanceCard } from "@/components/balance-card";
@@ -15,10 +17,12 @@ import { dayMarks, filterLog, monthMarks, orderedBalances } from "@/lib/engine/p
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
 import { readRecord } from "@/lib/record/read";
-import { currentWorker } from "@/lib/session";
+import { currentWorker, WORKER_COOKIE } from "@/lib/session";
 
 export default async function Home(): Promise<ReactElement> {
   await connection();
+  // Someone with no record of their own starts at the first run, so every visitor makes their own record.
+  if (!(await cookies()).has(WORKER_COOKIE.name)) redirect("/start");
   const db = await getDb();
   const worker = await currentWorker(db);
   const record = await readRecord(db, worker.id);
