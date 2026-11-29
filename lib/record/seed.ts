@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { employers, workers } from "../db/schema.ts";
+import { employers, packAnswers, workers } from "../db/schema.ts";
 import { addDays, datesFrom, demoWeek, fyOf, todayIST } from "../engine/dates.ts";
 import type { Employer, Lang, Worker } from "../engine/types.ts";
 import type { ItemInput } from "../engine/validate.ts";
@@ -12,8 +12,14 @@ type SeedEmployer = Pick<Employer, "name" | "kind"> & Partial<Pick<Employer, "al
 type Planned = { at: Date; item: ItemInput | ((seqOn: (date: string) => number) => ItemInput) };
 type History = (today: string, idOf: (name: string) => string) => Planned[];
 
-const people: Record<Who, { worker: Omit<Worker, "id" | "slug" | "demo">; employers: SeedEmployer[]; history: History }> = {
+const people: Record<Who, { worker: Omit<Worker, "id" | "slug" | "demo">; employers: SeedEmployer[]; history: History;
+  answers?: Record<string, string> }> = {
   ramesh: {
+    // The board pack's answers, so the demo asks only for Sharma ji's address and mobile number.
+    answers: {
+      fatherName: "सुरेश कुमार", post: "मिस्त्री", presentAddress: "उत्तम नगर, नई दिल्ली", union: "no", otherBoard: "no",
+      nomineeName: "सुनीता देवी", nomineeRelation: "पत्नी",
+    },
     worker: { name: "रमेश कुमार", lang: "hi", pack: "construction", state: "DL", city: "दिल्ली", dob: "1988-03-14" },
     employers: [
       { name: "शर्मा जी", kind: "construction", aliases: ["sharma ji", "sharma"], site: "द्वारका सेक्टर 12" },
@@ -129,6 +135,8 @@ export async function seedWorker(db: Db, as: Who, now: Date, opts: { slug?: stri
     return employer.id;
   };
   await saveAll(db, id, person.worker.lang, person.history(todayIST(now), idOf));
+  const answers = Object.entries(person.answers ?? {});
+  if (answers.length) await db.insert(packAnswers).values(answers.map(([field, value]) => ({ workerId: id, field, value, updatedAt: now })));
   if (opts.slug) await db.update(workers).set({ slug: opts.slug, demo: true }).where(eq(workers.id, id));
   return id;
 }
