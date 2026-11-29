@@ -45,6 +45,7 @@ export default async function PrivacyPage(): Promise<ReactElement> {
           <ul className="dm-stack">
             {noticeContact(lang).map((line) => <li key={line} className="dm-tag">{line}</li>)}
           </ul>
+          <p className="dm-tag">{t(lang, "offPhotoPrivacy")}</p>
         </section>
 
         <section className="dm-stack">

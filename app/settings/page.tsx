@@ -7,6 +7,7 @@ import { SettingsForm } from "@/components/settings-form";
 import { BackButton } from "@/components/navigation";
 import { getDb } from "@/lib/db/client";
 import { LANGUAGES } from "@/lib/engine/languages";
+import { skillLabel } from "@/lib/engine/min-wage";
 import { STATES, stateKey } from "@/lib/engine/setting";
 import { t } from "@/lib/i18n";
 import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
@@ -43,7 +44,7 @@ export default async function SettingsPage(): Promise<ReactElement> {
       <main className="dm-home set">
         <SettingsForm
           lang={worker.lang} pack={worker.pack} state={worker.state} city={worker.city} name={worker.name} dob={worker.dob ?? ""}
-          prefs={prefs} hasPackFields={hasPackFields} canLock={hasCode}
+          prefs={prefs} hasPackFields={hasPackFields} canLock={hasCode} skill={answers.skill ?? ""}
           answers={{ fatherName: field("fatherName"), post: field("post"), presentAddress: field("presentAddress"),
             nomineeName: field("nomineeName"), nomineeRelation: field("nomineeRelation") }}
           languages={LANGUAGES.map(({ code, name, dir, checked }) => ({ code, name, dir, checked }))}
@@ -61,6 +62,8 @@ export default async function SettingsPage(): Promise<ReactElement> {
               pinAgain: t(lang, "lkPinAgain"), set: t(lang, "lkPinSet"), change: t(lang, "lkPinChange"), off: t(lang, "lkLockOff"),
               bad: t(lang, "lkPinBad"), mismatch: t(lang, "lkPinMismatch"), notKept: t(lang, "lkPinNotKept"),
               needsCode: t(lang, "lkNeedsCode"), privacy: t(lang, "privTitle") },
+            skill: { label: t(lang, "mwSkillLabel"),
+              levels: { unskilled: skillLabel(lang, "unskilled"), semiskilled: skillLabel(lang, "semiskilled"), skilled: skillLabel(lang, "skilled") } },
             hide: { title: t(lang, "lkHideTitle"), note: t(lang, "lkHideNote") },
             script: { title: t(lang, "lkScript"), deva: t(lang, "lkScriptDeva"), roman: t(lang, "lkScriptRoman"), note: t(lang, "lkScriptNote") },
             problems: { setProblemBad: t(lang, "setProblemBad"), setProblemNumber: t(lang, "setProblemNumber"),

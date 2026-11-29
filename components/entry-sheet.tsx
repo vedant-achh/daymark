@@ -12,6 +12,7 @@ import { problemLine, t } from "@/lib/i18n";
 import type { Card } from "@/lib/record/record";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
 import { CardFlow, type Closed, cards } from "./card-flow";
+import { EntryPhotos, type PhotoTarget } from "./entry-photos";
 import { HandEntrySheet } from "./hand-entry-sheet";
 
 // The open entry as its sheet shows it, worked out on the server for that one entry: the words, when it was saved, its
@@ -23,6 +24,7 @@ export type EntryView = {
   label: string | null; // हटाया and its reason, once removed
   history: { receipt: string; text: string; savedAt: string }[];
   fixOf: Pick<Entry, "seq" | "body"> | null;
+  photo: PhotoTarget; // where its photos are kept on this phone
 };
 
 // A tap on a Log row: which entry it opens, and the row, for focus to come back to.
@@ -68,8 +70,8 @@ const sameUrl = (a: string, b: string) => {
 // reload opens it again, and the server sends that one entry's view as `open`. सुधारें swaps the sheet for hand entry
 // filled with the entry, and हटाएँ offers the reasons a removal card is made from. The fix's form and the removal's card
 // stay mounted after a save, so Undo still works, until the next one starts.
-export function EntrySheet({ worker, employers, open, children }: {
-  worker: Pick<Worker, "lang" | "pack">; employers: Pick<Employer, "id" | "name">[]; open: EntryView | null;
+export function EntrySheet({ worker, mark, employers, open, children }: {
+  worker: Pick<Worker, "lang" | "pack">; mark: string; employers: Pick<Employer, "id" | "name">[]; open: EntryView | null;
   children: ReactNode;
 }) {
   const { lang } = worker;
@@ -259,6 +261,7 @@ export function EntrySheet({ worker, employers, open, children }: {
                   </ol>
                 </section>
               )}
+              {view.fixOf !== null && <EntryPhotos key={view.photo.root} lang={lang} mark={mark} target={view.photo} />}
               {view.fixOf !== null && (removing ? (
                 <fieldset className="dm-field">
                   <legend className="label">{t(lang, "whyRemove")}</legend>

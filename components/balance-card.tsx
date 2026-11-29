@@ -4,6 +4,7 @@ import type { Balance, DayMark } from "@/lib/engine/projections";
 import type { Employer, Lang } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
 import type { HisaabStatus as HisaabStatusValue } from "@/lib/record/hisaab";
+import { SpeakerButton } from "./agent/speaker-button";
 import { Amt } from "./amount";
 import { DayStrip } from "./day-strip";
 import { Monogram } from "./employer-chip";
@@ -20,8 +21,10 @@ function Figure({ paise, word }: { paise: number; word: string }) {
 
 // One employer: what they owe, or that the account is settled, and the last four weeks of days there. A platform shows
 // what was earned there instead, because what's owed leaves earnings out.
-export function BalanceCard({ employer, tint, balance, marks, today, lang, hisaab }:
-  { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang; hisaab?: HisaabStatusValue }) {
+// `say` is the line the speaker button reads, built in code from the same numbers. The page leaves it out when the reader
+// turned read-aloud off in Settings.
+export function BalanceCard({ employer, tint, balance, marks, today, lang, hisaab, say }:
+  { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang; hisaab?: HisaabStatusValue; say?: string }) {
   const id = `employer-${employer.id}`;
   const platform = employer.kind === "platform";
   const owed = balance.owedPaise;
@@ -35,7 +38,15 @@ export function BalanceCard({ employer, tint, balance, marks, today, lang, hisaa
   );
   return (
     <article className={settled ? "dm-card dm-card-paid" : "dm-card"} aria-labelledby={id}>
-      {settled ? <div className="dm-between">{name}<HandCoinsIcon className="dm-i dm-i-28 dm-i-paid" weight="fill" aria-hidden /></div> : name}
+      {settled || say ? (
+        <div className="dm-between">
+          {name}
+          <div className="dm-row-h">
+            {settled && <HandCoinsIcon className="dm-i dm-i-28 dm-i-paid" weight="fill" aria-hidden />}
+            {say && <SpeakerButton text={say} lang={lang} ui={lang} />}
+          </div>
+        </div>
+      ) : name}
       {platform ? (
         <>
           <Figure paise={balance.earnedPaise} word={t(lang, "earned")} />

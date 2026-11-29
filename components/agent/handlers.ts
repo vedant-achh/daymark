@@ -1,4 +1,5 @@
 import type { Handler, ToolName } from "@/lib/agent/tools";
+import { actHandlers } from "./tools/act";
 import { boardHandlers } from "./tools/board";
 import { cardHandlers } from "./tools/cards";
 import { firstRunHandlers } from "./tools/first-run";
@@ -13,4 +14,5 @@ export const toolHandlers: { [K in ToolName]: Handler } = {
   ...lookHandlers,
   ...firstRunHandlers,
   ...boardHandlers,
+  ...actHandlers,
 };

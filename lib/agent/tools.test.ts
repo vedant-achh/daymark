@@ -18,9 +18,9 @@ const declared = (name: ToolName) => {
 };
 const propertiesOf = (name: ToolName) => (declared(name).parameters as Schema).properties ?? {};
 
-test("every tool name is unique, and there are 22", () => {
-  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 22);
-  assert.equal(TOOLS.length, 22);
+test("every tool name is unique, and there are 27", () => {
+  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 27);
+  assert.equal(TOOLS.length, 27);
 });
 
 test("prepare_entry caps its items at ITEMS_PER_CALL", () => {
@@ -54,8 +54,8 @@ test("share_document and call_number take no free digits", () => {
 
 test("each procedure name appears once, and START_PROCEDURES names only listed procedures", () => {
   const names = PROCEDURES.map((p) => p.name);
-  assert.equal(new Set(names).size, 10);
-  assert.equal(names.length, 10);
+  assert.equal(new Set(names).size, 13);
+  assert.equal(names.length, 13);
   for (const name of START_PROCEDURES) assert.ok(names.includes(name), name);
 });
 

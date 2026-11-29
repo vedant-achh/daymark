@@ -35,5 +35,6 @@ export async function POST(request: Request) {
     const saved = await applySetting(db, made.worker.id, setting, checked.value, { now });
     if (!saved.ok) return Response.json({ problem: saved.problem }, { status: 422 });
   }
-  return Response.json({ ok: true });
+  // A page that sent its employer's id gets back the id in the visitor's own copy, so it can stay on that employer.
+  return Response.json({ ok: true, ...(typeof made.body.employerId === "string" ? { employerId: made.body.employerId } : {}) });
 }

@@ -13,6 +13,7 @@ import { Count } from "@/components/figures";
 import { BackButton } from "@/components/navigation";
 import { RenewalReminder } from "@/components/reminder-button";
 import { TrustLine } from "@/components/trust-line";
+import { VouchSection } from "@/components/vouch-section";
 import { getDb } from "@/lib/db/client";
 import { countsPlatformDays } from "@/lib/engine/board";
 import { addDays, daysBetween, fyOf, todayIST } from "@/lib/engine/dates";
@@ -165,6 +166,7 @@ export default async function Board(): Promise<ReactElement> {
             icon={<CalendarPlusIcon className="dm-i" weight="bold" aria-hidden />}
             employers={record.employers.map((e) => ({ id: e.id, name: e.name }))} preset={{ range: true }} />
         </div>
+        {!countsPlatformDays(pack) && <VouchSection workerId={worker.id} lang={lang} />}
         {boardPack && <TrustLine lang={lang} line="packStays" />}
         {renewal && <RenewalReminder lang={lang} date={renewal} />}
       </main>

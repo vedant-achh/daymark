@@ -11,6 +11,7 @@ import { dayPart, screenLang, t } from "@/lib/i18n";
 import { Amt } from "./amount";
 import { Monogram } from "./employer-chip";
 import { EntryLink } from "./entry-sheet";
+import { PhotoBadge } from "./photo-badge";
 
 // Today, yesterday and the day before by name, older days by their date.
 function dayWords(date: string, today: string, lang: Lang): string {
@@ -54,8 +55,9 @@ function labelsOf(row: LogRow, lang: Lang): string[] {
 
 // One entry in the record. A payment sits on paid with a plus sign; every other kind shows the employer's monogram.
 // In the Log a row also names its kind and its labels, and links to its entry: a fixed one to the entry that fixed it.
-export function LedgerRow({ row, employer, tint, today, lang, entry }: {
+export function LedgerRow({ row, employer, tint, today, lang, entry, photos }: {
   row: LogRow; employer: Employer; tint: number; today: string; lang: Lang; entry?: { seq: number; href: string };
+  photos?: { mark: string; root: number }; // where this entry's photos are kept on this phone
 }) {
   const { line, tag, paise } = linesOf(row.body, employer.name, dayWords(row.body.date, today, lang), lang);
   const paid = row.body.kind === "payment";
@@ -75,6 +77,7 @@ export function LedgerRow({ row, employer, tint, today, lang, entry }: {
             </span>
             {/* A worker's own removal reason can run long; the sheet shows it whole. */}
             {labelsOf(row, lang).map((label) => <span key={label} className="min-w-0 truncate">{label}</span>)}
+            {photos && <PhotoBadge lang={lang} mark={photos.mark} root={photos.root} />}
           </p>
         )}
       </div>

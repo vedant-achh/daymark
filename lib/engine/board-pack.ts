@@ -6,6 +6,7 @@ import { addDays, todayIST } from "./dates.ts";
 import { type DocBlock, type DocDraft, type DocPage, receiptOf } from "./document.ts";
 import { boardDays, inEffect } from "./projections.ts";
 import { LOCALE } from "./languages.ts";
+import { isSkill } from "./min-wage.ts";
 import { asciiDigits } from "./text.ts";
 import type { Employer, Lang, RecordView } from "./types.ts";
 import { isStorable } from "./validate.ts";
@@ -137,6 +138,8 @@ export const wholeYears = (dob: string, today: string): number =>
 export function checkPackAnswer(field: string, value: unknown, employers: Pick<Employer, "id">[], today: string = todayIST(new Date())):
   { ok: true; field: string; value: string } | { ok: false; problem: "bad_field" | "bad_value" | "number_refused" } {
   const bad = (problem: "bad_field" | "bad_value" | "number_refused") => ({ ok: false, problem }) as const;
+  // The level of work for the minimum wage check: one of three fixed words, kept with the pack's answers.
+  if (field === "skill") return typeof value === "string" && isSkill(value.trim()) ? { ok: true, field, value: value.trim() } as const : bad("bad_value");
   if (!(ANSWERABLE as readonly string[]).includes(field)) return bad("bad_field");
   if (typeof value !== "string") return bad("bad_value");
   const text = value.trim().normalize("NFC");

@@ -13,7 +13,7 @@ import type { Problem } from "@/lib/engine/validate";
 import { problemLine, t } from "@/lib/i18n";
 import type * as record from "@/lib/record/record";
 import type { Card } from "@/lib/record/record";
-import { speak } from "@/lib/speak";
+import { hasRemoteVoice, speak } from "@/lib/speak";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
 import { ReadbackCard } from "./readback-card";
 
@@ -73,7 +73,7 @@ const subscribeVoices = (onChange: () => void) => {
 };
 const hasVoice = (bcp47: string) => {
   const language = bcp47.slice(0, 2);
-  return "speechSynthesis" in window && speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(language));
+  return hasRemoteVoice(bcp47) || ("speechSynthesis" in window && speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(language)));
 };
 
 // A card on its own sheet: its words, read aloud where the browser has a voice for them, the tick that saves it, the

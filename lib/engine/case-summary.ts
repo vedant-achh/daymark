@@ -4,6 +4,7 @@ import { todayIST } from "./dates.ts";
 import { type DocBlock, type DocDraft, integrityOf, receiptOf } from "./document.ts";
 import { receiptCode } from "./hash.ts";
 import { LOCALE } from "./languages.ts";
+import { isSkill, minWageCheck, minWageLines } from "./min-wage.ts";
 import { rupees } from "./money.ts";
 import { balances, dayPay, daysOf, filterLog } from "./projections.ts";
 import type { BaseBody, Lang, RecordView, Worker } from "./types.ts";
@@ -18,7 +19,9 @@ const dayLabel = (date: string, lang: Lang): string =>
 // One employer's case as a document the worker can print or send (§6.5): who, the days and rates, the money, every entry
 // for that employer in date order with its receipt (a changed or removed one stays, and says so), and the state's numbers.
 // Null for an employer with no entries.
-export function caseSummary(view: RecordView, employerId: string, worker: Pick<Worker, "name" | "state">, now: Date, lang: Lang): DocDraft | null {
+// With the worker's level of work, a Delhi construction case also carries the notified minimum wage next to the rate.
+export function caseSummary(view: RecordView, employerId: string, worker: Pick<Worker, "name" | "state">, now: Date, lang: Lang,
+  skill: string | null = null): DocDraft | null {
   const employer = view.employers.find((e) => e.id === employerId);
   const balance = balances(view).byEmployer.find((b) => b.employerId === employerId);
   const receipt = receiptOf(view);
@@ -70,6 +73,14 @@ export function caseSummary(view: RecordView, employerId: string, worker: Pick<W
     ...(balance.platformDays > 0 ? [record(t(lang, "casePlatformDays"), String(balance.platformDays))] : []),
     ...balance.periods.map((p) => record(t(lang, "caseRate"), t(lang, "caseRatePeriod", { rate: rupees(p.ratePaise), range: range(p.from, p.to) }))),
   ];
+  const wage = skill !== null && isSkill(skill) && employer.kind !== "platform" && view.worker.pack === "construction"
+    ? minWageCheck(view, employerId, skill, worker.state, now) : null;
+  const wageText = wage && minWageLines(lang, wage, employer.name);
+  const wageBlocks: DocBlock[] = !wage || !wageText || wage.ratePaise === null ? [] : [
+    { kind: "text", text: t(lang, "mwTitle") },
+    { kind: "text", text: [wageText.head, wageText.rate, wageText.total, wageText.stale].filter((line) => line !== null).join(" ") },
+    { kind: "fields", rows: [{ label: t(lang, "mwSource"), value: wage.order.orderUrl }] },
+  ];
   const blocks: DocBlock[] = [
     { kind: "fields", rows: [
       record(t(lang, "printName"), worker.name),
@@ -86,6 +97,7 @@ export function caseSummary(view: RecordView, employerId: string, worker: Pick<W
       ...(balance.deductionPaise > 0 ? [record(t(lang, "caseDeduction"), rupees(balance.deductionPaise))] : []),
       owed >= 0 ? record(t(lang, "caseOwed"), rupees(owed)) : record(t(lang, "caseOverpaid"), rupees(-owed)),
     ] },
+    ...wageBlocks,
     { kind: "text", text: t(lang, "caseHeadTimeline") },
     { kind: "table",
       columns: [t(lang, "printColDate"), t(lang, "printColWhat"), t(lang, "printColAmount"), t(lang, "caseColStatus"), t(lang, "printColReceipt")],

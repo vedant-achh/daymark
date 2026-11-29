@@ -10,9 +10,9 @@ export type Coworker = { id: string; name: string; phone: string | null };
 export type CoworkerWhy = "too_many" | "bad_name" | "bad_phone" | "looks_like_id" | "no_employer";
 
 // C0 and C1 controls and the Bidi controls, which make text show one way and read another.
-const HIDDEN = /[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/u;
+export const HIDDEN = /[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/u;
 // A run of 12 or more digits, spaces and hyphens between them allowed: an Aadhaar number, not a name.
-const LONG_RUN = /(?:\d[\s-]?){11}\d/;
+export const LONG_RUN = /(?:\d[\s-]?){11}\d/;
 
 // A phone as its 10 digits, with spaces, hyphens and a leading +91 or 0 taken out. Null when it isn't an Indian mobile number.
 function tenDigits(raw: string): string | null {

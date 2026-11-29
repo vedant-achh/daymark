@@ -10,12 +10,14 @@ import { OutboxBanner } from "@/components/outbox-sheet";
 import { WeeklyReminder } from "@/components/reminder-button";
 import { TopBar } from "@/components/top-bar";
 import { WaitingBanner } from "@/components/waiting-banner";
+import { balanceSay } from "@/lib/agent/say/balance";
 import { getDb } from "@/lib/db/client";
 import { boardLine, countsPlatformDays } from "@/lib/engine/board";
 import { addDays, mondayOf, todayIST } from "@/lib/engine/dates";
 import { dayMarks, filterLog, monthMarks, orderedBalances } from "@/lib/engine/projections";
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
+import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
 import { hisaabStatuses } from "@/lib/record/hisaab";
 import { currentWorker, recordOf, WORKER_COOKIE } from "@/lib/session";
 
@@ -27,7 +29,10 @@ export default async function Home(): Promise<ReactElement> {
   const worker = await currentWorker(db);
   const [record, hisaab] = await Promise.all([recordOf(db, worker), hisaabStatuses(db, worker.id)]);
   const { lang } = worker;
-  const today = todayIST(new Date());
+  const now = new Date();
+  const today = todayIST(now);
+  // Each card's speaker button follows the read-aloud switch in Settings, as the card sheet's own reading does.
+  const aloud = parsePrefs((await cookies()).get(PREFS_COOKIE.name)?.value).aloud;
   const month = today.slice(0, 7);
   // The board line's strip marks only the days the line counts: platform days on the gig pack, and otherwise own work
   // at construction employers.
@@ -67,7 +72,7 @@ export default async function Home(): Promise<ReactElement> {
               return (
                 <BalanceCard key={employer.id} employer={employer} tint={tint} balance={balance}
                   marks={dayMarks(record, fourWeeks.from, fourWeeks.to, today, { employerId: employer.id })} today={today} lang={lang}
-                  hisaab={hisaab.get(employer.id)} />
+                  hisaab={hisaab.get(employer.id)} say={aloud ? balanceSay(record, employer.id, now, lang).say : undefined} />
               );
             })
           )}

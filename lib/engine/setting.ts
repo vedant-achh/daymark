@@ -6,16 +6,17 @@ import { cookieSecret } from "../record/settings.ts";
 import { checkPackAnswer } from "./board-pack.ts";
 import { addDays, todayIST } from "./dates.ts";
 import { type LangCode, LOCALE, languageOf } from "./languages.ts";
+import { isSkill, skillLabel } from "./min-wage.ts";
 import { signCard } from "./signed-card.ts";
 import { asciiDigits, digitsIn } from "./text.ts";
 import { isStorable } from "./validate.ts";
 
 export type Setting = "lang" | "pack" | "state" | "city" | "name" | "dob" | "fatherName" | "post" | "presentAddress"
-  | "nomineeName" | "nomineeRelation";
+  | "nomineeName" | "nomineeRelation" | "skill";
 
 // The settings a worker column holds, and the ones the board pack's answers hold.
 export const COLUMN_SETTINGS = ["lang", "pack", "state", "city", "name", "dob"] as const;
-export const PROFILE_SETTINGS = ["fatherName", "post", "presentAddress", "nomineeName", "nomineeRelation"] as const;
+export const PROFILE_SETTINGS = ["fatherName", "post", "presentAddress", "nomineeName", "nomineeRelation", "skill"] as const;
 export const SETTINGS: readonly Setting[] = [...COLUMN_SETTINGS, ...PROFILE_SETTINGS];
 export const isSetting = (value: unknown): value is Setting => SETTINGS.some((s) => s === value);
 
@@ -74,7 +75,7 @@ export function checkSetting(setting: Setting, value: string, today: string = to
 const FIELD_KEYS: Record<Setting, MessageKey> = {
   lang: "setLang", pack: "setWork", state: "setState", city: "setCity", name: "setName", dob: "setDob",
   fatherName: "packField_fatherName", post: "packField_post", presentAddress: "packField_presentAddress",
-  nomineeName: "packField_nomineeName", nomineeRelation: "packField_nomineeRelation",
+  nomineeName: "packField_nomineeName", nomineeRelation: "packField_nomineeRelation", skill: "mwSkillLabel",
 };
 
 // How a value reads on a card, in the card's language: a language in its own script, a state by name, a date written out.
@@ -85,6 +86,7 @@ function shown(setting: Setting, value: string, lang: LangCode): string {
     const code = STATES.find((s) => s === value);
     return code ? t(lang, stateKey(code)) : value;
   }
+  if (setting === "skill") return isSkill(value) ? skillLabel(lang, value) : value;
   if (setting === "dob") {
     return new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
       .format(Date.parse(`${value}T00:00:00Z`)).replaceAll("॰", "");

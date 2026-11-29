@@ -3,6 +3,7 @@ import type { Lang, Work } from "./engine/types.ts";
 import type { ProblemCode } from "./engine/validate.ts";
 import * as about from "./i18n/about.ts";
 import * as agent from "./i18n/agent.ts";
+import * as agentActions from "./i18n/agent/actions.ts";
 import * as pack from "./i18n/board-pack.ts";
 import { ta as coreTa } from "./i18n/core-ta.ts";
 import * as caseF from "./i18n/case.ts";
@@ -17,6 +18,7 @@ import * as hisaab from "./i18n/hisaab.ts";
 import * as hisaabReply from "./i18n/hisaab-reply.ts";
 import { latn } from "./i18n/hi-latn.ts";
 import * as lock from "./i18n/lock.ts";
+import * as mw from "./i18n/minwage.ts";
 import * as off from "./i18n/offline.ts";
 import * as print from "./i18n/print.ts";
 import * as priv from "./i18n/privacy.ts";
@@ -26,6 +28,7 @@ import * as set from "./i18n/settings.ts";
 import * as sign from "./i18n/signers.ts";
 import * as start from "./i18n/start.ts";
 import * as st from "./i18n/states.ts";
+import * as vouch from "./i18n/vouch.ts";
 
 // Each language's Intl locale (Latin digits), built from LANGUAGES in lib/engine/languages.ts.
 export { LOCALE };
@@ -482,18 +485,18 @@ export type MessageKey = CoreKey | keyof typeof print.hi | keyof typeof pack.hi 
   | keyof typeof agent.hi | keyof typeof rest.hi | keyof typeof cow.hi | keyof typeof rem.hi
   | keyof typeof help.hi | keyof typeof caseF.hi | keyof typeof hisaab.hi | keyof typeof csv.hi | keyof typeof set.hi
   | keyof typeof start.hi | keyof typeof about.hi | keyof typeof off.hi | keyof typeof st.hi | keyof typeof lock.hi
-  | keyof typeof hisaabReply.hi;
+  | keyof typeof hisaabReply.hi | keyof typeof mw.hi | keyof typeof vouch.hi;
 
 // Each screen language's whole table: Phase 1's strings, then every feature file's. Tamil has one only once
 // core-ta.ts holds Phase 1's strings in Tamil (plan 03 Task 5).
 const tables = {
   hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi, ...agent.hi, ...rest.hi, ...cow.hi, ...rem.hi,
-    ...help.hi, ...caseF.hi, ...hisaab.hi, ...csv.hi, ...set.hi, ...start.hi, ...about.hi, ...off.hi, ...st.hi, ...lock.hi, ...hisaabReply.hi },
+    ...help.hi, ...caseF.hi, ...hisaab.hi, ...csv.hi, ...set.hi, ...start.hi, ...about.hi, ...off.hi, ...st.hi, ...lock.hi, ...hisaabReply.hi, ...mw.hi, ...vouch.hi },
   en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en, ...agent.en, ...rest.en, ...cow.en, ...rem.en,
-    ...help.en, ...caseF.en, ...hisaab.en, ...csv.en, ...set.en, ...start.en, ...about.en, ...off.en, ...st.en, ...lock.en, ...hisaabReply.en },
+    ...help.en, ...caseF.en, ...hisaab.en, ...csv.en, ...set.en, ...start.en, ...about.en, ...off.en, ...st.en, ...lock.en, ...hisaabReply.en, ...mw.en, ...vouch.en },
   ta: coreTa === null ? null
     : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta, ...agent.ta, ...rest.ta, ...cow.ta, ...rem.ta,
-      ...help.ta, ...caseF.ta, ...hisaab.ta, ...csv.ta, ...set.ta, ...start.ta, ...about.ta, ...off.ta, ...st.ta, ...lock.ta, ...hisaabReply.ta },
+      ...help.ta, ...caseF.ta, ...hisaab.ta, ...csv.ta, ...set.ta, ...start.ta, ...about.ta, ...off.ta, ...st.ta, ...lock.ta, ...hisaabReply.ta, ...mw.ta, ...vouch.ta },
 };
 
 // Hindi in Roman letters is chosen in Settings (the dm_p cookie's roman bit). It is a flag the page sets as it renders:
@@ -519,7 +522,8 @@ export const registeredStrings = (lang: LangCode): Batch | null => registered.ge
 // Every key a language must have to count as complete, read off the Hindi table, which has them all (the type says so).
 // The lock's keys are left out, so a language that has its own words for everything else keeps its screens, and reads the
 // lock in English.
-const OPTIONAL_KEYS = new Set<string>([...Object.keys(lock.hi), ...Object.keys(hisaabReply.hi)]);
+const OPTIONAL_KEYS = new Set<string>([...Object.keys(lock.hi), ...Object.keys(hisaabReply.hi), ...Object.keys(mw.hi),
+  ...Object.keys(vouch.hi), ...Object.keys(agentActions.hi), ...Object.keys(off.hi).filter((key) => key.startsWith("offPhoto"))]);
 const MESSAGE_KEYS = (Object.keys(tables.hi) as MessageKey[]).filter((key) => !OPTIONAL_KEYS.has(key));
 
 const tableOf = (lang: LangCode): Batch | null =>

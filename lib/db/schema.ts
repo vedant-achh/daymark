@@ -129,7 +129,7 @@ export const agentUsage = pgTable("agent_usage", {
   id: uuid("id").primaryKey().defaultRandom(),
   workerId: workerId(),
   device: text("device").notNull(),
-  kind: text("kind").$type<"voice" | "chat" | "speech">().notNull(),
+  kind: text("kind").$type<"voice" | "chat" | "speech" | "sarvam" | "stt">().notNull(),
   conversationId: text("conversation_id"), // null for speech
   chars: integer("chars"), // null for sessions
   at: timestamp("at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -184,6 +184,40 @@ export const hisaabAnswers = pgTable("hisaab_answers", {
 }, (t) => [
   check("hisaab_answers_verdict", sql`${t.verdict} in ('ok', 'wrong')`),
   check("hisaab_answers_note", sql`${t.note} is null or (${t.verdict} = 'wrong' and char_length(${t.note}) between 1 and 280)`),
+]);
+
+// The link a worker sends a co-worker to say "I was there with you" for some days at one employer. The token is the only
+// permission the co-worker has (32 random bytes, base64url). The days are frozen when the link is made, with the names the
+// page shows, so the page reads nothing else about the worker.
+export const vouchLinks = pgTable("vouch_links", {
+  token: text("token").primaryKey(),
+  workerId: workerId(),
+  employerId: uuid("employer_id").notNull().references(() => employers.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  workerName: text("worker_name").notNull(),
+  employerName: text("employer_name").notNull(),
+  lang: text("lang").$type<Lang>().notNull(),
+  days: jsonb("days").$type<string[]>().notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  check("vouch_links_token", sql`${t.token} ~ '^[A-Za-z0-9_-]{43}$'`),
+  check("vouch_links_name", sql`char_length(${t.name}) between 1 and 60`),
+  check("vouch_links_days", sql`jsonb_typeof(${t.days}) = 'array' and jsonb_array_length(${t.days}) between 1 and 124`),
+]);
+
+// The co-worker's one answer, kept apart from the record: the entries and their hash chain never see it. The token is the
+// key, so the first answer is the only one, and a trigger refuses any change to it. Never an Aadhaar number: a name and
+// the last four digits of a phone, if they choose.
+export const vouchAnswers = pgTable("vouch_answers", {
+  token: text("token").primaryKey().references(() => vouchLinks.token, { onDelete: "cascade" }),
+  verdict: text("verdict").$type<"yes" | "no">().notNull(),
+  name: text("name").notNull(),
+  phoneLast4: text("phone_last4"),
+  answeredAt: time("answered_at"),
+}, (t) => [
+  check("vouch_answers_verdict", sql`${t.verdict} in ('yes', 'no')`),
+  check("vouch_answers_name", sql`char_length(${t.name}) between 1 and 60`),
+  check("vouch_answers_phone", sql`${t.phoneLast4} is null or ${t.phoneLast4} ~ '^[0-9]{4}$'`),
 ]);
 
 // A choice made in words keeps the words.

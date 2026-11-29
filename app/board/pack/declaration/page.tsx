@@ -7,6 +7,7 @@ import { TrustLine } from "@/components/trust-line";
 import { getDb } from "@/lib/db/client";
 import { dateLabel } from "@/lib/engine/dates";
 import { languageOf } from "@/lib/engine/languages";
+import { dayMonth, vouchPrintLine } from "@/lib/engine/vouch";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
 import { readDeclarationReview } from "@/lib/record/declaration";
 import { currentWorker } from "@/lib/session";
@@ -34,9 +35,12 @@ export default async function DeclarationPage(): Promise<ReactElement> {
       id: e.id, name: e.name, days: e.days, unit: t(lang, "declDayUnit", { count: e.days }),
       late: t(lang, "declLateDays", { count: e.lateDays }), phone: e.phone, noPhone: t(lang, "declNoPhone"), href: `/employer/${e.id}`,
       // The middle six digits stay hidden on screen. The document carries the whole number.
-      coworkers: e.coworkers.length === 0 ? null : t(lang, "cowReviewLine", {
-        list: e.coworkers.map((c) => (c.phone ? `${c.name} ${c.phone.slice(0, 2)}xxxxxx${c.phone.slice(-2)}` : t(lang, "cowReviewNoPhone", { name: c.name }))).join(", "),
-      }),
+      coworkers: [
+        e.coworkers.length === 0 ? "" : t(lang, "cowReviewLine", {
+          list: e.coworkers.map((c) => (c.phone ? `${c.name} ${c.phone.slice(0, 2)}xxxxxx${c.phone.slice(-2)}` : t(lang, "cowReviewNoPhone", { name: c.name }))).join(", "),
+        }),
+        ...e.vouches.map((v) => vouchPrintLine(shown, v, dayMonth(v.at, shown))),
+      ].filter((part) => part !== "").join("; ") || null,
     })),
     began: t(lang, "declBegan", {
       month: new Intl.DateTimeFormat(LOCALE[shown], { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${review.recordBegan}T00:00:00Z`)),

@@ -5,7 +5,7 @@ import type { Message } from "../i18n.ts";
 export const hi = {
   privTitle: "निजता",
   privWho: "कौन क्या सुनता है",
-  privWhatEleven: "बातचीत, सुनना और बोलना",
+  privWhatEleven: "बातचीत, सुनना और बोलना, कार्ड की बातें ज़ोर से पढ़ना भी",
   privWhatClaude: "ElevenLabs में चलकर बात समझता है",
   privNothingLeaves: "अभी कोई बात बाहर नहीं जाती",
   privKeepsMany: "रिकॉर्ड रखते हैं",
@@ -39,7 +39,7 @@ export const hi = {
 export const en: Record<keyof typeof hi, Message> = {
   privTitle: "Privacy",
   privWho: "Who hears what",
-  privWhatEleven: "Conversation, listening and speaking",
+  privWhatEleven: "Conversation, listening and speaking, including reading your cards aloud",
   privWhatClaude: "Runs inside ElevenLabs to understand what you say",
   privNothingLeaves: "Nothing you say leaves this server right now",
   privKeepsMany: "Keep your record",
@@ -73,7 +73,7 @@ export const en: Record<keyof typeof hi, Message> = {
 export const ta: Record<keyof typeof hi, Message> = {
   privTitle: "தனியுரிமை",
   privWho: "யார் எதைக் கேட்கிறார்கள்",
-  privWhatEleven: "உரையாடல், கேட்பது மற்றும் பேசுவது",
+  privWhatEleven: "உரையாடல், கேட்பது மற்றும் பேசுவது, அட்டைகளைச் சத்தமாக வாசிப்பதும்",
   privWhatClaude: "ElevenLabs உள்ளே இயங்கி, நீங்கள் சொல்வதைப் புரிந்துகொள்கிறது",
   privNothingLeaves: "இப்போது நீங்கள் சொல்லும் எதுவும் இந்த சர்வரை விட்டு வெளியே போகாது",
   privKeepsMany: "பதிவை வைத்திருக்கின்றன",

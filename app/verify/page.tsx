@@ -2,13 +2,9 @@ import { connection } from "next/server";
 import type { ReactElement } from "react";
 import { BackButton } from "@/components/navigation";
 import { getDb } from "@/lib/db/client";
-import { todayIST } from "@/lib/engine/dates";
-import { LOCALE, screenLang, t } from "@/lib/i18n";
-import { readView, verifyChain } from "@/lib/record/read";
+import { t } from "@/lib/i18n";
+import { chainSummary } from "@/lib/record/verify";
 import { currentWorker, ownWorker } from "@/lib/session";
-
-// The head hash's first 12 characters in groups of four, short enough to read out loud.
-const fingerprint = (hash: string): string => (hash.slice(0, 12).match(/.{4}/g) ?? []).join(" ");
 
 // Verify (/verify): the worker's own chain, worked out again on the server. It says how many entries there are and that
 // the chain hasn't broken since the first one, or the first entry where it does, and shows the head hash shortened. A
@@ -18,14 +14,7 @@ export default async function VerifyPage(): Promise<ReactElement> {
   const db = await getDb();
   const own = await ownWorker(db);
   const { lang } = own ?? await currentWorker(db);
-  const result = own ? await verifyChain(db, own.id) : null;
-  const { entries } = own ? await readView(db, own.id, { worker: own }) : { entries: [] };
-  const first = entries[0];
-  const head = entries.at(-1);
-  const since = first
-    ? new Intl.DateTimeFormat(LOCALE[screenLang(lang)], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-      .format(Date.parse(`${todayIST(new Date(first.confirmedAt))}T00:00:00Z`))
-    : "";
+  const summary = own ? await chainSummary(db, own, lang) : null;
 
   return (
     <>
@@ -37,16 +26,16 @@ export default async function VerifyPage(): Promise<ReactElement> {
         <section className="dm-stack" aria-live="polite">
           {!own ? (
             <p className="body">{t(lang, "lkVerifyOwn")}</p>
-          ) : !first || !head || !result ? (
+          ) : !summary ? (
             <p className="body">{t(lang, "lkVerifyEmpty")}</p>
           ) : (
             <>
               <p className="body dm-strong">
-                {result.ok ? t(lang, "lkVerifyOk", { count: result.count, date: since }) : t(lang, "lkVerifyBroken", { seq: result.seq })}
+                {summary.result.ok ? t(lang, "lkVerifyOk", { count: summary.result.count, date: summary.since }) : t(lang, "lkVerifyBroken", { seq: summary.result.seq })}
               </p>
               <div className="dm-stack">
                 <h2 className="label dm-2">{t(lang, "lkVerifyCode")}</h2>
-                <p className="figure" style={{ fontSize: "2rem", letterSpacing: "0.04em" }} dir="ltr" translate="no">{fingerprint(head.hash)}</p>
+                <p className="figure" style={{ fontSize: "2rem", letterSpacing: "0.04em" }} dir="ltr" translate="no">{summary.code}</p>
                 <p className="body dm-2">{t(lang, "lkVerifyCodeNote")}</p>
               </div>
               <p className="body dm-2">{t(lang, "lkVerifyHow")}</p>

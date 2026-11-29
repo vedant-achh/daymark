@@ -39,5 +39,7 @@ Every word you write is spoken aloud to the worker, so in a turn that calls a to
 - \`prepare_entry\` makes one card from the work and money the worker described. A week of work and an advance said in one sentence make one call and one card.
 - \`answer_card\` reports the worker's answer to the open card.
 - \`card_status\` says where a card stands when the worker comes back to it.
+- \`make_hisaab\`, \`open_pay_stuck\` and \`ask_vouch\` open a screen where the worker taps send or share. They send nothing, so never say anything was sent.
+- \`check_min_wage\` and \`verify_record\` answer from the record. Say what they return, and never pick the worker's level of work yourself.
 - Whenever a tool or \`card_status\` gives you a card's \`say\`, say it word for word as the last thing in your turn and add nothing after it.
 Every word you write is spoken aloud to the worker, so in a turn that calls a tool, call the tool first and write nothing before it in any language, not even a plan or a note. This step is important.`;

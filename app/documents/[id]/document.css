@@ -52,7 +52,17 @@ body:has(.dm-doc) .dm-screen { padding-block-end: max(var(--space-6), env(safe-a
 .dm-doc-action { display: flex; flex-direction: column; gap: var(--space-2); }
 .dm-doc-actions .dm-btn { inline-size: 100%; gap: var(--space-2); }
 
+/* The case summary's photos, added on this phone: two to a row on a phone, and a page of their own when printed. */
+.dm-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-4); }
+.dm-photo-grid figure { margin: 0; break-inside: avoid; }
+.dm-photo-grid img { display: block; inline-size: 100%; block-size: auto; max-block-size: 90mm; object-fit: contain;
+  border: 1px solid var(--hairline); }
+.dm-photo-grid figcaption { margin-block-start: var(--space-1); }
+.dm-doc-photos { margin-block-start: var(--space-4); }
+
 @media print {
+  .dm-doc-photos { break-before: page; margin-block-start: 0; }
+  .dm-photo-grid { grid-template-columns: repeat(2, 1fr); }
   /* The page prints on white with no frame. The top bar, banner, buttons and dock stay on the screen. */
   .dm-doc-bar, .dm-banner, .dm-doc-actions, .dm-dockbar { display: none; }
   html, body { background: #fff; }

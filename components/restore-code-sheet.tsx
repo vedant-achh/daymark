@@ -25,7 +25,8 @@ export function CodeSheet({ sheet, shown, lang, onClosed }: { sheet: Sheet; show
   const listen = (code: string) => {
     if (!("speechSynthesis" in window)) return setVoiceFailed(true);
     setVoiceFailed(false);
-    speak(spoken(code), languageOf(lang)?.speech ?? "en-IN", () => setVoiceFailed(true));
+    // On the phone only: the code brings the record back, so it goes nowhere else.
+    speak(spoken(code), languageOf(lang)?.speech ?? "en-IN", () => setVoiceFailed(true), undefined, undefined, true);
   };
 
   return (

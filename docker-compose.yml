@@ -21,6 +21,7 @@ services:
     environment:
       DATABASE_URL: postgres://daymark:daymark@db:5432/daymark
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       # Default is for local use only: it is public, so anyone can compute codes with it. Set a real random value anywhere else.
       RESTORE_PEPPER: ${RESTORE_PEPPER:-dev-only-restore-pepper-change-me}
     depends_on:

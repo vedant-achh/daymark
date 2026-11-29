@@ -8,6 +8,7 @@ export default defineConfig([
   // eslint-config-next's own ignores, plus the folders that exist only on this machine.
   globalIgnores([
     ".next/**",
+    ".next-*/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

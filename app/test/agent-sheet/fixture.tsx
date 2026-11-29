@@ -51,7 +51,8 @@ const nothing = () => undefined;
 
 export function Fixture({ view }: { view: string }) {
   // A "-en" suffix draws the try-saying chips in English, to see them as a non-Hindi screen shows them.
-  const named = view.replace(/-en$/, "");
+  // A "-ks" suffix gives the composer a Kashmiri worker, who has no voice and so may get the speak-to-write mic.
+  const named = view.replace(/-(en|ks)$/, "");
   const ui = view.endsWith("-en") ? "en" as const : lang;
   const v = VIEWS[named] ?? (VIEWS.chat as View);
   const voice = named.startsWith("voice");
@@ -73,7 +74,7 @@ export function Fixture({ view }: { view: string }) {
             {!voice ? (
               <div className="dm-agent-foot">
                 {v.rows.length === 0 && <TryChips lang={ui} onPick={nothing} disabled={false} />}
-                <Composer lang={lang} onSend={nothing} disabled={false} />
+                <Composer lang={view.endsWith("-ks") ? "ks" : lang} onSend={nothing} disabled={false} />
                 <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press">
                   <MicrophoneIcon className="dm-i" weight="bold" aria-hidden />
                   {t(lang, "agentChatToTalk")}

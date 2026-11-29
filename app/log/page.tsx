@@ -10,6 +10,7 @@ import { EntrySheet, type EntryView } from "@/components/entry-sheet";
 import { LedgerRow, removedLine } from "@/components/ledger-row";
 import { getDb } from "@/lib/db/client";
 import { dateLabel, todayIST } from "@/lib/engine/dates";
+import { sha256Hex } from "@/lib/engine/hash";
 import { carried, filterLog, type LogFilter, type LogRow } from "@/lib/engine/projections";
 import { sentence } from "@/lib/engine/readback";
 import type { BaseBody, Entry, RecordView } from "@/lib/engine/types";
@@ -101,6 +102,9 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
     const before = entry.body.kind === "fix" ? bySeq.get(entry.body.of) : undefined;
     return before ? [...chainOf(before), entry] : [entry];
   };
+  // Photos belong to the entry's first version, so a fix keeps them (lib/photos.ts). The browser reads them, not the server.
+  const rootOf = (entry: Entry): number => chainOf(entry)[0]?.seq ?? entry.seq;
+  const mark = sha256Hex(worker.id).slice(0, 12);
   const versionOf = (entry: Entry) => {
     const body = carried(entry.body);
     const text = body ? sentence(body, record, now, lang)
@@ -125,6 +129,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
       lateByDays: entry.lateByDays, label: row.state === "removed" ? removedLine(row.removedReason ?? "", lang) : null,
       history: [...chainOf(entry), ...(removal ? [removal] : [])].map(versionOf),
       fixOf: row.state === "in_effect" ? { seq: entry.seq, body: entry.body } : null,
+      photo: { root: rootOf(entry), date: row.body.date, employerId: row.body.employerId },
     };
   };
   const asked = one(params.entry);
@@ -138,7 +143,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
         </Link>
         <h1 className="title">{t(lang, "log")}</h1>
       </header>
-      <EntrySheet worker={{ lang, pack: worker.pack }} employers={record.employers.map(({ id, name }) => ({ id, name }))}
+      <EntrySheet worker={{ lang, pack: worker.pack }} mark={mark} employers={record.employers.map(({ id, name }) => ({ id, name }))}
         open={target ? viewOf(latest(target)) : null}>
         {all.length === 0 ? (
           <p className="body dm-2">{t(lang, hasKey ? "noEntries" : "noEntriesNoKey")}</p>
@@ -208,7 +213,8 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
                       const opens = latest(row).entry.seq;
                       return (
                         <LedgerRow key={row.entry.seq} row={row} employer={employer} tint={tint} today={today} lang={lang}
-                          entry={{ seq: opens, href: hrefOf(filter, opens) }} />
+                          entry={{ seq: opens, href: hrefOf(filter, opens) }}
+                          photos={row.state === "in_effect" ? { mark, root: rootOf(row.entry) } : undefined} />
                       );
                     })}
                   </ul>

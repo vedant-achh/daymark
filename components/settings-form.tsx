@@ -10,6 +10,7 @@ import { SlowWait, useAbort } from "@/components/slow-wait";
 import { Switch } from "@/components/ui/switch";
 import { hasPin, removePin, setPin as setLockPin, subscribeLock } from "@/lib/app-lock";
 import type { LangCode } from "@/lib/engine/languages";
+import { SKILLS, type Skill } from "@/lib/engine/min-wage";
 import type { Prefs } from "@/lib/prefs";
 import type { Setting, SettingProblem } from "@/lib/engine/setting";
 import { useOnline } from "@/lib/use-outbox";
@@ -24,6 +25,7 @@ export type SettingsWords = {
     title: string; note: string; on: string; pin: string; pinAgain: string; set: string; change: string; off: string;
     bad: string; mismatch: string; notKept: string; needsCode: string; privacy: string;
   };
+  skill: { label: string; levels: Record<Skill, string> };
   hide: { title: string; note: string };
   script: { title: string; deva: string; roman: string; note: string };
 };
@@ -40,6 +42,8 @@ type Props = {
   // The board pack's answers, and whether this worker's pack takes them at all.
   answers: Record<"fatherName" | "post" | "presentAddress" | "nomineeName" | "nomineeRelation", string>;
   hasPackFields: boolean;
+  // The level of work said for the minimum wage check, or empty.
+  skill: string;
   // Whether the worker has a restore code, which a PIN needs: it is the way back when the PIN is forgotten.
   canLock: boolean;
   languages: { code: string; name: string; dir: "ltr" | "rtl"; checked: boolean }[];
@@ -193,6 +197,7 @@ export function SettingsForm(props: Props): ReactElement {
   const [name, setName] = useState(props.name);
   const [dob, setDob] = useState(props.dob);
   const [answers, setAnswers] = useState(props.answers);
+  const [skill, setSkill] = useState(props.skill);
 
   const place = (): [Setting, string][] => [
     ...(state !== props.state ? [["state", state] as [Setting, string]] : []),
@@ -201,8 +206,10 @@ export function SettingsForm(props: Props): ReactElement {
   const profile = (): [Setting, string][] => {
     const base: [Setting, string][] = [["name", name], ["dob", dob]];
     const packed = ANSWER_KEYS.map((key): [Setting, string] => [key, answers[key]]);
-    const was: Record<string, string> = { name: props.name, dob: props.dob, ...props.answers };
-    return [...base, ...(props.hasPackFields ? packed : [])].filter(([key, value]) => value.trim() !== "" && value !== was[key]);
+    const was: Record<string, string> = { name: props.name, dob: props.dob, skill: props.skill, ...props.answers };
+    const level: [Setting, string][] = skill !== "" ? [["skill", skill]] : [];
+    return [...base, ...(props.hasPackFields ? [...packed, ...level] : [])]
+      .filter(([key, value]) => value.trim() !== "" && value !== was[key]);
   };
 
   return (
@@ -310,12 +317,22 @@ export function SettingsForm(props: Props): ReactElement {
           <input className="dm-input" type="date" name="dob" value={dob} autoComplete="bday" onChange={(e) => setDob(e.target.value)} />
         </Field>
         {props.hasPackFields ? (
-          ANSWER_KEYS.map((key) => (
-            <Field key={key} label={words.fields[key]}>
-              <input className="dm-input" name={key} value={answers[key]} maxLength={200} autoComplete="off"
-                onChange={(e) => setAnswers((a) => ({ ...a, [key]: e.target.value }))} />
-            </Field>
-          ))
+          <>
+            {ANSWER_KEYS.map((key) => (
+              <Field key={key} label={words.fields[key]}>
+                <input className="dm-input" name={key} value={answers[key]} maxLength={200} autoComplete="off"
+                  onChange={(e) => setAnswers((a) => ({ ...a, [key]: e.target.value }))} />
+              </Field>
+            ))}
+            <div className="dm-stack" role="group" aria-labelledby={`${ids}-skill`}>
+              <span className="label" id={`${ids}-skill`}>{words.skill.label}</span>
+              <div className="dm-chips">
+                {SKILLS.map((s) => (
+                  <Choice key={s} on={skill === s} onPick={() => setSkill(s)} className="dm-chip dm-chip-plain">{words.skill.levels[s]}</Choice>
+                ))}
+              </div>
+            </div>
+          </>
         ) : <p className="dm-tag">{words.profileNoPack}</p>}
         <SaveRow words={words} lang={props.lang} run={(s) => saveSettings(words, profile(), s)} />
       </section>

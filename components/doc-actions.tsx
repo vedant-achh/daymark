@@ -4,6 +4,7 @@ import { FilePdfIcon } from "@phosphor-icons/react/dist/ssr/FilePdf";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/ssr/ShareNetwork";
 import { useEffect, useRef } from "react";
 import { toast } from "@/components/ui/toast";
+import { printReady } from "@/lib/photos";
 
 // The strings arrive already in the worker's language, so this takes no row and no lang.
 export type DocActionsProps = {
@@ -35,6 +36,8 @@ export function DocActions({ title, text, autoPrint, labels }: DocActionsProps) 
   const printed = useRef(false);
   const print = async () => {
     await document.fonts.ready;
+    // A case summary's photos come from this phone's storage, so the dialog waits for them, but not for long.
+    await Promise.race([printReady(), new Promise((resolve) => setTimeout(resolve, 3000))]);
     window.print();
   };
   useEffect(() => {

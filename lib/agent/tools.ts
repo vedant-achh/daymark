@@ -8,7 +8,8 @@ import type { AgentCard, TurnEvent, Turns } from "./turns.ts";
 export type ToolName = "prepare_entry" | "answer_card" | "card_status" | "prepare_fix" | "prepare_remove"
   | "prepare_employer" | "open_screen" | "get_balance" | "find_entries" | "count_days" | "set_profile_field"
   | "check_scheme" | "get_help" | "fill_form" | "set_form_field" | "make_document" | "share_document" | "call_number"
-  | "export_record" | "prepare_setting" | "prepare_consent" | "prepare_delete";
+  | "export_record" | "prepare_setting" | "prepare_consent" | "prepare_delete" | "make_hisaab" | "open_pay_stuck"
+  | "ask_vouch" | "check_min_wage" | "verify_record";
 // `parameters` is the JSON schema ElevenLabs takes.
 export type ToolDecl = { name: ToolName; description: string; parameters: object; timeoutS: number };
 
@@ -153,5 +154,22 @@ export const TOOLS: readonly ToolDecl[] = [
   }, ["setting", "value"])),
   tool("prepare_consent", "Makes a card that turns talking and typing to Daymark off. It can't turn them on."),
   tool("prepare_delete", "Makes a card that starts deleting the account, after a 7-day wait."),
+  tool("make_hisaab", "Makes this week's hisaab for one employer from the record, with the link the employer answers on, "
+    + "and opens it. The worker taps send on the document. It sends nothing itself, and each call makes a new one, so "
+    + "call it once.", fields({ employer_id: text("The employer's id from the context update.") }, ["employer_id"])),
+  tool("open_pay_stuck", "Opens the pay-is-stuck sheet on one employer's screen: a reminder message, a one-page summary "
+    + "and the help numbers. Only for an employer who owes the worker money. It sends nothing.",
+  fields({ employer_id: text("The employer's id from the context update.") }, ["employer_id"])),
+  tool("ask_vouch", "Opens the form on one employer's screen to ask a co-worker to vouch for the worker's days there, "
+    + "with the days chosen by code. The worker checks the dates and taps share. It sends nothing.", fields({
+    employer_id: text("The employer's id from the context update."),
+    coworker_name: text("The co-worker's name as the worker said it. Leave it out if they named no one."),
+  }, ["employer_id"])),
+  tool("check_min_wage", "Compares one employer's day rate with the notified minimum daily wage, worked out by code, and "
+    + "opens that employer's screen. Only for construction workers in a state with a checked order. It never picks the "
+    + "worker's level of work: when none is set, the reply says to choose it on the screen.",
+  fields({ employer_id: text("The employer's id from the context update.") }, ["employer_id"])),
+  tool("verify_record", "Checks the worker's record chain again on the server and opens the verify screen. Returns whether "
+    + "the chain is unbroken and the record's short code, which the worker can read out."),
 ];
 

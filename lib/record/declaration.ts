@@ -6,6 +6,7 @@ import { t } from "../i18n.ts";
 import { coworkersByEmployer } from "./coworkers.ts";
 import { saveDocument } from "./documents.ts";
 import { readPack } from "./pack-answers.ts";
+import { vouchesByEmployer } from "./vouch.ts";
 
 const MAX_SAID = 500;
 export type DeclarationInput = { reviewHash: string; how: "tap" | "words"; said?: string; warning: "spoken" | "shown";
@@ -18,10 +19,10 @@ export async function readDeclarationReview(db: Db, workerId: string, now: Date,
   return review ? { review, say: t(lang, "declWarning") } : null;
 }
 
-// The pack and the review made from it, with each employer's co-workers read alongside.
+// The pack and the review made from it, with each employer's co-workers and what they have said read alongside.
 async function readReview(db: Db, workerId: string, now: Date) {
-  const [seen, coworkers] = await Promise.all([readPack(db, workerId, now), coworkersByEmployer(db, workerId)]);
-  const review = seen && declarationReview(seen.view, seen.answers, todayIST(now), seen.pack.pack, coworkers);
+  const [seen, coworkers, vouches] = await Promise.all([readPack(db, workerId, now), coworkersByEmployer(db, workerId), vouchesByEmployer(db, workerId)]);
+  const review = seen && declarationReview(seen.view, seen.answers, todayIST(now), seen.pack.pack, coworkers, vouches);
   return { seen, review };
 }
 

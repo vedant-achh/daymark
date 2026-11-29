@@ -37,7 +37,11 @@ From that record the app gives the worker:
 - A "pay is stuck" sheet for an employer who owes money: a polite reminder to send on WhatsApp, a one-page summary to print, and free help numbers.
 - A board pack for Delhi: a copy sheet in the portal's order, a page to sign, and a Self Declaration that lists every employer for when nobody will sign. The board line on Home is a plain count, "बोर्ड: 84 / 90 दिन".
 - A gig pack that counts days for each platform against 90 and 120.
-- Help numbers with tap to call, and a case summary a helpline can read.
+- Help numbers with tap to call, and a case summary a helpline can read. For a Delhi construction worker the case summary and the pay-is-stuck sheet also show the minimum wage check, and the case summary adds a photo page from photos kept on the phone.
+- A minimum wage check for Delhi construction: the worker's day rate against the Delhi Labour Department's order of 15 Apr 2025 (₹710 unskilled, ₹784 semi-skilled, ₹862 skilled a day), the gap per day and the total shortfall since 1 Apr 2025, with a note that a newer order may have come out.
+- A co-worker link: a co-worker opens a private page, sees the days the worker says they worked, and answers yes or no with a name. The first answer is kept, and a yes prints in the co-worker column of the Self Declaration.
+- Speaker buttons on answers, read-backs and balance cards. Cards are read aloud in the agent's voice (Anu) or in Sarvam's voices, and the phone's voice is the last step.
+- A Sarvam mic that turns speech into text for the eight languages the voice agent cannot hear. The worker reads the text and taps send.
 - A Verify page that checks the record's chain on the server and shows a short code that can be read aloud.
 
 The record is append-only and hash-chained. A fix, a removal and an Undo are new entries that point at the old one, so a changed entry stays visible next to its replacement. The app works in 23 languages. Hindi, English and Tamil are checked by native speakers, and the rest are marked as unchecked translations. Daymark prepares the papers. It files nothing, moves no money and gives no advice on claims.
@@ -60,16 +64,17 @@ Informal workers have the least paperwork and the most to lose from a missing da
 
 Scale, stated as plan and not as result: the engine is one codebase, and each state and each kind of work is a pack of data. Construction and gig packs both work end to end today. Exact board packs come state by state, starting with Bihar, Maharashtra and Karnataka. Bihar's construction board tendered worker help centres in 12 cities in July 2026, each to draft wage complaints, which is the kind of helper Daymark's record can feed. The same agent can take WhatsApp and a phone line later, and helpers such as unions and NGOs can reach many workers at once. At the usage we assume, one active worker costs about ₹284 a month in ElevenLabs and Anthropic fees, with hosting not counted (prices checked 27 Nov 2026).
 
-What is not done: a feature phone cannot use it yet, a pay check against the notified minimum wage waits for a verified official order, and 20 of the 23 languages still need a native speaker's review. The deck lists every pain point we audited, 20 covered, 11 partly and 2 gaps, with the gaps named.
+What is not done: a feature phone cannot use it yet, the minimum wage check covers Delhi only, and 20 of the 23 languages still need a native speaker's review. The deck lists every pain point we audited, 21 covered, 11 partly and 1 gap, with the gap named.
 
 ## Tech stack
 
 - **App:** Next.js 16, React 19, TypeScript, a PWA with a hand-written service worker. Icons are Phosphor. The voice screen has a three.js orb.
-- **Voice and chat:** one ElevenLabs agent with Claude as its model (Claude Haiku 5.5 answers, Claude Sonnet 5.5 is the backup). ElevenLabs is the only AI provider and needs one key. The agent lives in the repo as code (`pnpm agent:sync`), with 22 client tools and 10 procedures. ElevenLabs keeps no voice recording and holds no memory.
-- **Data:** Drizzle ORM on Postgres (Neon) in production and on PGlite, an embedded Postgres, when no database URL is set. Entries are append-only, enforced by a database trigger, and hash-chained.
-- **Hosting:** Vercel, with functions in Singapore. Pages answer in 230 to 390 ms from India. A firewall rule, not application code, limits restore-code guessing.
+- **Voice and chat:** one ElevenLabs agent with Claude as its model (Claude Haiku 5.5 answers, Claude Sonnet 5.5 is the backup). ElevenLabs runs the agent and needs one key. The agent lives in the repo as code (`pnpm agent:sync`), with 27 client tools and 13 procedures, and speaks as Anu, a warm natural Hindi voice. ElevenLabs keeps no voice recording and holds no memory.
+- **Second provider, optional:** Sarvam (Bulbul v4 Flash and Saaras v4) reads cards aloud in nine languages first and hears eight chat-only languages. Without its key the app falls back to ElevenLabs and the browser voice. Daily caps limit both providers, and a restore code is never sent to either.
+- **Data:** Drizzle ORM on Postgres (Neon) in production and on PGlite, an embedded Postgres, when no database URL is set. Entries are append-only, enforced by a database trigger, and hash-chained. Entry photos stay on the phone, outside the chain.
+- **Hosting:** Vercel, with functions in Singapore. Pages answer in 230 to 390 ms from India. Firewall rules, not application code, limit restore-code guessing (5 a minute per IP) and API writes (120 a minute per IP).
 - **Run it with no keys:** `docker compose up` starts the app and Postgres, with two demo workers. Without a key, Talk says so and hand entry still saves.
-- **Checks:** typecheck, lint and build on every push, and Docker compose in CI on x86 and ARM.
+- **Checks:** typecheck, lint and build on every push, and Docker compose in CI on x86 and ARM, with a 6 step smoke test (a new worker saves a day, the chain verifies, and an employer answers a hisaab once).
 
 ## Links
 
@@ -84,4 +89,4 @@ What is not done: a feature phone cannot use it yet, a pay check against the not
 
 Suggested line, to keep only if it is true: "I dictated the Round 1 idea, prompt and impact notes with Wispr Flow, and spoke most of my instructions to Claude Code with it during the build."
 
-If Wispr Flow was not used, say so plainly and use the space for what the build did use: Claude Code for the code, and an ElevenLabs agent with Claude inside for the voice.
+If Wispr Flow was not used, say so plainly and use the space for what the build did use: Claude Code for the code, and an ElevenLabs agent with Claude inside for the voice. Sarvam adds read-aloud voices and a mic for eight more languages.

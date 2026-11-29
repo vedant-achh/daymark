@@ -43,6 +43,13 @@
       "when": 1795957207302,
       "tag": "0005_nebulous_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795969002071,
+      "tag": "0006_ordinary_lake",
+      "breakpoints": true
     }
   ]
 }

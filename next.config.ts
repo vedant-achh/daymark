@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 
 // Report-Only first (S16). connect-src is 'self' alone until the SDK's origins are measured in the browser (agent spike, Step 7).
 // media-src: the read-back's audio is fetched from our own route and played from a blob.
-const csp = "connect-src 'self'; media-src 'self' blob:";
+// img-src: the photos kept on an entry are shown from blobs made in the browser (lib/photos.ts).
+const csp = "connect-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:";
 
 // The build id the service worker register reads (NEXT_PUBLIC_BUILD_ID), so each deploy names its own offline cache.
 const buildId = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? String(Date.now());

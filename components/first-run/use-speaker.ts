@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type ReadPlan, wordAt } from "@/lib/first-run";
-import { speak } from "@/lib/speak";
+import { hasRemoteVoice, speak } from "@/lib/speak";
 
 // Without boundary events a word lasts about this long, and the lit word steps on at that pace.
 const MS_PER_WORD = 420;
@@ -13,6 +13,7 @@ const tagBase = (tag: string): string => (tag.toLowerCase().replace("_", "-").sp
 
 // True when the device has a voice for the language, whatever its region.
 function hasVoice(bcp47: string): boolean {
+  if (hasRemoteVoice(bcp47)) return true;
   if (typeof speechSynthesis === "undefined") return false;
   const base = tagBase(bcp47);
   return speechSynthesis.getVoices().some((voice) => tagBase(voice.lang) === base);
@@ -28,7 +29,7 @@ function onVoices(notify: () => void): () => void {
 // and the hydrating render see no voices, so the first paint matches and the controls appear once the list is known.
 export function useVoiceCheck(): (bcp47: string) => boolean {
   const voices = useSyncExternalStore(onVoices, () => (typeof speechSynthesis === "undefined" ? 0 : speechSynthesis.getVoices().length), () => 0);
-  return (bcp47) => voices > 0 && hasVoice(bcp47);
+  return (bcp47) => (voices > 0 || hasRemoteVoice(bcp47)) && hasVoice(bcp47);
 }
 
 export type Speaker = {

@@ -17,9 +17,8 @@ export type CountDays =
 export function countDays(view: RecordView, today: string, lang: Lang): CountDays {
   if (!countsPlatformDays(view.worker.pack)) {
     const { count, from, to } = boardDays(view, today);
-    const rest = count < BOARD_NEED ? t(lang, "gigCountBoardLeft", { need: BOARD_NEED, left: BOARD_NEED - count })
-      : t(lang, "gigCountBoardDone", { need: BOARD_NEED });
-    return { kind: "board", count, need: BOARD_NEED, from, to, say: `${t(lang, "gigCountBoard", { count })} ${rest}` };
+    // A plain count, as Home's board line is: no "left" count and no "or more" wording. `need` stays in the figures.
+    return { kind: "board", count, need: BOARD_NEED, from, to, say: t(lang, "gigCountBoard", { count }) };
   }
   const fy = fyOf(today);
   const named = (days: ReturnType<typeof aggregatorDays>["perEmployer"]): PerEmployer =>

@@ -15,17 +15,21 @@ import { HisaabStatus } from "@/components/hisaab-status";
 import { CoworkersPanel } from "@/components/coworkers-panel";
 import { BackButton } from "@/components/navigation";
 import { SettlementCheck } from "@/components/settlement-check";
+import { SkillAsk } from "@/components/skill-ask";
 import { StuckSheet } from "@/components/stuck-sheet";
+import { VouchSection } from "@/components/vouch-section";
 import { settlementOf } from "@/lib/agent/say/settlement";
 import { getDb } from "@/lib/db/client";
 import { dateLabel } from "@/lib/engine/dates";
 import { rupees } from "@/lib/engine/money";
 import { MASK } from "@/lib/mask";
+import { isSkill, MIN_WAGE, minWageCheck, minWageLines, skillLabel } from "@/lib/engine/min-wage";
 import { balances, breakdownLines, daysOf } from "@/lib/engine/projections";
 import { helpFor } from "@/lib/help";
 import { t } from "@/lib/i18n";
 import { listCoworkers, MAX_COWORKERS } from "@/lib/record/coworkers";
 import { hisaabStatuses } from "@/lib/record/hisaab";
+import { readAnswers } from "@/lib/record/pack-answers";
 import { currentWorker, recordOf } from "@/lib/session";
 
 // Help rows whose numbers an official .gov.in page gives: the Delhi and Karnataka labour departments, NALSA and SAMADHAN.
@@ -35,7 +39,7 @@ const OFFICIAL_HELP = new Set(["dl-labour", "ka-labour", "nalsa", "samadhan"]);
 // worked out. A platform shows what was earned there and the days instead.
 export default async function EmployerScreen({ params, searchParams }: PageProps<"/employer/[id]">): Promise<ReactElement> {
   await connection();
-  const [{ id }, { check }, db] = await Promise.all([params, searchParams, getDb()]);
+  const [{ id }, { check, who }, db] = await Promise.all([params, searchParams, getDb()]);
   const worker = await currentWorker(db);
   const record = await recordOf(db, worker);
   const { lang, pack } = worker;
@@ -59,7 +63,15 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
   const hisaab = platform ? undefined : (await hisaabStatuses(db, worker.id)).get(employer.id);
   // The pay-is-stuck sheet, for an employer who owes money: the reminder is written from the record, and the one help line
   // names only bodies whose numbers an official .gov.in page gives (docs/research/domain-rules.md section 8).
+  // The minimum wage check: only for a construction worker in a state with a verified order (Delhi), and only once the
+  // employer has a day recorded. With no level said yet the page asks once; with one, it compares in code.
+  const mwState = !platform && pack === "construction" && worker.state in MIN_WAGE && balance.ratePaise !== null;
+  const said = mwState ? (await readAnswers(db, worker.id)).skill : undefined;
+  const skill = isSkill(said) ? said : null;
+  const wage = mwState && skill ? minWageCheck(record, employer.id, skill, worker.state, new Date()) : null;
+  const wageLines = wage && minWageLines(lang, wage, employer.name);
   const stuck = settlement && {
+    wage: wageLines ? [wageLines.head, wageLines.rate, wageLines.total].filter((line) => line !== null).join(" ") : "",
     message: [
       settlement.days.length > 0 ? t(lang, "hisaabStuckMsgHead", { employer: employer.name, days: settlement.days.join("; ") }) : "",
       t(lang, "hisaabStuckMsgOwed", { amount: rupees(settlement.owedPaise) }),
@@ -85,7 +97,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
           {t(lang, "call")}
         </a>
       )}
-      {stuck && <StuckSheet lang={lang} employerId={employer.id} message={stuck.message} help={stuck.help} />}
+      {stuck && <StuckSheet lang={lang} employerId={employer.id} message={stuck.message} help={stuck.help} wage={stuck.wage} autoOpen={check === "stuck"} />}
       {!platform && <HisaabButton employerId={employer.id} lang={lang} />}
       <EmployerSheet lang={lang} pack={pack}
         employer={{ id: employer.id, name: employer.name, aliases: employer.aliases, phone: employer.phone, site: employer.site }} />
@@ -167,7 +179,28 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
           </dl>
           {hisaab && <HisaabStatus status={hisaab} lang={lang} />}
         </section>
+        {mwState && !wage && (
+          <section className="dm-card" aria-label={t(lang, "mwTitle")}>
+            <SkillAsk employerId={employer.id} title={t(lang, "mwAskTitle")} note={t(lang, "mwAskNote")} failed={t(lang, "notSent")}
+              levels={{ unskilled: skillLabel(lang, "unskilled"), semiskilled: skillLabel(lang, "semiskilled"), skilled: skillLabel(lang, "skilled") }} />
+          </section>
+        )}
+        {wage && wageLines && (
+          <section className="dm-card dm-stack" aria-labelledby="minwage">
+            <h2 className="label dm-2" id="minwage">{t(lang, "mwTitle")}</h2>
+            <p className="body">{wageLines.head}</p>
+            {wageLines.rate && <p className="body dm-strong">{wageLines.rate}</p>}
+            {wageLines.total && <p className="body">{wageLines.total}</p>}
+            {wageLines.stale && <p className="dm-tag">{wageLines.stale}</p>}
+            <div className="dm-chips">
+              <a href={wage.order.orderUrl} target="_blank" rel="noopener noreferrer" className="dm-btn dm-btn-quiet dm-press">{t(lang, "mwSource")}</a>
+              <Link href="/settings" className="dm-btn dm-btn-quiet dm-press">{t(lang, "mwChange")}</Link>
+            </div>
+          </section>
+        )}
         {!platform && <CoworkersPanel employerId={employer.id} rows={coworkers} lang={lang} canAdd={coworkers.length < MAX_COWORKERS} />}
+        {!platform && <VouchSection workerId={worker.id} lang={lang} employerId={employer.id} ask={{ record, names: coworkers.map((c) => c.name) }}
+          open={check === "vouch" ? { who: typeof who === "string" ? who.slice(0, 60) : "" } : undefined} />}
         {settlement && check === "settlement" && (
           <SettlementCheck lang={lang} pack={pack} employer={{ id: employer.id, name: employer.name }}
             employers={record.employers.map((e) => ({ id: e.id, name: e.name }))} settlement={settlement} lastLine={lastLine} />

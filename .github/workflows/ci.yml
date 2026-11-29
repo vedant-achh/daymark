@@ -47,6 +47,11 @@ jobs:
             -H 'Content-Type: application/json' -d '{"as":"ramesh"}')
           echo "POST /api/test/worker answered $status"
           test "$status" = 404
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: A new worker saves a day, and an employer answers a hisaab
+        run: node scripts/smoke.mjs http://localhost:3000
       - name: Compose logs
         if: failure()
         run: docker compose logs

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { clearPhotos } from "@/lib/photos";
 
 const MARK_KEY = "dm_mark";
 
@@ -13,6 +14,8 @@ export async function clearOfflineCopies(): Promise<void> {
   } catch {
     // Storage blocked: no chat was saved to clear.
   }
+  // The photos kept on an entry are this worker's too, and stay on this phone only until the worker changes or leaves.
+  await clearPhotos();
   if (typeof caches === "undefined") return;
   try {
     await Promise.all((await caches.keys()).map((key) => caches.delete(key)));

@@ -11,10 +11,11 @@ import { boardDays, inEffect } from "./projections.ts";
 import { BLANK, dayLabel } from "./sign-pages.ts";
 import { canonical, normalize } from "./text.ts";
 import { type Lang, LATE_AFTER_DAYS, type RecordView } from "./types.ts";
+import { type VouchedDays, vouchPrintLine } from "./vouch.ts";
 
 export type ReviewCoworker = { id: string; name: string; phone: string | null };
 export type ReviewEmployer = { id: string; name: string; phone: string | null; sites: string[];
-  from: string; to: string; days: number; lateDays: number; coworkers: ReviewCoworker[] };
+  from: string; to: string; days: number; lateDays: number; coworkers: ReviewCoworker[]; vouches: VouchedDays[] };
 export type Review = { reason: string | null; total: number; window: { from: string; to: string };
   employers: ReviewEmployer[]; late: { seq: number; date: string; employer: string; lateByDays: number }[];
   recordBegan: string; lastReceipt: string | null; reviewHash: string };
@@ -23,7 +24,7 @@ export type Review = { reason: string | null; total: number; window: { from: str
 // Declaration (§5.2). Null when the pack asks for no one to sign first and the worker hasn't said no one will, with a
 // reason. A date worked for two employers counts once in the total and under each of them.
 export function declarationReview(view: RecordView, answers: Answers, today: string, pack: BoardPack,
-  coworkers: Record<string, ReviewCoworker[]> = {}): Review | null {
+  coworkers: Record<string, ReviewCoworker[]> = {}, vouches: Record<string, VouchedDays[]> = {}): Review | null {
   const signer = parseSigner(answers.signer ?? "", view.employers.map((e) => e.id));
   const reason = answers.noSignReason ?? null;
   if (pack.statementNeedsNoSigner && !(signer?.kind === "none" && reason !== null)) return null;
@@ -49,7 +50,7 @@ export function declarationReview(view: RecordView, answers: Answers, today: str
     const last = sorted.at(-1);
     if (!employer || !first || !last) return [];
     return [{ id, name: employer.name, phone: employer.phone, sites: employer.site ? [employer.site] : [], from: first, to: last,
-      days: days.size, lateDays: [...days.values()].filter(Boolean).length, coworkers: coworkers[id] ?? [] }];
+      days: days.size, lateDays: [...days.values()].filter(Boolean).length, coworkers: coworkers[id] ?? [], vouches: vouches[id] ?? [] }];
   }).toSorted((a, b) => b.days - a.days || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
   const firstEntry = view.entries.reduce<RecordView["entries"][number] | null>((a, e) => (a && a.seq < e.seq ? a : e), null);
@@ -62,7 +63,8 @@ export function declarationReview(view: RecordView, answers: Answers, today: str
     // Everything the document renders: each employer's details, the window, total, reason, father's and worker's names, and
     // the record's last receipt, and each employer's co-workers. A change to any of them moves it.
     reviewHash: sha256Hex(canonical({
-      employers: employers.map((e) => [e.id, e.name, e.phone, e.sites, e.from, e.to, e.days, e.lateDays, e.coworkers.map((c) => c.id)]),
+      employers: employers.map((e) => [e.id, e.name, e.phone, e.sites, e.from, e.to, e.days, e.lateDays, e.coworkers.map((c) => c.id),
+        e.vouches.map((v) => [v.name, v.count, v.at, v.last4])]),
       window: [from, to], total: count, reason, father: answers.fatherName ?? null, worker: view.worker.name,
       recordBegan, lastReceipt,
     })),
@@ -93,7 +95,9 @@ export function declarationDocument(review: Review, pack: BoardPack, view: Recor
         rows: review.employers.map((e) => [e.name, e.phone ?? s("declNoPhone"), e.sites.join(", "), dayLabel(e.from, pageLang),
           dayLabel(e.to, pageLang), String(e.days), String(e.lateDays),
           // Full numbers: the board would call them. The share text below leaves them out.
-          e.coworkers.map((c) => (c.phone ? `${c.name} ${c.phone}` : c.name)).join(", ")]) },
+          // A co-worker's yes follows, in their own name and with the time it was given.
+          [e.coworkers.map((c) => (c.phone ? `${c.name} ${c.phone}` : c.name)).join(", "),
+            ...e.vouches.map((v) => vouchPrintLine(pageLang, v, dayLabel(v.at, pageLang)))].filter((part) => part !== "").join("; ")]) },
       { kind: "text", text: s("declDocBegan", { date: dayLabel(review.recordBegan, pageLang) }) },
       { kind: "text", text: s("declHow", { date: dayLabel(todayIST(now), pageLang),
         warned: s(checked.warning === "spoken" ? "declWarnSpoken" : "declWarnShown") }) },

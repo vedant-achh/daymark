@@ -7,7 +7,7 @@ import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle"
 import { WhatsappLogoIcon } from "@phosphor-icons/react/dist/ssr/WhatsappLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { SlowWait, useAbort } from "@/components/slow-wait";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
@@ -20,8 +20,15 @@ import { useOnline } from "@/lib/use-outbox";
 // "पैसे अटके हैं": the help sheet on an employer who owes money. `message` is the reminder, written on the server from the
 // record (amount, days, dates), and `help` is the one line of free help. Nothing here is sent anywhere by itself: the
 // worker taps WhatsApp or Copy, or makes the one-page summary, which is the case summary document opened for printing.
-export function StuckSheet({ lang, employerId, message, help }: { lang: Lang; employerId: string; message: string; help: string }): ReactElement {
+// `wage` is the minimum wage line for a Delhi worker who has said their level of work, or empty.
+// `autoOpen` is for the agent's open_pay_stuck, which opens the employer's screen on ?check=stuck.
+export function StuckSheet({ lang, employerId, message, help, wage = "", autoOpen = false }: { lang: Lang; employerId: string; message: string; help: string; wage?: string; autoOpen?: boolean }): ReactElement {
   const sheet = useSheet(`stuck-${employerId}`);
+  const { show } = sheet;
+  useEffect(() => {
+    if (autoOpen) show(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- show only calls the module's own show(name, opener), and the name is fixed by employerId
+  }, [autoOpen, employerId]);
   const router = useRouter();
   const online = useOnline();
   const abort = useAbort();
@@ -80,6 +87,13 @@ export function StuckSheet({ lang, employerId, message, help }: { lang: Lang; em
                 </button>
               </div>
             </section>
+
+            {wage !== "" && (
+              <section className="dm-stack" aria-labelledby="stuck-wage">
+                <h3 className="label dm-2" id="stuck-wage">{t(lang, "mwTitle")}</h3>
+                <p className="body">{wage}</p>
+              </section>
+            )}
 
             <section className="dm-stack" aria-labelledby="stuck-print">
               <h3 className="label dm-2" id="stuck-print">{t(lang, "hisaabStuckPrintHead")}</h3>

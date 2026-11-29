@@ -42,12 +42,12 @@ Coverage rule, used once for every row:
 | 27 | Gig: platform terms are rarely in a language the worker understands (1 of 12 platforms; unverified) | Gig | VPS:83 | The chat explains pasted platform terms simply, in the worker's language, and says it is not advice | Covered |
 | 28 | Wants their own voice kept with the entry | Both | DR:176-180, spec:299 | B22 as planned (play button on each entry); the voice is not kept, by design, for privacy | Partly |
 | 29 | A record the worker made is not an official document, and if a case reaches court the electronic-record schedule asks for device details and a hash statement | Both | DR:153-178 | B4 hash chain, B21 documents; record details section at the end of the full record and the case summary (chain head, entry count, first and last times, app version, device) | Covered |
-| 30 | Cannot check pay against the notified minimum (Delhi's current order could not be verified) | Construction | DR:97-119, DR:111 | Nothing; the data cannot be shipped until an official order is opened | Gap |
+| 30 | Cannot check pay against the notified minimum (Delhi's current order could not be verified) | Construction | DR:97-119, DR:111 | Minimum wage check on the employer page, the stuck sheet and the case summary: the worker's day rate against the Delhi order of 15 Apr 2025 (in force from 1 Apr 2025) for their level of work, as a stated difference with the order linked and an out-of-date note; code in lib/engine/min-wage.ts, shown for Delhi only | Covered |
 | 31 | Injury, threat or distress on site needs a help number, not a refusal | Both | spec:909-910 | Guardrails left open, `get_help` carries Tele-MANAS and helplines | Covered |
 | 32 | Keeping up the habit for weeks (unproven abroad; the pilot measures it) | Both | spec:77, spec:87, PA:83 | B2 one sentence a week, late label, catch-up; weekly calendar reminder (.ics) from home | Covered |
 | 33 | First-time smartphone user: basic digital skills are low among casual workers (secondary, unverified) | Both | PA:133 | B1 voice-led first run with a guided first entry; about ten steps before it | Partly |
 
-Count: 20 covered, 11 partly, 2 gap (33 rows).
+Count: 21 covered, 11 partly, 1 gap (33 rows).
 
 ## 2. Ease of use for this worker
 
