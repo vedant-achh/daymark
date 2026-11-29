@@ -3,6 +3,7 @@
 import { KeyboardIcon } from "@phosphor-icons/react/dist/ssr/Keyboard";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/ssr/Microphone";
 import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
+import { usePathname } from "next/navigation";
 import { type MouseEvent, useRef } from "react";
 import type { Employer, Worker } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
@@ -15,6 +16,9 @@ import { NoKeySheet } from "./no-key-sheet";
 // explain what's missing. The agent isn't wired yet, so with a key Type and Talk do nothing.
 export function Dock({ worker, employers, hasKey }: { worker: Pick<Worker, "lang" | "pack">; employers: Employer[]; hasKey: boolean }) {
   const { lang } = worker;
+  // The start page and About are read by people who have no record yet, so the dock stays off them.
+  const path = usePathname();
+  const hidden = path === "/start" || path === "/about";
   const noKey = useSheet("nokey");
   const hand = useSheet("hand");
   // The button that opened the no-key sheet. Hand entry takes its place when the sheet swaps for hand entry.
@@ -26,6 +30,7 @@ export function Dock({ worker, employers, hasKey }: { worker: Pick<Worker, "lang
     keyOpener.current = event.currentTarget;
     noKey.show(event.currentTarget);
   };
+  if (hidden) return null;
   return (
     <section className="dm-dockbar" aria-label={t(lang, "newEntry")}>
       <button type="button" className="dm-dock-btn dm-press" onClick={needsKey}>

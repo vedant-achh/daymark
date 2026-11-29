@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Dock } from "@/components/dock";
 import { MotionShell } from "@/components/motion-shell";
+import { StringsProvider } from "@/components/strings-provider";
 import { Toaster } from "@/components/ui/toast";
 import { getDb } from "@/lib/db/client";
-import { screenLang } from "@/lib/i18n";
+import { dirOf } from "@/lib/engine/languages";
+import { registeredStrings, screenLang } from "@/lib/i18n";
+import "@/lib/i18n/all";
+import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
 import { listEmployers } from "@/lib/record/read";
 import { currentWorker } from "@/lib/session";
 import { fonts } from "./fonts";
@@ -29,16 +34,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const worker = await currentWorker(db);
   const employers = await listEmployers(db, worker.id);
   // Checked on every request, so setting the key and restarting is enough. The browser never sees the key itself.
+  const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE.name)?.value);
   const hasKey = Boolean(process.env.ELEVENLABS_API_KEY);
   return (
-    // lang is the language the strings are in. No Phase 1 script reads right to left.
-    <html lang={screenLang(worker.lang)} dir="ltr" className={fonts}>
+    // lang is the language the strings are in.
+    <html lang={screenLang(worker.lang)} dir={dirOf(screenLang(worker.lang))} data-size={prefs.size} className={fonts}>
       <body>
-        <MotionShell>
-          <div className="dm-screen">{children}</div>
-          <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
-        </MotionShell>
-        <Toaster lang={worker.lang} />
+        <StringsProvider lang={worker.lang} table={registeredStrings(worker.lang)}>
+          <MotionShell>
+            <div className="dm-screen">{children}</div>
+            <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
+          </MotionShell>
+          <Toaster lang={worker.lang} />
+        </StringsProvider>
       </body>
     </html>
   );

@@ -1,20 +1,30 @@
+import { type LangCode, languageOf } from "./engine/languages.ts";
 import type { Lang, Work } from "./engine/types.ts";
 import type { ProblemCode } from "./engine/validate.ts";
+import * as about from "./i18n/about.ts";
 import * as pack from "./i18n/board-pack.ts";
 import { ta as coreTa } from "./i18n/core-ta.ts";
+import * as caseF from "./i18n/case.ts";
+import * as csv from "./i18n/csv.ts";
 import * as decl from "./i18n/declaration.ts";
 import * as docs from "./i18n/documents.ts";
 import * as gen from "./i18n/general.ts";
 import * as gig from "./i18n/gig.ts";
+import * as help from "./i18n/help.ts";
+import * as hisaab from "./i18n/hisaab.ts";
+import * as off from "./i18n/offline.ts";
 import * as print from "./i18n/print.ts";
 import * as priv from "./i18n/privacy.ts";
+import * as set from "./i18n/settings.ts";
 import * as sign from "./i18n/signers.ts";
+import * as start from "./i18n/start.ts";
+import * as st from "./i18n/states.ts";
 
 // The language a screen is written in.
 // ponytail: Tamil screens read in English, because only Hindi and English have strings yet. Once the Tamil strings
 // arrive, add "ta" to ScreenLang with its own table here, and do the same for each language after it.
 export type ScreenLang = "hi" | "en";
-export const screenLang = (lang: Lang): ScreenLang => (lang === "hi" ? "hi" : "en");
+export const screenLang = (lang: LangCode): ScreenLang => (lang === "hi" ? "hi" : "en");
 export const LOCALE = { hi: "hi-IN", en: "en-IN" } as const;
 
 // A string that depends on a count has a form for each plural category, picked with Intl.PluralRules.
@@ -334,27 +344,42 @@ const en: Record<CoreKey, Message> = {
 
 // Every key: Phase 1's above, and each feature file's in lib/i18n, which starts with that file's prefix.
 export type MessageKey = CoreKey | keyof typeof print.hi | keyof typeof pack.hi | keyof typeof sign.hi
-  | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi;
+  | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi
+  | keyof typeof help.hi | keyof typeof caseF.hi | keyof typeof hisaab.hi | keyof typeof csv.hi | keyof typeof set.hi
+  | keyof typeof start.hi | keyof typeof about.hi | keyof typeof off.hi | keyof typeof st.hi;
 
 // Each screen language's whole table: Phase 1's strings, then every feature file's. Tamil has one only once
 // core-ta.ts holds Phase 1's strings in Tamil (plan 03 Task 5).
 const tables = {
-  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi },
-  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en },
+  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi,
+    ...help.hi, ...caseF.hi, ...hisaab.hi, ...csv.hi, ...set.hi, ...start.hi, ...about.hi, ...off.hi, ...st.hi },
+  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en,
+    ...help.en, ...caseF.en, ...hisaab.en, ...csv.en, ...set.en, ...start.en, ...about.en, ...off.en, ...st.en },
   ta: coreTa === null ? null
-    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta },
+    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta,
+      ...help.ta, ...caseF.ta, ...hisaab.ta, ...csv.ta, ...set.ta, ...start.ta, ...about.ta, ...off.ta, ...st.ta },
 };
+
+// A language outside hi, en and ta keeps its table here, put there by registerStrings. A key it lacks reads in English.
+export type Batch = Partial<Record<MessageKey, Message>>;
+const registered = new Map<LangCode, Batch>();
+export function registerStrings(lang: LangCode, table: Batch): void {
+  registered.set(lang, table);
+}
+export const registeredStrings = (lang: LangCode): Batch | null => registered.get(lang) ?? null;
 
 // Phase 1's own tables, apart from the feature files', for the tests that check every table.
 export const core = { hi, en, ta: coreTa };
 
 // A message in the worker's screen language, with each {name} filled in. Numbers go through Intl.NumberFormat.
-export function t(lang: Lang, key: MessageKey, vars: Record<string, string | number> = {}): string {
+export function t(lang: LangCode, key: MessageKey, vars: Record<string, string | number> = {}): string {
+  const extra = registered.get(lang);
   const screen = screenLang(lang);
-  const message = (tables[screen] ?? tables.en)[key];
+  const message = extra?.[key] ?? (tables[screen] ?? tables.en)[key];
+  const locale = extra ? (languageOf(lang)?.intl ?? LOCALE[screen]) : LOCALE[screen];
   const template = typeof message === "string" ? message
-    : new Intl.PluralRules(LOCALE[screen]).select(Number(vars.count)) === "one" ? message.one : message.other;
-  const numbers = new Intl.NumberFormat(LOCALE[screen]);
+    : new Intl.PluralRules(locale).select(Number(vars.count)) === "one" ? message.one : message.other;
+  const numbers = new Intl.NumberFormat(locale);
   return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
     const value = vars[name];
     return value === undefined ? placeholder : typeof value === "number" ? numbers.format(value) : value;

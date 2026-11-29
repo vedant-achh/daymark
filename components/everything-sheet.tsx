@@ -3,8 +3,11 @@
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { CertificateIcon } from "@phosphor-icons/react/dist/ssr/Certificate";
 import { FilesIcon } from "@phosphor-icons/react/dist/ssr/Files";
+import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
+import { InfoIcon } from "@phosphor-icons/react/dist/ssr/Info";
 import { ListIcon } from "@phosphor-icons/react/dist/ssr/List";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/ssr/ListBullets";
+import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import Link from "next/link";
@@ -23,6 +26,9 @@ export function EverythingSheet({ lang, pack }: { lang: Lang; pack: PackId }) {
     { href: "/board", label: t(lang, "board"), Icon: CertificateIcon },
     { href: "/documents", label: t(lang, "docsTitle"), Icon: FilesIcon },
     { href: "/privacy", label: t(lang, "privTitle"), Icon: ShieldCheckIcon },
+    { href: "/help", label: t(lang, "helpTitle"), Icon: QuestionIcon },
+    { href: "/settings", label: t(lang, "setTitle"), Icon: GearSixIcon },
+    { href: "/about", label: t(lang, "aboutTitle"), Icon: InfoIcon },
   ];
   return (
     <Drawer open={sheet.open} onOpenChange={sheet.onOpenChange}>

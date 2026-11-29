@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bannedIn } from "./engine/wording.ts";
-import { core, dayPart, type Message } from "./i18n.ts";
+import { core, dayPart, type Message, registerStrings, t } from "./i18n.ts";
 import * as pack from "./i18n/board-pack.ts";
 import * as decl from "./i18n/declaration.ts";
 import * as docs from "./i18n/documents.ts";
@@ -10,9 +10,20 @@ import * as gig from "./i18n/gig.ts";
 import * as print from "./i18n/print.ts";
 import * as priv from "./i18n/privacy.ts";
 import * as sign from "./i18n/signers.ts";
+import * as about from "./i18n/about.ts";
+import * as caseF from "./i18n/case.ts";
+import * as csv from "./i18n/csv.ts";
+import * as help from "./i18n/help.ts";
+import * as hisaab from "./i18n/hisaab.ts";
+import * as off from "./i18n/offline.ts";
+import * as set from "./i18n/settings.ts";
+import * as start from "./i18n/start.ts";
+import * as st from "./i18n/states.ts";
 
 // Each feature file under its key prefix.
 const files = { print, pack, sign, decl, gig, docs, priv, gen };
+// Plan 04's files, under their prefixes.
+const plan04 = { help, case: caseF, hisaab, csv, set, start, about, off, st };
 
 test("a co-worker's day names the person, as the read-back does; the worker's own day doesn't", () => {
   assert.equal(dayPart("hi", { part: "full", person: "राजू" }), "राजू का पूरा दिन");
@@ -21,7 +32,7 @@ test("a co-worker's day names the person, as the read-back does; the worker's ow
 });
 
 test("no key is defined in two places", () => {
-  const keys = [core.hi, ...Object.values(files).map((file) => file.hi)].flatMap((table) => Object.keys(table));
+  const keys = [core.hi, ...Object.values({ ...files, ...plan04 }).map((file) => file.hi)].flatMap((table) => Object.keys(table));
   assert.deepEqual(keys.filter((key, i) => keys.indexOf(key) !== i), []);
 });
 
@@ -29,6 +40,26 @@ test("every feature key starts with its file's prefix", () => {
   for (const [prefix, file] of Object.entries(files)) {
     assert.deepEqual(Object.keys(file.hi).filter((key) => !key.startsWith(prefix)), [], prefix);
   }
+});
+
+test("every key in this plan's files starts with its prefix", () => {
+  for (const [prefix, file] of Object.entries(plan04)) {
+    assert.deepEqual(Object.keys(file.hi).filter((key) => !key.startsWith(prefix)), [], prefix);
+    assert.deepEqual(Object.keys(file.en).toSorted(), Object.keys(file.hi).toSorted(), `${prefix} en`);
+    assert.deepEqual(Object.keys(file.ta).toSorted(), Object.keys(file.hi).toSorted(), `${prefix} ta`);
+  }
+  assert.equal(help.hi.helpTitle, "मदद");
+  assert.equal(set.hi.setTitle, "सेटिंग्स");
+  assert.equal(about.hi.aboutTitle, "Daymark के बारे में");
+  assert.equal(start.hi.startOwn, "अपना शुरू करें");
+});
+
+test("a registered table serves its language, and a missing key reads in English", () => {
+  registerStrings("bn", { helpTitle: "সাহায্য" });
+  assert.equal(t("bn", "helpTitle"), "সাহায্য");
+  assert.equal(t("bn", "setTitle"), "Settings");
+  registerStrings("bn", {});
+  assert.equal(t("bn", "helpTitle"), "Help");
 });
 
 test("bannedIn finds a banned word in each script, and leaves an official form's name and Aadhaar alone", () => {
@@ -62,7 +93,7 @@ test("bannedIn spares only the named bodies: the legal services authorities and 
 
 test("no string uses a banned word", () => {
   const tables = new Map<string, Record<string, Message> | null>([["core hi", core.hi], ["core en", core.en], ["core ta", core.ta]]);
-  for (const [prefix, file] of Object.entries(files)) {
+  for (const [prefix, file] of Object.entries({ ...files, ...plan04 })) {
     for (const lang of ["hi", "en", "ta"] as const) tables.set(`${prefix} ${lang}`, file[lang]);
   }
   for (const [name, table] of tables) {
