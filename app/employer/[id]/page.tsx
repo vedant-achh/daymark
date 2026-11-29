@@ -1,3 +1,4 @@
+import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
 import { HandCoinsIcon } from "@phosphor-icons/react/dist/ssr/HandCoins";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/ssr/ListBullets";
 import { PhoneIcon } from "@phosphor-icons/react/dist/ssr/Phone";
@@ -9,6 +10,8 @@ import { Breakdown } from "@/components/breakdown";
 import { EmployerSheet, HandEntryButton } from "@/components/employer-sheet";
 import { Money } from "@/components/figures";
 import { BackButton } from "@/components/navigation";
+import { SettlementCheck } from "@/components/settlement-check";
+import { settlementOf } from "@/lib/agent/say/settlement";
 import { getDb } from "@/lib/db/client";
 import { dateLabel } from "@/lib/engine/dates";
 import { rupees } from "@/lib/engine/money";
@@ -19,9 +22,9 @@ import { currentWorker } from "@/lib/session";
 
 // One employer: what they owe, what was paid, the days, the rate and the last payment, and how the owed figure was
 // worked out. A platform shows what was earned there and the days instead.
-export default async function EmployerScreen({ params }: PageProps<"/employer/[id]">): Promise<ReactElement> {
+export default async function EmployerScreen({ params, searchParams }: PageProps<"/employer/[id]">): Promise<ReactElement> {
   await connection();
-  const [{ id }, db] = await Promise.all([params, getDb()]);
+  const [{ id }, { check }, db] = await Promise.all([params, searchParams, getDb()]);
   const worker = await currentWorker(db);
   const record = await readRecord(db, worker.id);
   const { lang, pack } = worker;
@@ -36,11 +39,21 @@ export default async function EmployerScreen({ params }: PageProps<"/employer/[i
   // A tel: link takes digits and + only.
   const dial = employer.phone?.replace(/[^\d+]/g, "") ?? "";
   const days = daysOf(lang, balance);
+  const lastLine = last ? t(lang, "lastPaidValue", { amount: rupees(last.amountPaise), date: dateLabel(last.date, lang) }) : t(lang, "nothingPaid");
+  // The check is for money owed. The panel opens from ?check=settlement (the agent's open_screen and the chip send it)
+  // or from the button, which links there, so the URL holds the panel's state.
+  const settlement = !platform ? settlementOf(record, employer.id, new Date(), lang) : null;
   const actions = (
     <div className="dm-chips">
       <HandEntryButton name="employer-pay" label={t(lang, "recordPayment")} worker={{ lang, pack }}
         icon={<HandCoinsIcon className="dm-i" weight="bold" aria-hidden />}
         employers={record.employers.map((e) => ({ id: e.id, name: e.name }))} preset={{ kind: "payment", employerId: employer.id }} />
+      {settlement && check !== "settlement" && (
+        <Link href={`/employer/${encodeURIComponent(employer.id)}?check=settlement`} className="dm-btn dm-btn-secondary dm-press">
+          <CheckCircleIcon className="dm-i" weight="bold" aria-hidden />
+          {t(lang, "agentLookChipSettled")}
+        </Link>
+      )}
       {/\d/.test(dial) && (
         <a href={`tel:${dial}`} className="dm-btn dm-btn-secondary dm-press">
           <PhoneIcon className="dm-i" weight="bold" aria-hidden />
@@ -108,7 +121,7 @@ export default async function EmployerScreen({ params }: PageProps<"/employer/[i
               <div>
                 <dt className="label dm-2">{t(lang, "lastPaidLabel")}</dt>
                 <dd className="body dm-strong">
-                  {last ? t(lang, "lastPaidValue", { amount: rupees(last.amountPaise), date: dateLabel(last.date, lang) }) : t(lang, "nothingPaid")}
+                  {lastLine}
                 </dd>
               </div>
             )}
@@ -126,6 +139,10 @@ export default async function EmployerScreen({ params }: PageProps<"/employer/[i
             )}
           </dl>
         </section>
+        {settlement && check === "settlement" && (
+          <SettlementCheck lang={lang} pack={pack} employer={{ id: employer.id, name: employer.name }}
+            employers={record.employers.map((e) => ({ id: e.id, name: e.name }))} settlement={settlement} lastLine={lastLine} />
+        )}
         {!platform && balance.periods.length > 0 ? (
           <Breakdown summary={t(lang, "howWorkedOut")} after={actions}>
             <h2 className="label dm-2" id="worked">{t(lang, "kind_work")}</h2>
