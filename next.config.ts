@@ -10,13 +10,24 @@ const config: NextConfig = {
   // next dev would otherwise write a managed AGENTS.md whenever it detects an AI agent.
   agentRules: false,
   async headers() {
-    return [{
-      source: "/:path*",
-      headers: [
-        { key: "Permissions-Policy", value: "microphone=(self)" },
-        { key: "Content-Security-Policy-Report-Only", value: csp },
-      ],
-    }];
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Permissions-Policy", value: "microphone=(self)" },
+          { key: "Content-Security-Policy-Report-Only", value: csp },
+        ],
+      },
+      // Next's PWA guide: the worker is never cached, so a new one is always found, and it runs under its own CSP.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
   },
 };
 
