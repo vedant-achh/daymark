@@ -6,7 +6,8 @@ import { useEffect } from "react";
 export function SwRegister(): null {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {
+    // The build id names the worker's cache, so a new deploy gets a new one (sw.js).
+    navigator.serviceWorker.register(`/sw.js?v=${process.env.NEXT_PUBLIC_BUILD_ID}`, { scope: "/", updateViaCache: "none" }).catch(() => {
       // Without a worker the app still works online. Nothing to tell the worker.
     });
   }, []);

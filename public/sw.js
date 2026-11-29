@@ -6,13 +6,18 @@
 // 3. Anything else goes to the network untouched: /api/*, RSC fetches (they are not navigations), anything that isn't
 //    a GET, and other origins.
 //
+// The cache name comes from the build id in the URL the register uses (`/sw.js?v=<build id>`), so each deploy gets a
+// new cache and `activate` drops the old ones.
+//
 // Step 3's check of Next's header, settled from the docs and not by a running server: the root layout calls
 // connection(), so every page renders per request and Next sends `Cache-Control: private, no-cache, no-store,
 // max-age=0, must-revalidate` on it. A navigation is therefore stored although it says no-store. That is safe
-// because OfflineGuard clears every cache whenever the worker behind the cookie changes (demo switch, visitor copy,
-// first run, delete), so one worker's page never opens as another's. Every other no-store response is skipped.
+// because clearOfflineCopies() runs in the demo switch, restore, delete and first-run clients before they change the
+// worker, and OfflineGuard clears on a page load whose worker mark differs from the stored one. Every other no-store
+// response is skipped.
 
-const CACHE = "dm-v1";
+const CACHE = `dm-${new URLSearchParams(self.location.search).get("v") ?? "dev"}`;
+const NETWORK_TIMEOUT_MS = 4000;
 
 self.addEventListener("install", () => {
   void self.skipWaiting();
@@ -35,16 +40,23 @@ async function store(request, response) {
   await cache.put(request, response);
 }
 
+// A slow network loses to the stored copy after NETWORK_TIMEOUT_MS. With no stored copy the network is still awaited.
 async function networkFirst(event) {
   const { request } = event;
+  const network = fetch(request);
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("slow network")), NETWORK_TIMEOUT_MS);
+  });
   try {
-    const response = await fetch(request);
+    const response = await Promise.race([network, deadline]);
     if (response.status === 200) event.waitUntil(store(request, response.clone()));
     return response;
-  } catch (error) {
+  } catch {
     const stored = await caches.match(request);
-    if (stored) return stored;
-    throw error;
+    return stored ?? network;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

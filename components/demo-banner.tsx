@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { clearOfflineCopies } from "@/components/offline-guard";
 import type { Lang, PackId } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
 
@@ -28,6 +29,8 @@ export function DemoBanner({ lang, pack }: { lang: Lang; pack: PackId }) {
         setFailed(true);
         return;
       }
+      // The old worker's offline copies go before Home loads as the other one.
+      await clearOfflineCopies();
       // Inside its own transition, so the button reads "opening" until the other worker's Home is on screen.
       startTransition(() => router.refresh());
     });

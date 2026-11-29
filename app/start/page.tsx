@@ -1,7 +1,10 @@
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactElement } from "react";
 import { FirstRun } from "@/components/first-run";
 import { StringsProvider } from "@/components/strings-provider";
+import { getDb } from "@/lib/db/client";
+import { sessionWorker } from "@/lib/session";
 import { type LangCode, LANGUAGES, languageOf } from "@/lib/engine/languages";
 import { registeredStrings, screenLang, t } from "@/lib/i18n";
 import { noticeConfig, noticeContact, noticeHash, noticeRows } from "@/lib/privacy-notice";
@@ -17,6 +20,9 @@ function sampleOf(code: LangCode): string | null {
 // hashed, in it on the server. The step itself lives in the client component, which a language change leaves in place.
 export default async function Start({ searchParams }: { searchParams: Promise<{ lang?: string | string[] }> }): Promise<ReactElement> {
   await connection(); // the notice reads this copy's environment
+  // Someone with a record of their own has nothing to start.
+  const existing = await sessionWorker(await getDb());
+  if (existing && !existing.demo) redirect("/");
   const { lang: asked } = await searchParams;
   const lang = (typeof asked === "string" ? languageOf(asked) : null)?.code ?? "hi";
   const config = noticeConfig(process.env);

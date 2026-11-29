@@ -4,8 +4,12 @@ import type { NextConfig } from "next";
 // media-src: the read-back's audio is fetched from our own route and played from a blob.
 const csp = "connect-src 'self'; media-src 'self' blob:";
 
+// The build id the service worker register reads (NEXT_PUBLIC_BUILD_ID), so each deploy names its own offline cache.
+const buildId = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? String(Date.now());
+
 const config: NextConfig = {
   output: "standalone",
+  env: { NEXT_PUBLIC_BUILD_ID: buildId },
   serverExternalPackages: ["@electric-sql/pglite"],
   // next dev would otherwise write a managed AGENTS.md whenever it detects an AI agent.
   agentRules: false,

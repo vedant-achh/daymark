@@ -4,8 +4,15 @@ import { useEffect } from "react";
 
 const MARK_KEY = "dm_mark";
 
-// Deletes every offline copy. Called by anything that changes the worker on purpose.
+// Deletes every offline copy and the agent's saved chats. Called by anything that changes the worker on purpose.
 export async function clearOfflineCopies(): Promise<void> {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("daymark:agent-chat:")) localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage blocked: no chat was saved to clear.
+  }
   if (typeof caches === "undefined") return;
   try {
     await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
