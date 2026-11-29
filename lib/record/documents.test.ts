@@ -2,7 +2,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { freshDb } from "../db/testing.ts";
 import { receiptOf, type DocDraft } from "../engine/document.ts";
-import { getDocument, listDocuments, removeDocument, saveDocument } from "./documents.ts";
+import { documentShare, getDocument, listDocuments, removeDocument, saveDocument } from "./documents.ts";
 import { readRecord } from "./read.ts";
 import { confirm, prepare } from "./record.ts";
 import { seedWorker } from "./seed.ts";
@@ -73,14 +73,15 @@ test("the 201st is refused", async () => {
   assert.equal((await listDocuments(db, workerId)).length, 200);
 });
 
-test("the list is newest first and carries the share text without the model", async () => {
+test("the list is newest first and carries neither the model nor the share text", async () => {
   const workerId = await emptyWorker();
   const older = await saved(workerId, "पहला", new Date("2026-11-27T10:00:00Z"));
   const newer = await saved(workerId, "दूसरा");
   const rows = await listDocuments(db, workerId);
   assert.deepEqual(rows.map((row) => row.id), [newer, older]);
   assert.deepEqual(rows[0], { id: newer, kind: "record", title: "दूसरा", lang: "hi", coversFrom: "2026-05-11",
-    coversTo: "2026-11-28", lastReceipt: "aaaaaaaa", createdAt: now.toISOString(), share: "दूसरा, 11 मई से 28 नवंबर।" });
+    coversTo: "2026-11-28", lastReceipt: "aaaaaaaa", createdAt: now.toISOString() });
+  assert.equal(await documentShare(db, workerId, newer), "दूसरा, 11 मई से 28 नवंबर।");
 });
 
 test("a half or backwards date range, or a receipt that isn't 8 hex characters, doesn't save", async () => {

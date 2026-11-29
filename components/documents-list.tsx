@@ -10,8 +10,8 @@ import { sendText } from "@/components/doc-actions";
 import { toast } from "@/components/ui/toast";
 import { AnimatedList } from "@/components/ui/animated-list";
 
-// What a row shows, already in the worker's language. The share text is the document's own, written when it was made.
-export type DocRow = { id: string; title: string; covers: string | null; made: string; receipt: string | null; share: string };
+// What a row shows, already in the worker's language. Its share text is fetched when Send is tapped.
+export type DocRow = { id: string; title: string; covers: string | null; made: string; receipt: string | null };
 export type DocListLabels = {
   open: string; pdf: string; send: string; remove: string; removeAsk: string; cancel: string; confirm: string;
   copied: string; failed: string;
@@ -38,6 +38,17 @@ function Row({ row, labels, onRemoved }: { row: DocRow; labels: DocListLabels; o
     }
     setBusy(false);
     toast.add({ title: labels.failed, type: "error" });
+  };
+
+  const send = async () => {
+    if (busy) return;
+    const response = await fetch(`/api/documents/${row.id}/share`).catch(() => null);
+    const data: { share?: string } = response?.status === 200 ? await response.json().catch(() => ({})) : {};
+    if (typeof data.share !== "string") {
+      toast.add({ title: labels.failed, type: "error" });
+      return;
+    }
+    await sendText(row.title, data.share, labels);
   };
 
   return (
@@ -69,7 +80,7 @@ function Row({ row, labels, onRemoved }: { row: DocRow; labels: DocListLabels; o
               {labels.pdf}
             </Link>
             <button type="button" className="dm-btn dm-btn-secondary dm-press"
-              onClick={() => void sendText(row.title, row.share, labels)}>
+              onClick={() => void send()}>
               <ShareNetworkIcon className="dm-i" weight="bold" aria-hidden />
               {labels.send}
             </button>
