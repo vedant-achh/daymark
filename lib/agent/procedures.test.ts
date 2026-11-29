@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { bannedIn } from "../engine/wording.ts";
 import { PROCEDURES, START_PROCEDURES } from "./procedures.ts";
 import type { ProcedureName } from "./procedures.ts";
 import { TOOL_FIRST } from "./procedures/tool-first.ts";
@@ -8,11 +9,6 @@ import { TOOLS } from "./tools.ts";
 // Task 13's seven. settlement, first_run and board_pack come with Tasks 10 to 12.
 const RECORD_PROCEDURES: readonly ProcedureName[] = ["catch_up", "fix_mistake", "money_questions", "unpaid_wages",
   "anything_else", "first_conversation", "settings_and_privacy"];
-// The wording bans (spec §7.4 and §9), and "eligible", which a scheme reply never says, in English and in Hindi. Hindi
-// is compared after NFC normalisation. "अधिकार" is left out, since it is inside "अधिकारी", an officer.
-const BANNED = /proof|certificate|legal|guarantee|you will get|entitled|eligible/i;
-const BANNED_HI = ["सबूत", "प्रमाण", "सर्टिफिकेट", "कानूनी", "क़ानूनी", "लीगल", "गारंटी", "हकदार", "हक़दार", "मिलेगा",
-  "मिलेगी", "मिलेंगे", "पात्र", "योग्य"];
 const DASHES = [String.fromCodePoint(0x2013), String.fromCodePoint(0x2014)];
 
 const written = PROCEDURES.filter((p) => p.content !== "");
@@ -23,8 +19,7 @@ test("the seven record procedures have content, every procedure is under 3,000 c
     assert.ok(content.length < 3_000, `${name} is ${content.length} characters`);
     assert.ok(trigger.trim() !== "", `${name} has a trigger`);
     const text = `${trigger}\n${content}`.normalize("NFC");
-    assert.doesNotMatch(text, BANNED, name);
-    for (const word of BANNED_HI) assert.ok(!text.includes(word.normalize("NFC")), `${name} says ${word}`);
+    assert.equal(bannedIn(text), null, name);
     for (const dash of DASHES) assert.ok(!text.includes(dash), `${name} has a dash`);
   }
   assert.ok(START_PROCEDURES.length <= 5, `${START_PROCEDURES.length} start procedures`);

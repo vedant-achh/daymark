@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { DocKind, DocModel } from "../engine/document.ts";
 import type { Verb } from "../engine/readback.ts";
@@ -9,7 +9,13 @@ import type { Draft } from "../engine/validate.ts";
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const workerId = () => uuid("worker_id").notNull().references(() => workers.id, { onDelete: "cascade" });
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: "date" }).notNull();
-type How = "tap" | "words";
+// bytea. PGlite gives back a Uint8Array and postgres a Buffer, so the copy makes both a plain Uint8Array.
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (value) => new Uint8Array(value),
+});
+
+type How =  "tap" | "words";
 type Mode = "tap" | "voice" | "chat";
 
 export const workers = pgTable("workers", {
@@ -50,8 +56,42 @@ export const cards = pgTable("cards", {
   conversationId: text("conversation_id"),
   transcript: text("transcript"),
   lang: text("lang").$type<Lang>().notNull(),
+  clientKey: text("client_key"),
   createdAt: createdAt(),
   decidedAt: timestamp("decided_at", { withTimezone: true, mode: "date" }),
+}, (t) => [uniqueIndex("cards_worker_client_key_idx").on(t.workerId, t.clientKey)]);
+
+// A short recording kept with its card. Capped at 30 s and 128 KB (S4); the 4 MB a worker is Task 15's code.
+export const clips = pgTable("clips", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  cardId: uuid("card_id").notNull().unique().references(() => cards.id, { onDelete: "cascade" }),
+  sha256: text("sha256").notNull(),
+  mime: text("mime").notNull(),
+  ms: integer("ms").notNull(),
+  bytes: bytea("bytes").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  check("clips_sha256", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+  check("clips_ms", sql`${t.ms} between 1 and 30000`),
+  check("clips_bytes", sql`octet_length(${t.bytes}) between 1 and 131072`),
+]);
+
+// The one restore code a worker has, kept as a hash.
+export const restoreCodes = pgTable("restore_codes", {
+  workerId: workerId().primaryKey(),
+  hash: text("hash").notNull().unique(),
+  createdAt: createdAt(),
+}, (t) => [check("restore_codes_hash", sql`${t.hash} ~ '^[0-9a-f]{64}$'`)]);
+
+// People the worker works alongside at an employer.
+export const coworkers = pgTable("coworkers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  employerId: uuid("employer_id").notNull().references(() => employers.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  createdAt: createdAt(),
 });
 
 export const entries = pgTable("entries", {
@@ -70,7 +110,12 @@ export const entries = pgTable("entries", {
   prevHash: text("prev_hash").notNull(),
   hash: text("hash").notNull(),
   canonical: text("canonical").notNull(),
-}, (t) => [primaryKey({ columns: [t.workerId, t.seq] })]);
+  // The clip's sha256, set when the row is inserted (the trigger allows no later update), so the chain keeps it after the clip is gone.
+  clipSha256: text("clip_sha256"),
+}, (t) => [
+  primaryKey({ columns: [t.workerId, t.seq] }),
+  check("entries_clip_sha256", sql`${t.clipSha256} ~ '^[0-9a-f]{64}$'`),
+]);
 
 export const appSettings = pgTable("app_settings", {
   key: text("key").primaryKey(),
@@ -130,6 +175,7 @@ export const consents = pgTable("consents", {
   how: text("how").$type<How>().notNull(),
   said: text("said"),
   mode: text("mode").$type<Mode>().notNull(),
+  recordings: boolean("recordings").notNull().default(true),
   shown: text("shown").$type<"checked" | "translated">().notNull(),
   at: time("at"),
 }, (t) => [check("consents_words_kept", wordsKept(t))]);
