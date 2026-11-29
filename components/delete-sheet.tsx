@@ -13,7 +13,8 @@ export type DeleteWords = {
 };
 
 // Clears what the service worker kept, when there is one, so a deleted account leaves nothing readable on the phone (S18).
-async function clearCaches(): Promise<void> {
+// A restore uses it too, since the phone's worker changes.
+export async function clearCaches(): Promise<void> {
   const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
   if (!registration || !("caches" in window)) return;
   await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
