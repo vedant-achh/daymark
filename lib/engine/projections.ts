@@ -99,6 +99,28 @@ export function balances(view: RecordView): { byEmployer: Balance[]; totalOwedPa
   return { byEmployer, totalOwedPaise: sum(byEmployer.map((b) => b.owedPaise)) };
 }
 
+// Each employer's balance in the order Home and the employers screen list them: those who owe money first, the most
+// first, then the rest by the latest day the worker worked for them, newest first. Ties keep the record's order.
+export function orderedBalances(view: RecordView): Balance[] {
+  const latest = new Map<string, string>();
+  for (const { body } of inEffect(view.entries)) {
+    const own = body.kind === "platform_day" || (body.kind === "work" && body.person === undefined);
+    if (own && body.date > (latest.get(body.employerId) ?? "")) latest.set(body.employerId, body.date);
+  }
+  const owed = (b: Balance) => Math.max(b.owedPaise, 0);
+  const newer = (a: Balance, b: Balance) => {
+    const [x, y] = [latest.get(a.employerId) ?? "", latest.get(b.employerId) ?? ""];
+    return x === y ? 0 : x > y ? -1 : 1;
+  };
+  return balances(view).byEmployer.toSorted((a, b) => owed(b) - owed(a) || newer(a, b));
+}
+
+// What the boards count up to. A screen states a count against its number and never says what follows from it (§9).
+export const BOARD_NEED = 90; // days at construction employers in the 12 months before a date
+export const BOARD_AGES = { min: 18, max: 60 }; // the ages, in whole years, a construction board registers
+export const PLATFORM_NEED = 90; // days on one platform in a financial year
+export const PLATFORMS_NEED = 120; // days across all platforms in a financial year
+
 export function boardDays(view: RecordView, asOf: string): { count: number; from: string; to: string;
   dates: string[]; halfDayDates: string[]; notCounted: Array<{ employerId: string; days: number }> } {
   const from = addDays(asOf, -365);
@@ -124,7 +146,7 @@ export function aggregatorDays(view: RecordView, fy: { start: string; end: strin
       days: distinct(live.filter((d) => d.employerId === e.id && d.date >= fy.start && d.date <= fy.end).map((d) => d.date)).length,
     }));
   const total = sum(perEmployer.map((p) => p.days));
-  return { perEmployer, total, enough: total >= 120 || perEmployer.some((p) => p.days >= 90) };
+  return { perEmployer, total, enough: total >= PLATFORMS_NEED || perEmployer.some((p) => p.days >= PLATFORM_NEED) };
 }
 
 export type DayMark = { date: string; mark: "full" | "half" | "none" | "future" };

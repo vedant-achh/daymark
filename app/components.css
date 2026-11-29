@@ -1,7 +1,7 @@
 /* Daymark component styles. Every colour, space, radius and size comes from the tokens in globals.css. */
 @layer components {
   body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
-  h2 { text-wrap: balance; }
+  h1, h2 { text-wrap: balance; }
   .readback { text-wrap: pretty; }
   .dm-tag { font-size: 14px; line-height: 21px; color: var(--ink-2); }
   .dm-2 { color: var(--ink-2); }
@@ -41,8 +41,9 @@
   .dm-i-paid { color: var(--paid); }
   .dm-i-gap { color: var(--gap); }
   .dm-i-signal { color: var(--signal); }
-  /* An icon that points along the reading direction, such as a row's caret, turns round in right-to-left scripts. */
-  .dm-i-flip:dir(rtl) { transform: scaleX(-1); }
+  /* An icon that points along the reading direction, such as a row's caret, turns round in right-to-left scripts.
+     Right to left is read from the dir attribute: the build rewrites :dir(rtl) as a list of :lang() matches. */
+  [dir="rtl"] .dm-i-flip { transform: scaleX(-1); }
 
   /* Press feedback on everything pressable. */
   .dm-press { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -140,6 +141,10 @@
   .dm-legend .dm-day { height: 16px; }
   .dm-weeks { display: flex; flex-direction: column; gap: var(--space-2); }
   .dm-weekrow { display: grid; grid-template-columns: 96px auto 1fr; align-items: center; gap: var(--space-3); }
+  /* The Board's twelve strips each fill the column, so they line up on both edges. A week grows by its days and its
+     days share the room evenly, so every day in a strip keeps one width. */
+  .dm-strips .dm-strip { width: auto; }
+  .dm-strips .dm-day { flex: 1 1 auto; }
 
   /* Ledger rows */
   .dm-list { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-l); overflow: hidden; }
@@ -148,6 +153,11 @@
   .dm-lrow > div { min-width: 0; }
   .dm-lrow .dm-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dm-lrow-paid { background: var(--paid-soft); }
+  /* A tapped row is tinted until the next screen arrives, so a slow network still answers the tap. */
+  .dm-lrow { position: relative; isolation: isolate; }
+  .dm-pending { position: absolute; inset: 0; z-index: -1; background: var(--signal-soft); opacity: 0; pointer-events: none; transition: opacity 150ms var(--ease-out); }
+  .dm-pending[data-pending] { opacity: 1; animation: dm-pulse 900ms var(--ease-in-out) 150ms infinite alternate; }
+  @keyframes dm-pulse { to { opacity: 0.45; } }
   .dm-amt { font-size: 18px; line-height: 28px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
   .dm-struck { text-decoration: line-through; color: var(--ink-2); font-weight: 400; margin-inline-end: var(--space-2); }
 
@@ -165,6 +175,27 @@
   /* The form's parts come in one after another as the sheet opens. */
   .dm-rise { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); transition-delay: calc(var(--i, 0) * 40ms); }
   @starting-style { .dm-rise { opacity: 0; transform: translateY(8px); } }
+  /* The Board's twelve strips step closer together, so the last has landed half a second in. */
+  .dm-strips .dm-rise { transition-delay: calc(var(--i, 0) * 24ms); }
+  /* A line that arrives later, such as a loading screen's, fades in. */
+  .dm-fade { transition: opacity 200ms var(--ease-out); }
+  @starting-style { .dm-fade { opacity: 0; } }
+  /* The paid-and-owed bar fills from its start as the screen opens. */
+  .dm-grow { display: flex; height: 100%; transition: transform 280ms var(--ease-out); }
+  @starting-style {
+    .dm-grow { transform: translateX(-100%); }
+    [dir="rtl"] .dm-grow { transform: translateX(100%); }
+  }
+  /* A disclosure's summary row, with a Phosphor caret in place of the browser's marker. It turns to point down when
+     open, using the rotate property, so it composes with the caret's mirroring in right-to-left scripts. */
+  .dm-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target-min); list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: opacity 120ms var(--ease-out); }
+  /* The summary moves with the layout animation, which owns its transform, so a press dims it instead of scaling. */
+  .dm-summary:active { opacity: 0.6; }
+  .dm-summary:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: var(--radius-s); }
+  .dm-summary::-webkit-details-marker { display: none; }
+  .dm-caret { flex: none; transition: rotate 200ms var(--ease-out); }
+  [open] > .dm-summary .dm-caret { rotate: 90deg; }
+  [dir="rtl"] [open] > .dm-summary .dm-caret { rotate: -90deg; }
 
   /* Toasts */
   .dm-toast { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--ink); color: var(--canvas); font-size: 15px; line-height: 22px; font-weight: 600; box-shadow: var(--shadow-sheet); }
@@ -188,18 +219,23 @@
   .dm-bigdisc .dm-i { width: 36px; height: 36px; }
 
   /* Hover only where a mouse exists; touch keeps the press scale. */
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .dm-btn-secondary:hover, .dm-disc-no:hover, .dm-chip:hover { background: var(--sunken); }
     .dm-chip[aria-pressed="true"]:hover { background: var(--signal-soft); }
     .dm-btn-quiet:hover { background: var(--signal-soft); }
     .dm-btn-primary:hover, .dm-disc-yes:hover, .dm-mic:hover { opacity: 0.9; }
     .dm-dock-btn:hover, a.dm-lrow:hover { background: var(--sunken); }
+    .dm-summary:hover .dm-caret { color: var(--signal); }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .dm-press, .dm-switch::after { transition: none; }
     /* A short fade stays, with no movement and no stagger. */
-    .dm-rise { transition: opacity 150ms var(--ease-out); transition-delay: 0ms; }
+    .dm-rise, .dm-strips .dm-rise { transition: opacity 150ms var(--ease-out); transition-delay: 0ms; }
     @starting-style { .dm-rise { transform: none; } }
+    .dm-grow { transition: opacity 150ms var(--ease-out); }
+    @starting-style { .dm-grow, [dir="rtl"] .dm-grow { transform: none; opacity: 0; } }
+    .dm-caret { transition: none; }
+    .dm-pending[data-pending] { animation: none; }
   }
 }

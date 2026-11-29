@@ -46,6 +46,7 @@ export function EmployerSheet({ lang, pack, employer }: { lang: Lang; pack: Pack
     if (saving) return;
     setSaving(true);
     setFailed(false);
+    setProblems([]);
     const aliases = fields.aliases.split(",").map((alias) => alias.trim()).filter((alias) => alias !== "");
     const response = await fetch(employer ? `/api/employers/${employer.id}` : "/api/employers", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...fields, aliases }),
@@ -65,7 +66,7 @@ export function EmployerSheet({ lang, pack, employer }: { lang: Lang; pack: Pack
 
   // A field's problem shows under it. One with no field on the sheet, such as a full list, shows by the button.
   const problemAt = (field: keyof Fields) => problems.find((p) => p.field === field)?.code;
-  const elsewhere = [...new Set(problems.filter((p) => p.field === undefined || !(p.field in fields)).map((p) => p.code))];
+  const elsewhere = [...new Set(problems.filter((p) => p.field === undefined || !Object.hasOwn(fields, p.field)).map((p) => p.code))];
   const field = (name: keyof Fields, label: string, input: { type?: string; inputMode?: "tel" }, hint?: string) => {
     const code = problemAt(name);
     const describedBy = [hint && `${id}${name}-hint`, code && `${id}${name}-problem`].filter(Boolean).join(" ");

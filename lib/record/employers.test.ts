@@ -2,13 +2,14 @@ import test from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { freshDb } from "../db/testing.ts";
-import { listEmployers } from "./read.ts";
+import { orderedBalances } from "../engine/projections.ts";
+import { listEmployers, readRecord } from "./read.ts";
 import { addEmployer, editEmployer, preview } from "./record.ts";
 import { seedWorker } from "./seed.ts";
 
 const now = new Date("2026-11-28T13:00:00Z");
 
-async function start(t: TestContext, as: "ramesh" | "empty") {
+async function start(t: TestContext, as: "ramesh" | "selvi" | "empty") {
   const { db, close } = await freshDb();
   t.after(close);
   const workerId = await seedWorker(db, as, now);
@@ -87,10 +88,10 @@ test("each limit holds at its edge", async (t) => {
   assert.deepEqual(await problems(named("साइट", { site: "s".repeat(80) })), []);
   assert.deepEqual(await problems(named("साइट दो", { site: "t".repeat(81) })), bad("site"));
   // Text that shows one way and stores another is refused. ZWJ and ZWNJ, which Indian scripts need, are not.
-  assert.deepEqual(await problems(named("उलटा‮नाम")), nameInvalid);
+  assert.deepEqual(await problems(named("उलटा\u202Eनाम")), nameInvalid);
   assert.deepEqual(await problems(named("घंटी", { site: "साइट\u0007" })), bad("site"));
-  assert.deepEqual(await problems(named("बिना", { aliases: ["x⁦y"] })), bad("aliases"));
-  assert.deepEqual(await problems(named("क्‍ष")), []);
+  assert.deepEqual(await problems(named("बिना", { aliases: ["x\u2066y"] })), bad("aliases"));
+  assert.deepEqual(await problems(named("क्\u200Dष")), []);
   assert.deepEqual(await problems({ ...named("और"), kind: "platform" }), bad("kind"));
   assert.deepEqual(await problems("वर्मा जी"), [{ code: "bad_input" }]);
 });
@@ -122,4 +123,16 @@ test("a card's new name that an added other name answers to goes to that employe
   assert.ok(card.ok, JSON.stringify(card));
   assert.equal(card.draft.newEmployer, null);
   assert.deepEqual(card.draft.bodies.map((b) => (b.kind === "work" ? b.employerId : null)), [added.employer.id]);
+});
+
+test("the employers' order: who owes first, the most first, then the latest day worked for them, newest first", async (t) => {
+  const listed = async (as: "ramesh" | "selvi") => {
+    const { db, workerId } = await start(t, as);
+    const view = await readRecord(db, workerId);
+    return orderedBalances(view).map((b) => view.employers.find((e) => e.id === b.employerId)?.name);
+  };
+  // शर्मा जी owes ₹3,700. Ramesh last worked at विकास जी's house two weeks back, and for गुप्ता जी 17 weeks back.
+  assert.deepEqual(await listed("ramesh"), ["शर्मा जी", "विकास जी (घर का काम)", "गुप्ता जी"]);
+  // Selvi's Zomato days run to last Saturday, and her Swiggy days stopped a month before.
+  assert.deepEqual(await listed("selvi"), ["Zomato", "Swiggy"]);
 });

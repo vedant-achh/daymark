@@ -88,6 +88,14 @@ function onPopState() {
 type HistoryList = { currentEntry: NavigationHistoryEntry | null; entries: () => NavigationHistoryEntry[] };
 const navigationOf = (w: Window & { navigation?: HistoryList }) => w.navigation;
 
+// Whether the entry behind this one is a screen this app opened in this page, so going back stays in the app. A cold
+// load, a pasted link or a reload has none, and neither does a browser without the Navigation API.
+export function appEntryBehind(): boolean {
+  const navigation = navigationOf(window);
+  const here = navigation?.currentEntry?.index ?? -1;
+  return here > 0 && navigation?.entries()[here - 1]?.sameDocument === true;
+}
+
 // A page loaded on `?sheet=` (a reload, a restored tab or a pasted link) opens no sheet and drops the param. After a
 // reload this page's own sheet entries sit behind it, back to the same screen with no sheet, so going back to that one
 // leaves the screen in history once.

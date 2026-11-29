@@ -21,6 +21,8 @@ async function openEmployer(page: Page, name: string): Promise<string> {
 
 // Nothing serious or critical, and no content outside a landmark, as on Home.
 async function expectNoAxeProblems(page: Page) {
+  // Contrast is measured once the screen has settled: mid-fade, the Board's strip labels are lighter than they end.
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const { violations } = await new AxeBuilder({ page }).analyze();
   const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical" || v.id === "region");
   expect(bad, JSON.stringify(bad.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })))).toEqual([]);
@@ -40,7 +42,46 @@ test("an employer's sum adds up: शर्मा जी shows ₹3,700 बाक
   await expect(takenOff).toHaveText(["मिले ₹26,650", "एडवांस ₹500"]);
   const sum = (lines: string[]) => lines.reduce((total, line) => total + lastRupees(line), 0);
   expect(sum(await work.allInnerTexts()) - sum(await takenOff.allInnerTexts())).toBe(3700);
-  await expect(main.locator("details > :last-child")).toHaveText("₹3,700 बाकी");
+  await expect(main.locator("details > div > :last-child")).toHaveText("₹3,700 बाकी");
+});
+
+test("the employers list puts who owes first, the most first: शर्मा जी leads with ₹3,700 बाकी", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/employers");
+  const first = page.getByRole("list", { name: "ठेकेदार" }).getByRole("listitem").first();
+  await expect(first).toContainText("शर्मा जी");
+  await expect(first).toContainText("₹3,700 बाकी");
+});
+
+test("Back goes back without growing history, and from a pasted employer link it lands on the list, once", async ({ page, context }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/");
+  await page.getByRole("button", { name: "सब कुछ" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "ठेकेदार" }).click();
+  await expect(page).toHaveURL(/\/employers$/);
+  await page.getByRole("link", { name: /^शर्मा जी/ }).click();
+  await expect(page).toHaveURL(/\/employer\/[0-9a-f-]{36}$/);
+  const employer = page.url();
+  const length = await page.evaluate(() => history.length);
+  const back = page.getByRole("link", { name: "पीछे जाएँ" });
+  await back.click();
+  await expect(page).toHaveURL(/\/employers$/);
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  // The list was opened from Everything, so Back lands on Home with the sheet closed.
+  await back.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(length);
+
+  // A pasted link has nothing of the app's behind it, so Back puts the list in its place.
+  const pasted = await context.newPage();
+  await pasted.goto(employer);
+  const pastedLength = await pasted.evaluate(() => history.length);
+  await pasted.getByRole("link", { name: "पीछे जाएँ" }).click();
+  await expect(pasted).toHaveURL(/\/employers$/);
+  expect(await pasted.evaluate(() => history.length)).toBe(pastedLength);
+  await pasted.goBack();
+  await expect(pasted).not.toHaveURL(/\/employer\//);
 });
 
 test("Board for Ramesh: 84 / 90 over the window, twelve month strips, the checklist and विकास जी's days", async ({ page }) => {
@@ -53,11 +94,21 @@ test("Board for Ramesh: 84 / 90 over the window, twelve month strips, the checkl
   const long = (date: string) =>
     new Intl.DateTimeFormat("hi-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(Date.parse(date));
   await expect(main).toContainText(`${long(yearAgo)} से ${long(today)}`);
-  await expect(main.getByRole("img", { name: /दिन काम$/ })).toHaveCount(12);
+  // Twelve strips cover the window, the first starting on its first day.
+  const strips = main.getByRole("img", { name: /दिन काम$/ });
+  await expect(strips).toHaveCount(12);
+  const dayMonth = (date: string) =>
+    new Intl.DateTimeFormat("hi-IN", { day: "numeric", month: "long", timeZone: "UTC" }).format(Date.parse(date));
+  await expect(strips.first()).toHaveAccessibleName(new RegExp(`^${dayMonth(yearAgo)} से`));
+  await expect(strips.last()).toHaveAccessibleName(new RegExp(`से ${dayMonth(today)}:`));
   const checklist = main.getByRole("list", { name: "बोर्ड क्या देखता है" });
   await expect(checklist).toContainText("उम्र 38");
   await expect(checklist).toContainText("विकास जी (घर का काम): 4 दिन, शायद न गिने जाएँ (CoSS s.2(6))");
   await expect(checklist).toContainText("किसी और बोर्ड के सदस्य: पता नहीं");
+  // Each condition's tick: 38 is in the ages, 84 days is short of 90, and the other board isn't known.
+  await expect(checklist.getByRole("checkbox", { name: "उम्र 38" })).toHaveAttribute("aria-checked", "true");
+  await expect(checklist.getByRole("checkbox", { name: "84 / 90 दिन" })).toHaveAttribute("aria-checked", "false");
+  await expect(checklist.getByRole("checkbox", { name: "किसी और बोर्ड के सदस्य: पता नहीं" })).toHaveAttribute("aria-checked", "mixed");
 });
 
 test("Board for Selvi: Swiggy 74, Zomato 51, total 125, the next-year note and last year's count", async ({ page }) => {

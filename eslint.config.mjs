@@ -18,6 +18,9 @@ export default defineConfig([
   ]),
   // read.ts drops createdAt with `const { createdAt: _, ...worker } = row`. Ignoring rest siblings keeps that idiom.
   { rules: { "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }] } },
+  // Animate UI's controlled-state hook, kept as its registry ships it so every part that shares it matches: it copies
+  // a controlled value into state in an effect.
+  { files: ["hooks/use-controlled-state.tsx"], rules: { "react-hooks/set-state-in-effect": "off" } },
   // The typescript preset (typescript-eslint "recommended") leaves this rule off. Non-null assertions are banned outside tests.
   {
     files: ["**/*.{ts,tsx}"],

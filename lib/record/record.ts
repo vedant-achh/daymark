@@ -29,9 +29,9 @@ function draftCard(view: RecordView, input: unknown, now: Date, lang: Lang) {
   return { ok: true as const, draft, text, say, verb, numbers, hash: sha256Hex(canonical({ draft, text, say })) };
 }
 
-// confirm, undo, cross and reopen each run in one transaction that first locks the worker's row, so two of them for
-// one worker never interleave. prepare takes no lock of its own: it only adds an open card, and confirm checks the
-// card again under the lock.
+// make, confirm, undo, cross, reopen, addEmployer and editEmployer each run in one transaction that first locks the
+// worker's row, so two of them for one worker never interleave. prepare takes no lock of its own: it only adds an open
+// card, and confirm checks the card again under the lock.
 function locked<T>(db: Db, workerId: string, change: (tx: Db) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.select({ id: workers.id }).from(workers).where(eq(workers.id, workerId)).for("update");
@@ -271,7 +271,7 @@ const PROFILE_FIELDS = ["name", "aliases", "phone", "site"];
 const MAX_EMPLOYERS = 50;
 // C0 and C1 controls and the Bidi controls, which make text show one way and read another. ZWNJ and ZWJ, which
 // Indian scripts need, are allowed.
-const HIDDEN = /[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/u;
+const HIDDEN = /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 
 // The sheet's four fields, each trimmed. A phone or site left empty is none, and other names left out are none.
 function readProfile(input: unknown): { ok: true; profile: Profile } | { ok: false; problems: Problem[] } {
