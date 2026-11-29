@@ -1,19 +1,21 @@
-import { randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { entries, restoreCodes, workers } from "../db/schema.ts";
-import { sha256Hex } from "../engine/hash.ts";
 import { asciiDigits } from "../engine/text.ts";
 import type { Worker } from "../engine/types.ts";
 import { pendingDeletion } from "./privacy.ts";
 
 // The restore code (B24): 16 digits drawn with node:crypto, about 53 bits, shown once as four groups of four. Only the
-// plain SHA-256 of the 16 digits is stored. Keying it with cookieSecret (HMAC-SHA-256) is a one-line change in hashOf,
-// and the security review decides.
+// HMAC-SHA-256 of the 16 digits is stored, keyed by RESTORE_PEPPER, which lives outside the database. With no pepper
+// there are no restore codes: nothing is issued and nothing restores ("not_set_up").
 
 const CODE_DIGITS = 16;
 
-const hashOf = (digits: string): string => sha256Hex(digits);
+// The pepper, or null when the deployment has none.
+export const restorePepper = (): string | null => process.env.RESTORE_PEPPER || null;
+
+const hashOf = (digits: string, pepper: string): string => createHmac("sha256", pepper).update(digits).digest("hex");
 
 // "4821093755126604" as "4821 0937 5512 6604".
 const grouped = (digits: string): string => digits.replace(/\d{4}(?=\d)/g, "$& ");
@@ -30,10 +32,12 @@ async function isOwnRecord(db: Db, workerId: string): Promise<boolean> {
 }
 
 // A new code for the worker. It takes the old one's place in one statement, so the old code stops working at once.
-export async function newRestoreCode(db: Db, workerId: string): Promise<{ ok: true; code: string } | { ok: false; reason: "demo" }> {
+export async function newRestoreCode(db: Db, workerId: string): Promise<{ ok: true; code: string } | { ok: false; reason: "demo" | "not_set_up" }> {
+  const pepper = restorePepper();
+  if (pepper === null) return { ok: false, reason: "not_set_up" };
   if (!(await isOwnRecord(db, workerId))) return { ok: false, reason: "demo" };
   const digits = draw();
-  const hash = hashOf(digits);
+  const hash = hashOf(digits, pepper);
   await db.insert(restoreCodes).values({ workerId, hash })
     .onConflictDoUpdate({ target: restoreCodes.workerId, set: { hash, createdAt: sql`now()` } });
   return { ok: true, code: grouped(digits) };
@@ -60,12 +64,14 @@ export async function restoreRecord(
   currentWorkerId: string | null,
   typed: string,
   { now }: { now: Date },
-): Promise<{ ok: true; workerId: string; code: string } | { ok: false; reason: "bad_code" | "no_match" | "has_entries" }> {
+): Promise<{ ok: true; workerId: string; code: string } | { ok: false; reason: "bad_code" | "no_match" | "has_entries" | "not_set_up" }> {
+  const pepper = restorePepper();
+  if (pepper === null) return { ok: false, reason: "not_set_up" };
   const digits = restoreCodeDigits(typed);
   if (digits === null) return { ok: false, reason: "bad_code" };
   // Asked before the code is looked up, so a phone with entries learns nothing about whether a code is right.
   if (currentWorkerId !== null && (await holdsEntries(db, currentWorkerId))) return { ok: false, reason: "has_entries" };
-  const hash = hashOf(digits);
+  const hash = hashOf(digits, pepper);
   const [row] = await db.select({ workerId: restoreCodes.workerId, hash: restoreCodes.hash }).from(restoreCodes)
     .where(eq(restoreCodes.hash, hash));
   // The unique index finds the row; the two 32-byte digests are still compared in constant time.
@@ -75,9 +81,15 @@ export async function restoreRecord(
   if (pending && pending.deleteAfter.getTime() <= now.getTime()) return { ok: false, reason: "no_match" };
   // The swap lands only while the row still holds this hash, so two requests racing with one code can't both win.
   const next = draw();
-  const [moved] = await db.update(restoreCodes).set({ hash: hashOf(next), createdAt: sql`now()` })
-    .where(and(eq(restoreCodes.workerId, row.workerId), eq(restoreCodes.hash, hash)))
-    .returning({ workerId: restoreCodes.workerId });
+  // The same transaction bumps the worker's session epoch, so every cookie signed before the restore (the lost phone's)
+  // stops working the moment the new code does.
+  const moved = await db.transaction(async (tx) => {
+    const [swapped] = await tx.update(restoreCodes).set({ hash: hashOf(next, pepper), createdAt: sql`now()` })
+      .where(and(eq(restoreCodes.workerId, row.workerId), eq(restoreCodes.hash, hash)))
+      .returning({ workerId: restoreCodes.workerId });
+    if (swapped) await tx.update(workers).set({ sessionEpoch: sql`${workers.sessionEpoch} + 1` }).where(eq(workers.id, swapped.workerId));
+    return swapped;
+  });
   return moved ? { ok: true, workerId: moved.workerId, code: grouped(next) } : { ok: false, reason: "no_match" };
 }
 

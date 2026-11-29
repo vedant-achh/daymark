@@ -1,38 +1,51 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { eq } from "drizzle-orm";
 import { cache } from "react";
 import type { Db } from "./db/client.ts";
+import { workers } from "./db/schema.ts";
 import type { Worker } from "./engine/types.ts";
 import { pendingDeletion } from "./record/privacy.ts";
 import { getWorker, uuidShape } from "./record/read.ts";
 import { cookieSecret } from "./record/settings.ts";
 
-// The browser's worker: `<workerId>.<sig>`, sig the base64url HMAC-SHA256 of the id. Set as is with the value added.
-export const WORKER_COOKIE = { name: "dm_w", httpOnly: true, sameSite: "lax", path: "/", maxAge: 365 * 24 * 60 * 60 } as const;
+// The browser's worker: `<workerId>.<epoch>.<sig>`, sig the base64url HMAC-SHA256 of `<workerId>.<epoch>`. A restore bumps
+// the worker's epoch, which retires every cookie signed before it. The old `<workerId>.<sig>` form (sig over the id alone)
+// still reads as epoch 0. Set as is with the value added.
+export const WORKER_COOKIE = { name: "dm_w", httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/",
+  maxAge: 365 * 24 * 60 * 60 } as const;
 
 // One secret per process: the stored row never changes. A failed read isn't kept, so the next call tries again.
 let secret: Promise<string> | undefined;
 
-async function signature(db: Db, workerId: string): Promise<string> {
+async function signature(db: Db, payload: string): Promise<string> {
   secret ??= cookieSecret(db).catch((err) => {
     secret = undefined;
     throw err;
   });
-  return createHmac("sha256", await secret).update(workerId).digest("base64url");
+  return createHmac("sha256", await secret).update(payload).digest("base64url");
 }
 
 export async function workerCookie(db: Db, workerId: string): Promise<string> {
-  return `${workerId}.${await signature(db, workerId)}`;
+  const [row] = await db.select({ epoch: workers.sessionEpoch }).from(workers).where(eq(workers.id, workerId));
+  const payload = `${workerId}.${row?.epoch ?? 0}`;
+  return `${payload}.${await signature(db, payload)}`;
 }
 
-// The worker a cookie names, or null when the cookie is malformed, its signature is wrong or the worker is gone.
+// The worker a cookie names, or null when the cookie is malformed, its signature or epoch is wrong or the worker is gone.
 async function signedWorker(db: Db, value: string): Promise<Worker | null> {
-  const [id, sig, ...rest] = value.split(".");
-  if (id === undefined || sig === undefined || rest.length > 0 || !uuidShape.test(id)) return null;
-  const want = Buffer.from(await signature(db, id));
+  const parts = value.split(".");
+  if (parts.length !== 2 && parts.length !== 3) return null;
+  const id = parts[0] ?? "";
+  const epoch = parts.length === 3 ? (parts[1] ?? "") : "0";
+  const sig = parts.at(-1) ?? "";
+  if (!uuidShape.test(id) || !/^\d{1,9}$/.test(epoch)) return null;
+  const want = Buffer.from(await signature(db, parts.length === 3 ? `${id}.${epoch}` : id));
   const got = Buffer.from(sig);
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
+  const [row] = await db.select({ epoch: workers.sessionEpoch }).from(workers).where(eq(workers.id, id));
+  if (!row || row.epoch !== Number(epoch)) return null;
   const worker = await getWorker(db, id);
   if (!worker) return null;
   // A worker whose 7 day wait has ended is gone as far as this request goes, though the sweep may not have run yet.

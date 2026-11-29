@@ -28,6 +28,8 @@ export const workers = pgTable("workers", {
   city: text("city").notNull(),
   dob: date("dob", { mode: "string" }),
   demo: boolean("demo").notNull().default(false),
+  // Bumped when a restore code is used, so cookies signed before it stop working.
+  sessionEpoch: integer("session_epoch").notNull().default(0),
   createdAt: createdAt(),
 });
 

@@ -20,7 +20,9 @@ export async function POST(request: Request): Promise<Response> {
   // The phone's own worker, null on a new phone. currentWorker would give the demo Ramesh, whose entries refuse every restore.
   const current = await sessionWorker(db);
   const restored = await restoreRecord(db, current?.id ?? null, code, { now: new Date() });
-  if (!restored.ok) return Response.json({ reason: restored.reason }, { status: 422, headers: NO_STORE });
+  if (!restored.ok) {
+    return Response.json({ reason: restored.reason }, { status: restored.reason === "not_set_up" ? 503 : 422, headers: NO_STORE });
+  }
   (await cookies()).set({ ...WORKER_COOKIE, value: await workerCookie(db, restored.workerId) });
   return Response.json({ code: restored.code }, { headers: NO_STORE });
 }

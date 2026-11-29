@@ -12,7 +12,7 @@ export async function getWorker(db: Db, idOrSlug: string): Promise<Worker | null
   const by = uuidShape.test(idOrSlug) ? eq(workers.id, idOrSlug) : eq(workers.slug, idOrSlug);
   const [row] = await db.select().from(workers).where(by);
   if (!row) return null;
-  const { createdAt: _, ...worker } = row;
+  const { createdAt: _, sessionEpoch: _epoch, ...worker } = row;
   return worker;
 }
 

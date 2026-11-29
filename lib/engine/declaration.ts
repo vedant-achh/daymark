@@ -52,12 +52,18 @@ export function declarationReview(view: RecordView, answers: Answers, today: str
 
   const firstEntry = view.entries.reduce<RecordView["entries"][number] | null>((a, e) => (a && a.seq < e.seq ? a : e), null);
   const lastReceipt = receiptOf(view);
+  const recordBegan = todayIST(new Date(Date.parse(firstEntry?.receivedAt ?? `${today}T00:00:00Z`)));
   return {
     reason, total: count, window: { from, to }, employers,
     late: late.toSorted((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq),
-    recordBegan: todayIST(new Date(Date.parse(firstEntry?.receivedAt ?? `${today}T00:00:00Z`))), lastReceipt,
-    // What the worker saw: each employer's days and the record's last receipt. Anything new in the record moves it.
-    reviewHash: sha256Hex(canonical({ employers: employers.map((e) => [e.id, e.days, e.lateDays]), lastReceipt })),
+    recordBegan, lastReceipt,
+    // Everything the document renders: each employer's details, the window, total, reason, father's and worker's names, and
+    // the record's last receipt. A change to any of them moves it.
+    reviewHash: sha256Hex(canonical({
+      employers: employers.map((e) => [e.id, e.name, e.phone, e.sites, e.from, e.to, e.days, e.lateDays]),
+      window: [from, to], total: count, reason, father: answers.fatherName ?? null, worker: view.worker.name,
+      recordBegan, lastReceipt,
+    })),
   };
 }
 

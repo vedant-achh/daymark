@@ -21,6 +21,8 @@ services:
     environment:
       DATABASE_URL: postgres://daymark:daymark@db:5432/daymark
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      # Dev placeholder. Set a real random value anywhere that matters.
+      RESTORE_PEPPER: ${RESTORE_PEPPER:-dev-only-restore-pepper-change-me}
     depends_on:
       db:
         condition: service_healthy
