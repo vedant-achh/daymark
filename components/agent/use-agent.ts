@@ -9,6 +9,7 @@ import type { Mode } from "@/lib/agent/config";
 import { type Ending, endingOf } from "@/lib/agent/endings";
 import type { ProcedureName } from "@/lib/agent/procedures";
 import type { ToolContext } from "@/lib/agent/tools";
+import { activityAfterAgentSpeech } from "@/lib/agent/stream";
 import { type Turns, start, step, type TurnEvent } from "@/lib/agent/turns";
 import type { Lang } from "@/lib/engine/types";
 import { useSheet } from "@/lib/use-sheet";
@@ -18,6 +19,7 @@ import { toolHandlers } from "./handlers";
 // (listening, speaking, thinking, mic off...) are worked out from the fields below.
 export type Phase = "idle" | "starting" | "disclosure" | "mic" | "mic_refused" | "no_key" | "limit" | "offline" | "live" | "ended";
 export type Row = { id: string; kind: "user" | "agent" | "card" | "answer"; text: string; cut?: boolean; interim?: boolean;
+  streaming?: boolean;
   responseId?: string; answer?: AnswerCard };
 export type Chip = { id: string; tool: string; state: "run" | "done" | "other" };
 export type Worker = { name: string; lang: Lang; demoSlug: "ramesh" | "selvi" | null };
@@ -82,12 +84,23 @@ export function useAgent(worker: Worker) {
   const [userSpeaking, setUserSpeaking] = useState(false);
   const [thinkingSince, setThinkingSince] = useState<number | null>(null);
   const [activityAt, setActivityAt] = useState(0);
+  // The quiet clock, for the callbacks: when the worker last acted, whether they are waiting on the agent, and whether the
+  // agent's current speech began unprompted (its own question to a silent worker, say).
+  const activityRef = useRef(0);
+  const pendingRef = useRef(false);
+  const proactiveRef = useRef(false);
+  const speakingRef = useRef(false);
+  const mark = useCallback((at: number) => {
+    activityRef.current = at;
+    setActivityAt(at);
+  }, []);
   const [connectedAt, setConnectedAt] = useState(0);
   const [now, setNow] = useState(0);
   const [announce, setAnnounce] = useState(""); // a chat reply, for the screen reader
 
   const run = useRef(0); // each start gets a number, and callbacks of an older one are dropped
   const connectedRun = useRef(0);
+  const endedRun = useRef(0); // the run that has ended: the app's own ending wins over the SDK's disconnect after it
   const want = useRef(false); // false once the worker has ended or closed this start
   const ticket = useRef<Ticket | null>(null);
   const last = useRef<Request | null>(null);
@@ -105,9 +118,27 @@ export function useAgent(worker: Worker) {
     turns.current = step(turns.current ?? start(modeRef.current, READBACK_FALLBACK[modeRef.current]), event);
   }, []);
   const phaseRef = useRef<Phase>("idle");
+  const openRef = useRef(false);
   useEffect(() => {
     phaseRef.current = phaseState;
+    openRef.current = sheet.open;
   });
+
+  // Closing the URL-backed sheet is a history traversal (lib/use-sheet.ts), and a router.push sent in the same tick is
+  // undone by it. So a screen opens only after the traversal has landed.
+  const leaveSheet = useCallback((go: () => void) => {
+    if (!openRef.current) return go();
+    let gone = false;
+    const once = () => {
+      if (gone) return;
+      gone = true;
+      window.removeEventListener("popstate", once);
+      setTimeout(go, 0);
+    };
+    window.addEventListener("popstate", once);
+    setTimeout(once, 1500); // no traversal came (the sheet was already closed): go anyway
+    sheet.onOpenChange(false);
+  }, [sheet]);
 
   // ---- one place for what is sent to the agent ---------------------------------------------------------------------
   // The live conversation can trail onConnect by a moment, so a send that throws is tried again for two seconds.
@@ -128,17 +159,21 @@ export function useAgent(worker: Worker) {
     dispatch({ type: "user_words", text, at });
     setRows((all) => [...all, { id: `u${(nextId.current += 1)}`, kind: "user", text }]);
     setThinkingSince(at);
-    setActivityAt(at);
+    mark(at);
+    pendingRef.current = true;
     try {
       controls.sendUserMessage(text);
     } catch {
       setThinkingSince(null);
     }
-  }, [controls, dispatch]);
+  }, [controls, dispatch, mark]);
 
   // ---- an ending ---------------------------------------------------------------------------------------------------
   const finish = useCallback((why: Ending, my: number) => {
-    if (my !== run.current) return;
+    // The app names its own endings (Quiet, 15 s without a connection), and endSession() makes the SDK report a "user"
+    // disconnect afterwards. The first ending of a run is the one that counts.
+    if (my !== run.current || endedRun.current === my) return;
+    endedRun.current = my;
     clearTimeout(connectTimer.current);
     want.current = false;
     dispatch({ type: "ended", at: Date.now() });
@@ -173,8 +208,7 @@ export function useAgent(worker: Worker) {
     sleep,
     navigate: (path) => {
       // The sheet shrinks to the pill, and the screen opens behind it.
-      sheet.onOpenChange(false);
-      router.push(path);
+      leaveSheet(() => router.push(path));
     },
     showCard: (card) => setRows((all) => [...all, { id: `card-${card.id}`, kind: "card", text: card.text }]),
     showAnswer: (card) => setRows((all) => [...all, { id: `answer-${card.id}`, kind: "answer", text: card.say, answer: card }]),
@@ -185,7 +219,8 @@ export function useAgent(worker: Worker) {
     Object.entries(toolHandlers).map(([tool, handler]) => [tool, async (params: Record<string, unknown>) => {
       const chip = `t${(nextId.current += 1)}`;
       setThinkingSince(null);
-      setActivityAt(Date.now());
+      mark(Date.now());
+      pendingRef.current = true;
       setChips((all) => [...all, { id: chip, tool, state: "run" }]);
       try {
         const result = await handler(params, contextFor(conversationId));
@@ -213,7 +248,9 @@ export function useAgent(worker: Worker) {
         connectedRun.current = my;
         const at = Date.now();
         setConnectedAt(at);
-        setActivityAt(at);
+        mark(at);
+        pendingRef.current = false;
+        speakingRef.current = false;
         setNow(at);
         setPhaseState("live");
         if (modeRef.current === "voice") {
@@ -247,8 +284,9 @@ export function useAgent(worker: Worker) {
       onMessage: (m) => {
         if (!mine()) return;
         const at = Date.now();
-        setActivityAt(at);
         if (m.role === "user") {
+          mark(at);
+          pendingRef.current = true;
           lastUser.current = m.message;
           dispatch({ type: "user_words", text: m.message, at });
           setRows((all) => [...all.filter((r) => !r.interim), { id: `u${(nextId.current += 1)}`, kind: "user", text: m.message }]);
@@ -270,31 +308,37 @@ export function useAgent(worker: Worker) {
       onAgentChatResponsePart: (part) => {
         if (!mine()) return;
         setThinkingSince(null);
-        // A reply grows a word at a time, so a conjunct is never split: text up to the last space shows.
+        // A reply grows a word at a time, so a conjunct is never split: the row keeps all the text, and the transcript
+        // shows it up to the last space while it streams (shownWords).
         setRows((all) => {
           const key = part.response_id ?? "stream";
           const same = all.findIndex((r) => r.kind === "agent" && r.responseId === key);
           const text = part.type === "start" ? "" : `${same >= 0 ? (all[same]?.text ?? "") : ""}${part.text}`;
-          const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text, responseId: key };
+          const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text, responseId: key,
+            streaming: part.type !== "stop" };
           return same >= 0 ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
         });
       },
       onModeChange: ({ mode: next }) => {
         if (!mine()) return;
-        setActivityAt(Date.now());
         if (next === "speaking") {
+          // Speech that no worker input is waiting on is the agent's own (the still-there question, say).
+          proactiveRef.current = !pendingRef.current;
+          pendingRef.current = false;
+          speakingRef.current = true;
           setSpeaking(true);
           setThinkingSince(null);
-        } else {
-          setSpeaking((was) => {
-            if (was) dispatch({ type: "speech_end", at: Date.now() });
-            return false;
-          });
+        } else if (speakingRef.current) {
+          speakingRef.current = false;
+          const at = Date.now();
+          dispatch({ type: "speech_end", at });
+          mark(activityAfterAgentSpeech({ now: at, lastActivity: activityRef.current, replyToWorker: !proactiveRef.current }));
+          setSpeaking(false);
         }
       },
       onVadScore: ({ vadScore }) => {
         if (!mine() || vadScore <= 0.5) return;
-        setActivityAt(Date.now());
+        mark(Date.now());
         setUserSpeaking(true);
         clearTimeout(vadTimer.current);
         vadTimer.current = setTimeout(() => setUserSpeaking(false), 1200);
@@ -303,7 +347,7 @@ export function useAgent(worker: Worker) {
       onIncomingEvent: (event) => {
         if (!mine() || event?.type !== "tentative_user_transcript") return;
         const text = String(event.tentative_user_transcription_event?.user_transcript ?? "");
-        setActivityAt(Date.now());
+        mark(Date.now());
         setUserSpeaking(true);
         setRows((all) => [...all.filter((r) => !r.interim), { id: "interim", kind: "user", text, interim: true }]);
       },
@@ -434,8 +478,7 @@ export function useAgent(worker: Worker) {
       run.current += 1;
       want.current = false;
       setPhaseState("idle");
-      sheet.onOpenChange(false);
-      router.push("/privacy");
+      leaveSheet(() => router.push("/privacy"));
     } else if (res.status === 429) {
       setLimit({ until: reason.until ?? null, mode: r.mode });
       setPhaseState("limit");
@@ -570,7 +613,7 @@ export function useAgent(worker: Worker) {
     },
     toggleMute: () => {
       if (mode !== "voice") return;
-      setActivityAt(Date.now());
+      mark(Date.now());
       input.setMuted(!input.isMuted);
     },
     end: () => endNow("user"),
@@ -594,6 +637,10 @@ export function useAgent(worker: Worker) {
     reopen: (opener: HTMLElement | null) => sheet.show(opener),
   };
 }
+
+
+
+
 
 
 

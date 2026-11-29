@@ -9,8 +9,10 @@ test("with consent off, Talk opens /privacy and no token is minted", async ({ pa
   page.on("request", (request) => {
     if (/^https?:\/\/[^/]*(elevenlabs\.io|livekit)/.test(request.url())) elevenlabs.push(request.url());
   });
-  page.on("websocket", (socket) => elevenlabs.push(socket.url()));
-  let prompted = false;
+  // Only sockets that leave the app: Next's own dev socket is on the page's origin.
+  page.on("websocket", (socket) => {
+    if (!socket.url().startsWith(`ws://localhost`) && !socket.url().startsWith("ws://127.0.0.1")) elevenlabs.push(socket.url());
+  });
   await page.addInitScript(() => {
     const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = (constraints) => {
@@ -25,8 +27,8 @@ test("with consent off, Talk opens /privacy and no token is minted", async ({ pa
   expect(response.status()).toBe(403);
   expect(await response.json()).toEqual({ reason: "no_consent" });
   await expect(page).toHaveURL(/\/privacy$/);
-  prompted = await page.evaluate(() => Boolean((window as unknown as { __mic?: boolean }).__mic));
-  expect(prompted).toBe(false);
+  expect(await page.evaluate(() => Boolean((window as unknown as { __mic?: boolean }).__mic))).toBe(false);
   expect(elevenlabs).toEqual([]);
 });
+
 

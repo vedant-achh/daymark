@@ -143,3 +143,52 @@ test("a connected voice conversation reads listening, then your words, then the 
 });
 
 
+
+test("a 403 no_consent closes the sheet and lands on /privacy, and stays there", async ({ page }) => {
+  test.skip(!keyed, "needs a key set, so Talk opens the agent");
+  await freshWorker(page, "ramesh");
+  await holdElevenLabs(page);
+  await session(page, 403, { reason: "no_consent" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "बात करें" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  // The sheet's own history traversal must not undo the push a moment later.
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a silent worker's conversation closes 20 s in, even after the agent asks if they are there, and keeps its notice", async ({ page }) => {
+  test.skip(!keyed, "needs a key set, so Talk opens the agent");
+  test.setTimeout(75_000);
+  await freshWorker(page, "ramesh");
+  await disclosed(page);
+  await holdElevenLabs(page);
+  const agent: { socket: { send: (text: string) => void } | null } = { socket: null };
+  await page.routeWebSocket(/fake\.invalid/, (ws) => {
+    agent.socket = ws;
+    ws.onMessage((raw) => {
+      if ((JSON.parse(String(raw)) as { type?: string }).type !== "conversation_initiation_client_data") return;
+      ws.send(JSON.stringify({ type: "conversation_initiation_metadata", conversation_initiation_metadata_event: {
+        conversation_id: "conv-fake", agent_output_audio_format: "pcm_16000", user_input_audio_format: "pcm_16000" } }));
+    });
+  });
+  await session(page, 200, { mode: "voice", signedUrl: "wss://fake.invalid/ws", conversationId: "conv-fake", context: "", startProcedureIds: [] });
+  await page.goto("/");
+  await page.getByRole("button", { name: "बात करें" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("सुन रहा हूँ", { timeout: 15_000 });
+  const heard = Date.now();
+  // ElevenLabs' turn timeout: 10 s into the silence, the agent asks once if the worker is still there. That speech is
+  // the agent's own, so it doesn't restart the quiet clock.
+  await page.waitForTimeout(11_000);
+  agent.socket?.send(JSON.stringify({ type: "agent_response", agent_response_event: { agent_response: "आप सुन रहे हैं?" } }));
+  agent.socket?.send(JSON.stringify({ type: "audio", audio_event: { audio_base_64: Buffer.alloc(96_000).toString("base64"), event_id: 1 } }));
+  await expect(sheet).toContainText("कुछ देर आवाज़ नहीं आई, इसलिए बातचीत बंद हुई।", { timeout: 30_000 });
+  // 20 s of the worker's turn, with a margin for the faked socket and the one-second clock.
+  expect(Date.now() - heard).toBeLessThan(26_000);
+  // The SDK's own disconnect for endSession() must not replace the app's ending.
+  await page.waitForTimeout(1500);
+  await expect(sheet).toContainText("कुछ देर आवाज़ नहीं आई, इसलिए बातचीत बंद हुई।");
+});
+

@@ -14,6 +14,7 @@ import { WifiSlashIcon } from "@phosphor-icons/react/dist/ssr/WifiSlash";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import type { Ending } from "@/lib/agent/endings";
+import { shownWords } from "@/lib/agent/stream";
 import type { ToolName } from "@/lib/agent/tools";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
 import { AnswerCard } from "./answer-card";
@@ -234,7 +235,7 @@ function Transcript({ lang, name, rows, chips, chat, thinking, onPick }: { lang:
               {(row.kind === "user" || row.kind === "agent") && (
                 <span className="dm-agent-who">{row.kind === "user" ? name : t(lang, "agentSheetAgent")}</span>
               )}
-              <p>{row.text}{row.cut && <span className="dm-agent-cut"> {t(lang, "agentSheetStopped")}</span>}</p>
+              <p>{row.streaming ? shownWords(row.text, false) : row.text}{row.cut && <span className="dm-agent-cut"> {t(lang, "agentSheetStopped")}</span>}</p>
             </>
           )}
         </div>
@@ -279,6 +280,7 @@ function Composer({ lang, onSend, disabled }: { lang: Worker["lang"]; onSend: (t
     </form>
   );
 }
+
 
 
 
