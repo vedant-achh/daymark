@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, datesFrom, dateLabel, dayOfMonth, daysBetween, fyOf, mondayOf, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
+import { addDays, datesFrom, dateLabel, dayOfMonth, daysBetween, demoWeek, fyOf, mondayOf, rangePhrase, todayIST, whenPhrase } from "./dates.ts";
 
 test("todayIST is the date in India", () => {
   assert.equal(todayIST(new Date("2026-11-29T19:00:00Z")), "2026-11-30"); // 00:30 IST
@@ -73,6 +73,14 @@ test("mondayOf is the Monday that starts the week, across a month's and a year's
   assert.equal(mondayOf("2026-11-29"), "2026-11-23"); // a Sunday ends it
   assert.equal(mondayOf("2026-12-03"), "2026-11-30");
   assert.equal(mondayOf("2027-01-01"), "2026-12-28");
+});
+
+test("demoWeek ends on the latest Saturday on or before today", () => {
+  // A Saturday, a Sunday, a Monday, a Wednesday and a Friday, the last day before the next Saturday.
+  for (const today of ["2026-11-28", "2026-11-29", "2026-11-30", "2026-12-02", "2026-12-04"]) {
+    assert.deepEqual(demoWeek(today), { monday: "2026-11-23", saturday: "2026-11-28" }, today);
+  }
+  assert.deepEqual(demoWeek("2026-12-05"), { monday: "2026-11-30", saturday: "2026-12-05" });
 });
 
 test("the day never shifts with the machine's time zone", () => {

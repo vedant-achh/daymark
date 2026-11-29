@@ -1,9 +1,11 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { freshDb } from "../db/testing.ts";
-import { aggregatorDays, balances, boardDays } from "../engine/projections.ts";
+import { demoWeek, todayIST } from "../engine/dates.ts";
+import { aggregatorDays, balances, boardDays, inEffect } from "../engine/projections.ts";
+import type { RecordView } from "../engine/types.ts";
 import { getWorker, listEmployers, readRecord, verifyChain } from "./read.ts";
-import { seed } from "./seed.ts";
+import { seed, seedWorker } from "./seed.ts";
 
 test("seed makes the two demo workers once", async () => {
   const { db, close } = await freshDb();
@@ -35,7 +37,8 @@ test("Ramesh: boardDays(asOf \"2026-11-27\").count === 84; owed for शर्म
   const view = await readRecord(db, await idOf("ramesh"));
   const board = boardDays(view, "2026-11-27");
   assert.equal(board.count, 84);
-  assert.deepEqual(board.halfDayDates, ["2026-10-21"]); // the Wednesday five weeks back, fixed to a half day
+  // The Wednesday five weeks before the demo week, 16 to 21 November, fixed to a half day.
+  assert.deepEqual(board.halfDayDates, ["2026-10-14"]);
   const owed = (name: string) => {
     const employer = view.employers.find((e) => e.name === name);
     assert.ok(employer, name);
@@ -71,4 +74,56 @@ test("verifyChain is ok for both workers", async () => {
   for (const [slug, count] of [["ramesh", 119], ["selvi", 155]] as const) {
     assert.deepEqual(await verifyChain(db, await idOf(slug)), { ok: true, count });
   }
+});
+
+// Ramesh seeded at 19:00 IST on a Monday, a Wednesday, a Saturday and a Sunday. Each one's demo week is 23 to 28
+// November, the week the video's sentence fills. The tests await this rather than the file: node:test runs after(close)
+// as soon as every test registered so far has finished, which could close the database while the seeding still runs.
+const demoSeeds = (async () => {
+  const seeds: Array<{ today: string; view: RecordView }> = [];
+  for (const date of ["2026-11-30", "2026-12-02", "2026-11-28", "2026-11-29"]) {
+    const now = new Date(`${date}T19:00:00+05:30`);
+    seeds.push({ today: todayIST(now), view: await readRecord(db, await seedWorker(db, "ramesh", now)) });
+  }
+  return seeds;
+})();
+const employerId = (view: RecordView, name: string) => {
+  const employer = view.employers.find((e) => e.name === name);
+  assert.ok(employer, name);
+  return employer.id;
+};
+
+test("the demo week holds no Sharma entries", async () => {
+  for (const { today, view } of await demoSeeds) {
+    const { monday, saturday } = demoWeek(today);
+    const sharma = employerId(view, "शर्मा जी");
+    const days = inEffect(view.entries).flatMap(({ body }) =>
+      body.kind === "work" && body.employerId === sharma && body.date >= monday && body.date <= saturday ? [body.date] : []);
+    assert.deepEqual(days, [], today);
+  }
+});
+
+test("Ramesh's balances don't move", async () => {
+  for (const { today, view } of await demoSeeds) {
+    const owed = new Map(balances(view).byEmployer.map((b) => [b.employerId, b.owedPaise]));
+    for (const [name, paise] of [["शर्मा जी", 370000], ["गुप्ता जी", 0], ["विकास जी (घर का काम)", 0]] as const) {
+      assert.equal(owed.get(employerId(view, name)), paise, `${today} ${name}`);
+    }
+  }
+});
+
+test("the board count stays 84 of 90", async () => {
+  for (const { today, view } of await demoSeeds) assert.equal(boardDays(view, today).count, 84, today);
+});
+
+test("one Monday is still saved late", async () => {
+  for (const { today, view } of await demoSeeds) {
+    assert.deepEqual(view.entries.filter((e) => e.lateByDays > 7).map((e) => e.lateByDays), [12], today);
+  }
+});
+
+test("Selvi doesn't move", async () => {
+  const view = await readRecord(db, await seedWorker(db, "selvi", new Date("2026-11-30T19:00:00+05:30")));
+  const days = inEffect(view.entries).flatMap(({ body }) => (body.kind === "platform_day" ? [body.date] : []));
+  assert.equal(days.toSorted().at(-1), "2026-11-28");
 });

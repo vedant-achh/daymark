@@ -1,43 +1,41 @@
 'use client';
+import { NUMBER_SPRING, numberText, towards, type NumberUnit } from '@/lib/animated-number';
 import { cn } from '@/lib/utils';
-import { type SpringOptions, useReducedMotion, useSpring, useTransform } from 'motion/react';
+import { useMotionValue, useMotionValueEvent, useReducedMotionConfig, useSpring, useTransform } from 'motion/react';
 import * as m from 'motion/react-m';
-import type * as React from 'react';
-import { useEffect, useSyncExternalStore } from 'react';
+import { type JSX, useEffect, useMemo, useSyncExternalStore } from 'react';
 
-// Motion Primitives' AnimatedNumber, with the app's changes: it formats in the given locale, renders one `m.span` made
-// once, and jumps straight to a new value under reduced motion (MotionConfig doesn't reach useSpring). In the server's
-// HTML it starts at its value, so a slow page never shows a figure it doesn't hold and nothing drops back when the
-// script loads. Mounted on an open page, as when a screen arrives through the app, it starts at `from` when given.
-// While it rolls it shows whole numbers, and it lands on the value exactly.
+// motion-primitives' animated-number, edited: `unit` says what the number is, so money (paise) prints every frame
+// through rupees() and a count through Intl.NumberFormat in the worker's locale, which gets Indian grouping (1,25,000)
+// right; it always rolls on NUMBER_SPRING and prints each frame through towards(), so the published `springOptions`
+// prop is gone; it jumps straight to a new value under reduced motion; and it is an `m.span` under the app's LazyMotion. The
+// published `as` prop is gone too, since it built a new component on every render.
+// `from` is one addition: a number mounted on an already open page, as when a screen arrives through the app, starts
+// there and rolls to `value`. In the server's HTML, while the page hydrates and under reduced motion it paints `value`,
+// so a slow page never shows a figure it doesn't hold and nothing drops back when the script loads.
 export type AnimatedNumberProps = {
   value: number;
-  locale: string;
-  format?: Intl.NumberFormatOptions;
+  unit: NumberUnit; // a literal, so a server component can pass it
+  locale: string; // LOCALE[screenLang(worker.lang)]; money ignores it, as rupees() does
   from?: number;
   className?: string;
-  springOptions?: SpringOptions;
 };
 
 const subscribe = (): (() => void) => () => {};
 
-export function AnimatedNumber({
-  value,
-  locale,
-  format,
-  from,
-  className,
-  springOptions,
-}: AnimatedNumberProps): React.JSX.Element {
-  const reduce = useReducedMotion();
+export function AnimatedNumber({ value, unit, locale, from, className }: AnimatedNumberProps): JSX.Element {
+  const text = useMemo(() => numberText(unit, locale), [unit, locale]);
+  const reduce = useReducedMotionConfig();
   // False on the server and while the page hydrates, true for a number mounted after that.
   const open = useSyncExternalStore(subscribe, () => true, () => false);
-  const spring = useSpring(from !== undefined && open && !reduce ? from : value, springOptions);
-  // One formatter per render, not one per frame.
-  const formatter = new Intl.NumberFormat(locale, format);
-  const display = useTransform(spring, (current) =>
-    formatter.format(Math.abs(current - value) < 0.5 ? value : Math.round(current))
-  );
+  const start = from !== undefined && open && !reduce ? from : value;
+
+  const spring = useSpring(start, NUMBER_SPRING);
+  // The number on screen. Each frame goes through towards(), so a value that changes mid-roll never shows a number
+  // past its target or moving away from it.
+  const shown = useMotionValue(start);
+  useMotionValueEvent(spring, 'change', (frame) => shown.set(towards(shown.get(), value, frame)));
+  const display = useTransform(shown, text);
 
   useEffect(() => {
     if (reduce) spring.jump(value);

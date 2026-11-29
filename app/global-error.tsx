@@ -21,7 +21,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
             <h1 className="title">{t("hi", "errorTitle")}</h1>
             <p className="body" lang="en">{t("en", "errorTitle")}</p>
           </div>
-          <button type="button" className="dm-btn dm-btn-primary dm-press dm-self-start flex-col gap-0"
+          <button type="button" className="dm-btn dm-btn-primary dm-press dm-self-start flex-col gap-0 py-2"
             onClick={() => retry()}>
             <span>{t("hi", "tryAgain")}</span>
             <span lang="en">{t("en", "tryAgain")}</span>

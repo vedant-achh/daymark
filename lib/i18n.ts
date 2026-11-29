@@ -1,5 +1,16 @@
 import type { Lang, Work } from "./engine/types.ts";
 import type { ProblemCode } from "./engine/validate.ts";
+import * as pack from "./i18n/board-pack.ts";
+import { ta as coreTa } from "./i18n/core-ta.ts";
+import * as cow from "./i18n/coworkers.ts";
+import * as decl from "./i18n/declaration.ts";
+import * as docs from "./i18n/documents.ts";
+import * as gen from "./i18n/general.ts";
+import * as gig from "./i18n/gig.ts";
+import * as print from "./i18n/print.ts";
+import * as priv from "./i18n/privacy.ts";
+import * as rest from "./i18n/restore.ts";
+import * as sign from "./i18n/signers.ts";
 
 // The language a screen is written in.
 // ponytail: Tamil screens read in English, because only Hindi and English have strings yet. Once the Tamil strings
@@ -9,9 +20,40 @@ export const screenLang = (lang: Lang): ScreenLang => (lang === "hi" ? "hi" : "e
 export const LOCALE = { hi: "hi-IN", en: "en-IN" } as const;
 
 // A string that depends on a count has a form for each plural category, picked with Intl.PluralRules.
-type Message = string | { one: string; other: string };
+export type Message = string | { one: string; other: string };
 
 const hi = {
+  // Log
+  all: "सब",
+  logKinds: "कौन सी एंट्री",
+  month: "महीना",
+  allMonths: "सब महीने",
+  search: "नाम या बात से खोजें",
+  show: "दिखाएँ",
+  noEntriesNoKey: "अभी कुछ नहीं लिखा। हाथ से जोड़ें दबाकर पहला दिन लिखिए।",
+  noMatch: "ऐसी कोई एंट्री नहीं मिली।",
+  agentLabel: "एजेंट को बताया",
+  fixedLabel: "सुधारा",
+  removedLabel: "हटाया: {reason}",
+  fix: "सुधारें",
+  remove: "हटाएँ",
+  whyRemove: "क्यों हटाना है?",
+  reasonMistake: "गलती से लिखा",
+  reasonTwice: "दो बार लिखा",
+  reasonOther: "और कुछ",
+  reason: "कारण",
+  savedAt: "कब सहेजा",
+  receipt: "रसीद कोड",
+  from: "कहाँ से",
+  source_hand: "हाथ से",
+  source_agent: "एजेंट",
+  source_seed: "डेमो",
+  heard: "कही गई बात",
+  conversation: "बातचीत",
+  delay: "देरी",
+  noDelay: "नहीं, उसी दिन लिखा",
+  delayDays: "{count} दिन",
+  history: "इतिहास",
   greeting: "नमस्ते,",
   everything: "सब कुछ",
   log: "सारी एंट्री",
@@ -83,6 +125,7 @@ const hi = {
   hearAgain: "फिर से सुनें",
   tapToSave: "✓ दबाकर सहेजें",
   saving: "सहेज रहा हूँ…",
+  crossing: "कार्ड हटा रहा हूँ…",
   notSaved: "सहेजा नहीं गया। फिर से दबाइए।",
   saved: "सहेज लिया",
   undo: "वापस लें",
@@ -188,9 +231,41 @@ const hi = {
   lastYear: "पिछले साल: {count} दिन",
 } satisfies Record<string, Message>;
 
-export type MessageKey = keyof typeof hi;
+export type CoreKey = keyof typeof hi;
 
-const en: Record<MessageKey, Message> = {
+const en: Record<CoreKey, Message> = {
+  // Log
+  all: "All",
+  back: "Back",
+  logKinds: "Which entries",
+  month: "Month",
+  allMonths: "All months",
+  search: "Search by name or words",
+  show: "Show",
+  noEntriesNoKey: "Nothing recorded yet. Press Add by hand and write down your first day.",
+  noMatch: "No entries found.",
+  agentLabel: "Said to the agent",
+  fixedLabel: "Fixed",
+  removedLabel: "Removed: {reason}",
+  fix: "Fix",
+  remove: "Remove",
+  whyRemove: "Why remove it?",
+  reasonMistake: "Written by mistake",
+  reasonTwice: "Written twice",
+  reasonOther: "Something else",
+  reason: "Reason",
+  savedAt: "Saved",
+  receipt: "Receipt code",
+  from: "From",
+  source_hand: "By hand",
+  source_agent: "The agent",
+  source_seed: "Demo",
+  heard: "What was said",
+  conversation: "Conversation",
+  delay: "Delay",
+  noDelay: "None, saved the same day",
+  delayDays: { one: "{count} day", other: "{count} days" },
+  history: "History",
   greeting: "Hello,",
   everything: "Everything",
   log: "All entries",
@@ -260,6 +335,7 @@ const en: Record<MessageKey, Message> = {
   hearAgain: "Hear it again",
   tapToSave: "Tap ✓ to save",
   saving: "Saving…",
+  crossing: "Removing the card…",
   notSaved: "Not saved. Tap again.",
   saved: "Saved",
   undo: "Undo",
@@ -309,7 +385,6 @@ const en: Record<MessageKey, Message> = {
   errorTitle: "This screen didn't open.",
   tryAgain: "Try again",
   // Employers and Board
-  back: "Back",
   moment: "One moment…",
   slowNetwork: "The network is slow",
   cancel: "Cancel",
@@ -363,10 +438,27 @@ const en: Record<MessageKey, Message> = {
   lastYear: { one: "Last year: {count} day", other: "Last year: {count} days" },
 };
 
+// Every key: Phase 1's above, and each feature file's in lib/i18n, which starts with that file's prefix.
+export type MessageKey = CoreKey | keyof typeof print.hi | keyof typeof pack.hi | keyof typeof sign.hi
+  | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi
+  | keyof typeof rest.hi | keyof typeof cow.hi;
+
+// Each screen language's whole table: Phase 1's strings, then every feature file's. Tamil has one only once
+// core-ta.ts holds Phase 1's strings in Tamil (plan 03 Task 5).
+const tables = {
+  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi, ...rest.hi, ...cow.hi },
+  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en, ...rest.en, ...cow.en },
+  ta: coreTa === null ? null
+    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta, ...rest.ta, ...cow.ta },
+};
+
+// Phase 1's own tables, apart from the feature files', for the tests that check every table.
+export const core = { hi, en, ta: coreTa };
+
 // A message in the worker's screen language, with each {name} filled in. Numbers go through Intl.NumberFormat.
 export function t(lang: Lang, key: MessageKey, vars: Record<string, string | number> = {}): string {
   const screen = screenLang(lang);
-  const message = (screen === "hi" ? hi : en)[key];
+  const message = (tables[screen] ?? tables.en)[key];
   const template = typeof message === "string" ? message
     : new Intl.PluralRules(LOCALE[screen]).select(Number(vars.count)) === "one" ? message.one : message.other;
   const numbers = new Intl.NumberFormat(LOCALE[screen]);

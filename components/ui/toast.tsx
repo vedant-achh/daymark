@@ -111,7 +111,8 @@ function ToastAction({
   return (
     <ToastPrimitive.Action
       data-slot="toast-action"
-      className={cn("dm-press -my-2 -me-2 min-h-12 shrink-0 rounded-(--radius-s) px-3 font-semibold underline underline-offset-3", className)}
+      // While its answer is on the way, the action fades and drops its underline, at the same width.
+      className={cn("dm-press -my-2 -me-2 min-h-12 shrink-0 rounded-(--radius-s) px-3 font-semibold underline underline-offset-3 aria-busy:cursor-progress aria-busy:no-underline aria-busy:opacity-60", className)}
       {...props}
     />
   )
@@ -175,7 +176,8 @@ function ToastIcon({ type }: { type: string | undefined }) {
   )
 }
 
-// A toast that never times out, the failed Undo, also gets a 48 px close button.
+// The failed Undo, an error toast that never times out, also gets a 48 px close button. A saved toast stops timing out
+// while its Undo is on the way, but gets none, so nothing on it moves.
 function ToastList({ lang }: { lang: Lang }) {
   const { toasts } = ToastPrimitive.useToastManager()
 
@@ -188,7 +190,7 @@ function ToastList({ lang }: { lang: Lang }) {
           <ToastDescription />
         </div>
         <ToastAction />
-        {toastItem.timeout === 0 && <ToastClose aria-label={t(lang, "close")} />}
+        {toastItem.type === "error" && toastItem.timeout === 0 && <ToastClose aria-label={t(lang, "close")} />}
       </ToastContent>
     </Toast>
   ))

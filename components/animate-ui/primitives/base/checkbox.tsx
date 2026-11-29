@@ -13,7 +13,7 @@ import { useControlledState } from '@/hooks/use-controlled-state';
 // with opacity and a small scale, where Animate UI draws its path, so only transform and opacity animate.
 
 type CheckboxContextType = {
-  isChecked: boolean;
+  isChecked: boolean | undefined;
   setIsChecked: CheckboxProps['onCheckedChange'];
   isIndeterminate: boolean | undefined;
 };

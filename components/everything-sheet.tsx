@@ -1,9 +1,11 @@
 "use client";
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
+import { FilesIcon } from "@phosphor-icons/react/dist/ssr/Files";
 import { IdentificationCardIcon } from "@phosphor-icons/react/dist/ssr/IdentificationCard";
 import { ListIcon } from "@phosphor-icons/react/dist/ssr/List";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/ssr/ListBullets";
+import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -22,6 +24,8 @@ export function EverythingSheet({ lang, pack }: { lang: Lang; pack: PackId }): R
     { href: "/log", label: t(lang, "log"), Icon: ListBulletsIcon },
     { href: "/employers", label: t(lang, "employers", { noun: packs[pack].employerNoun[screenLang(lang)] }), Icon: UsersThreeIcon },
     { href: "/board", label: t(lang, "board"), Icon: IdentificationCardIcon },
+    { href: "/documents", label: t(lang, "docsTitle"), Icon: FilesIcon },
+    { href: "/privacy", label: t(lang, "privTitle"), Icon: ShieldCheckIcon },
   ];
   return (
     <Drawer open={sheet.open} onOpenChange={sheet.onOpenChange}>

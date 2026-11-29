@@ -2,6 +2,17 @@ import { isPlainObject } from "./engine/validate.ts";
 
 const MAX_BODY_BYTES = 32 * 1024;
 
+// False for a request another site sent: an Origin whose host isn't this request's Host, an Origin that isn't a URL
+// (a sandboxed frame sends "null"), or a fetch the browser marks cross-site. A request with no Origin passes. A route
+// that changes state answers 403 { reason: "cross_site" } when this is false.
+export function sameOrigin(request: Request): boolean {
+  if (request.headers.get("sec-fetch-site") === "cross-site") return false;
+  const origin = request.headers.get("origin");
+  if (origin === null) return true;
+  if (!URL.canParse(origin)) return false;
+  return new URL(origin).host === request.headers.get("host")?.toLowerCase();
+}
+
 // A POST body as a plain object, or null when it isn't a JSON object labelled application/json. A page on another
 // site can post JSON with no preflight only by labelling it text/plain, so the label check keeps other sites out.
 // Reading stops past 32 KB, which is far more than any card's input, so a larger body is null as well.

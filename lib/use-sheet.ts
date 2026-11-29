@@ -53,6 +53,7 @@ function sync() {
     window.history.go(-leave); // the popstate calls sync again for anything still to add
     return;
   }
+  const pushing = (first !== undefined && leave === 0) || rest.length > 0;
   if (first !== undefined) {
     if (leave === 1) window.history.replaceState(null, "", urlWith(first));
     else {
@@ -64,7 +65,10 @@ function sync() {
   }
   for (const name of rest) window.history.pushState(null, "", urlWith(name));
   entries = [...want];
-  if (stale) refresh?.();
+  // A refresh sent just after a push is still in flight when a quick Back leaves the new entry, and Next then loads the
+  // whole page again at the URL the refresh was sent from. So a sheet that has just opened leaves the refresh owed, and
+  // it goes out once history next comes to rest without a push.
+  if (stale && !pushing) refresh?.();
 }
 
 function onPopState() {

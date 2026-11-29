@@ -225,6 +225,31 @@ test("make refuses a 21st waiting card → too_many_waiting, before it compares 
   assert.deepEqual(await make(db, workerId, at(700), { now, ...hand }), refused);
 });
 
+test("make replacing a card with 21 waiting → too_many_waiting, and the card it would replace still waits", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const at = (rate: number) => ({ items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-27", rate }] });
+  const first = await make(db, workerId, at(700), { now, ...hand });
+  if (!first.ok) assert.fail("the first card wasn't made");
+  for (let rate = 701; rate < 720; rate += 1) assert.ok((await make(db, workerId, at(rate), { now, ...hand })).ok);
+  // A 21st, as an Undo brings back past the cap.
+  assert.ok((await prepare(db, workerId, at(720), { now, ...hand })).ok);
+  assert.deepEqual(await make(db, workerId, at(800), { now, ...hand, replaces: first.card.id }),
+    { ok: false, problems: [{ code: "too_many_waiting" }] });
+  assert.equal(await statusOf(db, first.card.id), "open");
+  assert.equal((await readRecord(db, workerId)).openCards.length, 21);
+});
+
+test("make replacing a card with input the record refuses → its problems, and the card it would replace still waits", async (t) => {
+  const { db, workerId, e1 } = await start(t);
+  const first = await make(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-27", rate: 700 }] }, { now, ...hand });
+  if (!first.ok) assert.fail("the first card wasn't made");
+  const tomorrow = { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-29", rate: 700 }] };
+  assert.deepEqual(await make(db, workerId, tomorrow, { now, ...hand, replaces: first.card.id }),
+    { ok: false, problems: [{ code: "future_date", item: 0, field: "date" }] });
+  assert.equal(await statusOf(db, first.card.id), "open");
+  assert.deepEqual((await readRecord(db, workerId)).openCards.map((c) => c.id), [first.card.id]);
+});
+
 test("reopen of a waiting card the record now refuses → its problems, and the card is crossed so the next one comes up", async (t) => {
   const { db, workerId, e1 } = await start(t);
   const older = await prepare(db, workerId, { items: [{ kind: "work", employer: { id: e1 }, date: "2026-11-27", rate: 700 }] }, { now, ...hand });

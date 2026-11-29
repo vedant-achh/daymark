@@ -6,11 +6,13 @@ import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
+import type { Answer } from "@/lib/engine/answer";
 import type { Lang } from "@/lib/engine/types";
 import type { Problem } from "@/lib/engine/validate";
 import { LOCALE, problemLine, screenLang, t } from "@/lib/i18n";
 import type * as record from "@/lib/record/record";
 import type { Card } from "@/lib/record/record";
+import { speak } from "@/lib/speak";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
 import { ReadbackCard } from "./readback-card";
 
@@ -34,14 +36,27 @@ async function post<F extends (...args: never[]) => Promise<unknown>>(path: stri
   }
 }
 
+// The status line while the tick's or the cross's answer is on the way.
+const PENDING_LINE = { save: "saving", cross: "crossing" } as const;
+
+// A save, a cross or an Undo the server answered as done goes to the window as a `daymark:card` event, so the tick
+// and an open conversation see the same card states.
+async function told<R extends { status: number } | null>(id: string, status: "saved" | "crossed" | "undone",
+  reply: Promise<R>): Promise<R> {
+  const answer = await reply;
+  if (answer?.status === 200) window.dispatchEvent(new CustomEvent("daymark:card", { detail: { id, status } }));
+  return answer;
+}
+
 // One function for each card route, with the answer the route gives. Nothing else knows the transport.
 export const cards = {
   preview: (body: string, signal: AbortSignal) => post<typeof record.preview>("?preview=1", body, signal),
   make: (body: string | object) => post<typeof record.make>("", body),
-  confirm: (cardId: string, hash: string) => post<typeof record.confirm>("/confirm", { cardId, hash }),
+  confirm: (cardId: string, hash: string, answer?: Answer) =>
+    told(cardId, "saved", post<typeof record.confirm>("/confirm", { cardId, hash, answer })),
   reopen: (cardId: string) => post<typeof record.reopen>("/reopen", { cardId }),
-  cross: (cardId: string) => post<typeof record.cross>("/cross", { cardId }),
-  undo: (cardId: string) => post<typeof record.undo>("/undo", { cardId }),
+  cross: (cardId: string) => told(cardId, "crossed", post<typeof record.cross>("/cross", { cardId })),
+  undo: (cardId: string) => told(cardId, "undone", post<typeof record.undo>("/undo", { cardId })),
 };
 
 // How a card's sheet closed: saved by the tick, crossed, sent back to its form by बदलें, or closed without an answer.
@@ -57,16 +72,6 @@ const hasVoice = (bcp47: string) => {
   const language = bcp47.slice(0, 2);
   return "speechSynthesis" in window && speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(language));
 };
-function speak(text: string, bcp47: string, onFail: () => void) {
-  speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = bcp47;
-  // A cancel, from new words or the sheet closing, isn't a failure.
-  utterance.onerror = (event) => {
-    if (event.error !== "canceled" && event.error !== "interrupted") onFail();
-  };
-  speechSynthesis.speak(utterance);
-}
 
 // A card on its own sheet: its words, read aloud where the browser has a voice for them, the tick that saves it, the
 // cross, and बदलें. A save offers Undo for 8 seconds, and Undo brings the card back waiting for its tick. The flow stays
@@ -116,11 +121,13 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
     onClosed(how, shown);
   };
 
-  // A toast with one button. The button shows it's working until its answer comes, and then the toast goes.
+  // A toast with one button. The button shows it's working until its answer comes, and then the toast goes. It is
+  // announced politely, since Base UI hides a high-priority toast from screen readers until focus moves into the toasts,
+  // which would leave the button out of reach.
   const toastWith = (title: string, type: string, timeout: number, action: { label: string; run: () => Promise<void> }) => {
-    const id = toast.add({ title, type, timeout, priority: type === "error" ? "high" : "low",
+    const id = toast.add({ title, type, timeout,
       actionProps: { children: action.label, onClick: () => {
-        toast.update(id, { timeout: 0, actionProps: { children: action.label, disabled: true, "aria-busy": true } });
+        toast.update(id, { timeout: 0, actionProps: { children: action.label, "aria-disabled": true, "aria-busy": true } });
         void action.run().finally(() => toast.close(id));
       } } });
     toastId.current = id;
@@ -242,21 +249,21 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
             <hr className="dm-hr" />
             <div className="dm-confirm">
               <button type="button" className="dm-disc dm-disc-no dm-press" aria-label={t(lang, "no")}
-                disabled={pending !== null} aria-busy={pending === "cross"} onClick={() => void cross()}>
+                aria-disabled={pending !== null} aria-busy={pending === "cross"} onClick={() => void cross()}>
                 <XIcon className="dm-i" weight="bold" aria-hidden />
               </button>
               <button type="button" className="dm-disc dm-disc-yes dm-press" aria-label={t(lang, "yes")}
-                disabled={pending !== null} aria-busy={pending === "save"} onClick={() => void save()}>
+                aria-disabled={pending !== null} aria-busy={pending === "save"} onClick={() => void save()}>
                 <CheckIcon className="dm-i" weight="bold" aria-hidden />
               </button>
             </div>
             {failed === null ? (
-              <p className="dm-note dm-center" role="status">{t(lang, pending === "save" ? "saving" : "tapToSave")}</p>
+              <p className="dm-note dm-center" role="status">{t(lang, pending === null ? "tapToSave" : PENDING_LINE[pending])}</p>
             ) : (
               <p className="dm-problem dm-center" role="alert">{failed}</p>
             )}
           </ReadbackCard>
-          <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" disabled={pending !== null} onClick={change}>
+          <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" aria-disabled={pending !== null} onClick={change}>
             {t(lang, "change")}
           </button>
         </div>

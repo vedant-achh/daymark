@@ -15,7 +15,11 @@
     "lint": "eslint . --max-warnings 0",
     "test": "node --test \"lib/**/*.test.ts\"",
     "e2e": "playwright test",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "agent:sync": "node --env-file-if-exists=.env.local scripts/agent-sync.ts",
+    "agent:check": "node --env-file-if-exists=.env.local scripts/agent-check.ts",
+    "agent:trial": "node --env-file-if-exists=.env.local scripts/agent-trial.ts",
+    "agent:test": "node --env-file-if-exists=.env.local scripts/agent-test.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

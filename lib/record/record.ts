@@ -4,7 +4,7 @@ import { cards, employers, entries, workers } from "../db/schema.ts";
 import { checkAnswer } from "../engine/answer.ts";
 import type { Answer, AnswerWhy } from "../engine/answer.ts";
 import { daysBetween, todayIST } from "../engine/dates.ts";
-import { sha256Hex } from "../engine/hash.ts";
+import { receiptCode, sha256Hex } from "../engine/hash.ts";
 import { carried, inEffect } from "../engine/projections.ts";
 import { readBack } from "../engine/readback.ts";
 import type { Verb } from "../engine/readback.ts";
@@ -50,9 +50,8 @@ async function cardRow(db: Db, workerId: string, cardId: string) {
 const nfc = (body: EntryBody): EntryBody =>
   JSON.parse(JSON.stringify(body), (_key, value: unknown) => (typeof value === "string" ? value.normalize("NFC") : value));
 
-// An entry's receipt code is the first 8 characters of its hash.
 const savedOf = ({ seq, hash, lateByDays }: { seq: number; hash: string; lateByDays: number }): Saved =>
-  ({ seq, receipt: hash.slice(0, 8), lateByDays });
+  ({ seq, receipt: receiptCode(hash), lateByDays });
 const undoUntil = (decidedAt: Date) => new Date(decidedAt.getTime() + UNDO_MS).toISOString();
 
 type Appended = { body: EntryBody; lateByDays: number };
@@ -90,20 +89,23 @@ export async function preview(db: Db, workerId: string, input: unknown, now: Dat
 
 type Making = { now: Date; source: Source; lang: Lang; conversationId?: string; transcript?: string };
 
-// Hand entry's आगे. One locked step crosses the card this one replaces and makes the new one. A replaced card that was
+// Hand entry's आगे. One locked step makes the new card and crosses the card it replaces. A replaced card that was
 // saved meanwhile makes nothing, and a retried आगे gets back the open card its input already made.
 export async function make(db: Db, workerId: string, input: unknown, opts: Making & { replaces?: string }):
   Promise<{ ok: true; card: Card } | { ok: false; problems: Problem[] } | { ok: false; reason: "replaced_saved" }> {
   return locked(db, workerId, async (tx) => {
     const old = opts.replaces === undefined ? undefined : await cardRow(tx, workerId, opts.replaces);
     if (old?.status === "saved") return { ok: false, reason: "replaced_saved" };
-    if (old?.status === "open") await tx.update(cards).set({ status: "crossed", decidedAt: opts.now }).where(eq(cards.id, old.id));
     // ponytail: a retry is matched by its input among the open cards; a request id column would tie it to one form.
-    const open = await tx.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open")));
+    const open = (await tx.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open"))))
+      .filter((c) => c.id !== old?.id);
     // A worker holds at most 20 waiting cards, so the comparison below stays small and the record can't be filled.
     if (open.length >= 20) return { ok: false, problems: [{ code: "too_many_waiting" }] };
     const twin = open.find((c) => canonical(c.draft.input) === canonical(input));
-    return twin ? { ok: true, card: cardOf(twin) } : prepare(tx, workerId, input, opts);
+    const made = twin ? { ok: true as const, card: cardOf(twin) } : await prepare(tx, workerId, input, opts);
+    // The replaced card is crossed only once its replacement exists, so a refusal leaves both cards as they were.
+    if (made.ok && old?.status === "open") await tx.update(cards).set({ status: "crossed", decidedAt: opts.now }).where(eq(cards.id, old.id));
+    return made;
   });
 }
 

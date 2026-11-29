@@ -82,7 +82,7 @@ How the design answers it, from each side:
 | A contractor | Is the worker building a case against me? | The record goes nowhere unless the worker shares it. The contractor link (F4) is optional and says "sent to", never "confirmed by", unless he answers. |
 | A judge with a fresh clone | Does it start? | `docker compose up` shows the seeded worker with no keys. Features that need a key say "key not set", and a hand entry still saves. CI checks the start on a clean machine (§8.5). |
 | A funder | Who pays, and how much? | Board contracts, fees per application and NGO licences (§12). About ₹284 a month for an active worker at the usage assumed in §13, about 87% of it voice conversation. |
-| A privacy reviewer | Who hears the audio, and who keeps it? | The consent notice names ElevenLabs, which hears the worker and runs the conversation with Claude as its model, and says where the record is stored. The agent's audio saving is off. The worker can download everything and delete the account (B16, §9). |
+| A privacy reviewer | Who hears the audio, and who keeps it? | The consent notice names ElevenLabs, which hears the worker and runs the conversation with Claude as its model, and says where the record is stored. ElevenLabs saves no audio. Daymark keeps the worker's own clip of each spoken entry in its own database, under a second switch the notice names, and the clips go with the account. The worker can download everything and delete the account (B16, B22, §9). |
 
 What would sink it even if it all works: workers stop logging after a few weeks, unions see it as competition, or a board turns the self-declaration away. The pilot tests these before anything else gets built.
 
@@ -227,7 +227,7 @@ Labels:
   - code writes it, and the agent says it word for word, aloud in voice and as text in chat;
   - every card, money included, saves on the worker's yes: said or typed in their own words, in any language, or tapped. The agent reads the answer and reports it through `answer_card`, and code holds that report to the worker's own words and the card's numbers before it binds the save to the card (§7.2);
   - at most one clarifying question, with answer chips.
-- B4. The sealed record: a hash chain, server time, a receipt code, and a late label on any entry logged more than 7 days after the work (the 25 Nov spec's rule, its §17), so a week logged on payday isn't late. Every entry made through the agent, spoken or typed, is labelled "said to the agent" and keeps the transcript and conversation id. The worker's own recording of an entry waits for F13.
+- B4. The sealed record: a hash chain, server time, a receipt code, and a late label on any entry logged more than 7 days after the work (the 25 Nov spec's rule, its §17), so a week logged on payday isn't late. Every entry made through the agent, spoken or typed, is labelled "said to the agent" and keeps the transcript and conversation id. An entry spoken to the agent also keeps the worker's own clip, and the clip's SHA-256 is part of the entry's hash (B22).
 - B5. The log screen:
   - grouped by day, with filters for employer, kind and month, and search;
   - an entry's detail shows its transcript;
@@ -245,8 +245,8 @@ Labels:
 **Welfare board**
 - B11. Board tracker:
   - days worked in the last 12 months, against the 90 the board needs;
-  - an eligibility checklist: age 18 to 60, the 90 days, sites that may not count under CoSS s.2(6), and membership of another board;
-  - the renewal date.
+  - the board's conditions: age 18 to 60, the 90 days, sites that may not count under CoSS s.2(6), and membership of another board. Each one sets a count or a fact from the record against its threshold and is marked met, not met or unknown. No screen gives an overall verdict, and the list ends "CSC, बोर्ड या 14434 पर पक्का कर लें" (confirm at the CSC, the board or 14434);
+  - the renewal date, once its rule is sourced.
 - B12. Fill the board pack by voice, typing or tap, in any state (§5.5). For Delhi, the agent or the Board pack screen prepares the four parts in §5.2:
   - the e-District copy sheet;
   - the page to sign, for whoever the worker says will certify the 90 days: an employer, a union or the ALC;
@@ -279,6 +279,13 @@ Labels:
 - B20. Undo. Every save shows "सहेज लिया" with "वापस लें" (Undo) for 8 seconds. Undo appends entries that reverse the save, so the record stays append-only. A new entry is removed, a fix gives way to the details it replaced, and a removed entry comes back.
 - B21. The Documents screen: every document made, each frozen when it was made, with open, save as PDF, share and remove from the list.
 
+**Added on 28 Nov** (the owner's decisions, §15)
+- B22. The worker's own recordings, moved from F13. In a voice conversation the browser records each of the worker's turns with its own MediaRecorder, beside the agent's session, and keeps the clip of the turn whose words made a card. The clip goes up when that card saves, by words or the tick, so a crossed card's clip never leaves the phone. Daymark keeps it in its own database, with no new provider, and ElevenLabs still saves no audio (§7.4). The clip's SHA-256 goes into the hash of each entry the card makes, and an entry with no clip hashes exactly as it did before. A clip deleted later leaves its hash in the entry, so the chain still checks, and the entry sheet says the recording was deleted. Each entry's sheet has a play button, the agent can play one with `play_recording`, and export adds a ZIP of the clips with a manifest of their SHA-256 hashes. A second switch on Privacy, "मेरी आवाज़ की रिकॉर्डिंग रखें" (keep my voice recordings), is on by default and named in the consent notice, which also says a clip may catch someone nearby. Turning it off stops recording and offers to delete the clips already kept. Deleting the account deletes them all. A clip lasts at most 30 seconds, and a worker's clips take at most 4 MB, so the ZIP fits one download (my call). The spike page first checks that a second recorder works beside the SDK on Android Chrome (§11).
+- B23. Answer cards. Code writes a card for each answer a Look tool gives, and it shows inline in the transcript, under the voice caption and in chat. `get_balance` shows what's owed in large type, days × rate, what's been paid, the last payment and "यह कैसे बना". `count_days` shows the count against what's needed in a progress ring, the days left, and the renewal date once it's sourced. `find_entries` shows up to 10 ledger rows, `check_scheme` the scheme's conditions, and `get_help` the numbers, each with tap to call. Every number cites its entries as receipt codes, and a tap on one opens `/log?entry=<seq>`. A card from the record carries the source tag "आपके रिकॉर्ड से". The help card's tag says "मदद की सूची से" (from the help list), since its numbers don't come from the record (my call). Each card has two or three next steps as chips that code writes, and a speaker button that reads the card in the phone's voice. A chip is a plain tap. It opens a screen or a form and never counts as an answer to a card. A scheme's card states the counts and names the official conditions, each marked met, not met or unknown. It never says whether the worker meets the scheme as a whole, and it ends by pointing to the CSC, the board or 14434. The agent's own words stay plain text, with no Markdown and no links.
+- B24. A restore code, moved from F17. After the first entry the app shows a code once: 16 Latin digits in four groups of four, at least 53 bits from `node:crypto`. It comes with a speaker button and the line "इसे PIN की तरह संभालकर रखें। जिसके पास यह कोड होगा, वह आपका रिकॉर्ड खोल सकता है।" (Keep it like a PIN. Anyone who has this code can open your record.) Privacy can show a new code, which replaces the old one. On a new phone, or after the browser's data is cleared, first run's "पुराना रिकॉर्ड वापस लाएँ" (bring back my old record) takes the code, moves this phone's session to that record, and replaces the code with a new one, shown once. The server keeps only the code's SHA-256 and compares it in constant time. The code is never logged, never put in a URL or on a document, and never sent to the page again after it's shown. It travels only in a POST body behind the same-origin check. No app code limits guesses: a firewall rule on the live link does, because Vercel doesn't bill the requests it blocks. Opus builds it, and it gets its own security review.
+- B25. Co-worker references. Each employer can list up to two people who worked alongside the worker, under "साथ काम करने वाले" (worked with), each a name and an optional phone number. Before one is saved, the screen says "पहले उनसे पूछ लें: बोर्ड उन्हें फ़ोन कर सकता है" (ask them first: the board may phone them). The Self Declaration lists them for the board to call if it chooses, and nothing sends them anywhere. The worker can remove one, and they go with the record when it's deleted. Each takes a name and a phone number and nothing else, never an Aadhaar number. Confirmation by a co-worker stays in F12.
+- B26. An outbox for hand entries, moved from F7. A hand entry made with no network stays on the phone, labelled "फ़ोन पर रखा है" (kept on the phone), and Home's banner counts them. The phone sends each one when the network comes back and when the app opens, with a key that stops a resend from making anything twice. The server gives it its place in the chain when its tick saves it, as for any entry, and the entry keeps the date the worker gave. It arrives as a waiting card with its read-back and saves on the tick like any other card, so no entry skips its read-back (my call). The late label counts from its arrival, since the server can't check the phone's clock. The agent's cards still need the network, and the service worker opens the app shell offline.
+
 ### 6.2 Finale (13 Dec)
 
 - F1. Helper mode for unions and NGOs: one organiser, many workers, assisted entries, the union certificate sheet and a case inbox.
@@ -287,7 +294,7 @@ Labels:
 - F4. An optional contractor link, recorded as "sent to", never "confirmed by", unless he answers.
 - F5. Reminders and payday nudges by push.
 - F6. A UPI screenshot becomes a payment entry.
-- F7. An offline outbox.
+- F7. An offline outbox for the agent's cards. Hand entries got theirs in Round 2 (B26).
 - F8. More packs:
   - Rural guarantee work under VB-G RAM G: a muster roll check, delay compensation at 0.05% a day after the 16th day, and a dated Form-6 work demand.
   - Domestic work: a record with help numbers.
@@ -295,12 +302,12 @@ Labels:
 - F9. An e-Shram helper. It prepares the details; the worker does the Aadhaar OTP on the official site.
 - F10. A native speaker's check for each language not checked in Round 2, and talking with the agent tested in each language ElevenLabs covers.
 - F11. Shared phones: an app lock with a PIN, a person switcher for two or more people on one phone, and a setting that hides amounts until tapped. In shared mode nothing plays aloud by default.
-- F12. Confirmation by someone else: a co-worker confirms days by voice, or a union stamps them, recorded with who confirmed and when. It builds on Indus Action's proposal of a reference from two registered workers.
-- F13. The worker's own recordings. Each spoken entry keeps the worker's voice, recorded in the browser beside the agent session. With them come a player in the entry sheet, a tool for the agent to play one, and a ZIP of them with a hash manifest in the export. Untested: whether a second recorder works next to the SDK.
+- F12. Confirmation by someone else: a co-worker confirms days by voice, or a union stamps them, recorded with who confirmed and when. It builds on Indus Action's proposal of a reference from two registered workers. Round 2 already lists the references (B25).
+- F13. Moved into Round 2 as B22 on 28 Nov.
 - F14. Import: restore a ZIP export onto a new phone.
 - F15. Exact board packs for more states, one at a time, each checked against that board's own form and carrying its own "as of" line.
 - F16. Workers aged 16 and 17, who can register on e-Shram, with a parent's verifiable consent, which DPDP s.9 asks for anyone under 18.
-- F17. A restore code. After the first entry the app shows a short code once, and first run accepts it on a new phone, or after the browser's data is cleared, to reconnect to the record. It's never printed on a document, because it opens the record. Until F17, clearing the browser's data cuts the phone off from its record, and Privacy says so (§6.5).
+- F17. Moved into Round 2 as B24 on 28 Nov.
 - F18. Insights, the staff screen from the 25 Nov spec (§5.6, §18): cost per confirmed entry and per active worker, the edit rate by language, and how many entries needed a question, on seeded data labelled as seeded.
 
 ### 6.3 Roadmap
@@ -334,39 +341,39 @@ A card saves on the worker's yes: a tap on the tick, or an answer said or typed 
 
 | Screen | What the worker sees | What they can do | Tag |
 |---|---|---|---|
-| First run (`/start`) | One "शुरू करें" button, which also unlocks audio. Then one step per screen, each prompt spoken: language (English and all 22 scheduled languages in their own scripts, each with a spoken sample where a voice exists, and a note on any language no native speaker has checked yet); the 18-or-over check; the consent notice (§9), read aloud word by word and itemised by service; the mic primer; name; work type, which picks the pack; state and city; the first employer | Answer the language, age and consent steps by tap, since no voice goes to any service before the worker consents. Once the consent has switched the agent on and the mic primer is done, the later steps can be answered by talking to the agent too, when the key is set. Go back a step at any time. Then a first guided entry: read-back, a yes, saved, and the DayStrip's first mark. The install offer comes only after that. | B1 |
+| First run (`/start`) | One "शुरू करें" button, which also unlocks audio, with "पुराना रिकॉर्ड वापस लाएँ" (bring back my old record) under it for the restore code (B24). The trust line "Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।" (Daymark sends this to no one. You decide whom to show it.) Then one step per screen, each prompt spoken: language (English and all 22 scheduled languages in their own scripts, each with a spoken sample where a voice exists, and a note on any language no native speaker has checked yet); the 18-or-over check; the consent notice (§9), read aloud word by word and itemised by service; the mic primer; name; work type, which picks the pack; state and city; the first employer | Answer the language, age and consent steps by tap, since no voice goes to any service before the worker consents. Once the consent has switched the agent on and the mic primer is done, the later steps can be answered by talking to the agent too, when the key is set. Go back a step at any time. Then a first guided entry: read-back, a yes, saved, and the DayStrip's first mark. The restore code shows once after it (B24), and the install offer comes only after that. | B1, B24 |
 | Everything (sheet) | Every screen with its icon: Log, Employers (named by the pack), Board, Documents, Help, Settings, Privacy, and About for judges | Open any of them | B |
 
 **Everyday**
 
 | Screen | What the worker sees | What they can do | Tag |
 |---|---|---|---|
-| Home (`/`) | The greeting and Everything. On a demo copy only, a banner saying it's a demo, with "दूसरा डेमो देखें" (see the other demo) and "अपना शुरू करें" (start your own). A banner when an entry is waiting for its tick. The board line ("बोर्ड: 84 / 90 दिन, 6 बाकी", or aggregator-days for the gig pack) over this month's DayStrip. A BalanceCard for each employer, showing what's owed or "हिसाब पूरा", with that employer's DayStrip. The last five entries | Open the board, an employer, an entry or the whole log; use the dock. On a demo copy, switch to the other demo worker, or start their own record, which opens first run | B, B17 |
+| Home (`/`) | The greeting and Everything. On a demo copy only, a banner saying it's a demo, with "दूसरा डेमो देखें" (see the other demo) and "अपना शुरू करें" (start your own). A banner when an entry is waiting for its tick, and one counting hand entries kept on the phone (B26). The board line ("बोर्ड: 84 / 90 दिन, 6 दिन और", or aggregator-days for the gig pack; "बाकी" is for money only) over this month's DayStrip. A BalanceCard for each employer, showing what's owed or "हिसाब पूरा", with that employer's DayStrip. The last five entries | Open the board, an employer, an entry or the whole log; use the dock. On a demo copy, switch to the other demo worker, or start their own record, which opens first run | B, B17 |
 | Talk (the mic in the dock) | The AgentSheet opens in voice and starts listening, with the states in §7.6: the bars following the mic, captions, the read-back card, at most one question with answer chips, and saved | Say an entry or a question; answer the card in words, or tick, cross or change it; End closes the conversation | B2, B3, B10 |
 | Read-back card (sheet) | The design system's ReadbackCard: code's sentence with each word lit as it's spoken, ending in a question on the card's own verb such as "लिख दूँ?" (Shall I write it down?); the card's fields with a dashed underline on anything remembered ("पिछली बार जैसा"); and the 64 px tick ("सही") and cross | Answer in any words, said or typed ("हाँ", "sahi hai, likh do"), or tap the tick, to save. A yes in words waits 1.5 seconds before it saves, so the worker can still add "par…" or tap the cross. Saying what's wrong ("par 400 tha") brings back a new card. The cross asks "क्या गलत है?" and listens again. "बदलें" opens hand entry, filled in | B3 |
 | Saved toast | "सहेज लिया" with "वापस लें" (Undo) for 8 seconds, while the card folds into its row | Undo appends entries that reverse the save (B20). A "nahi" or a change, said or typed in those 8 seconds, undoes it too | B20 |
 | Log (`/log`) | Entries grouped by day under sticky dates. Each row shows the employer, the kind as an icon and a word, the amount or days, and any labels: "देर से लिखा" (logged late), "एजेंट को बताया" (said to the agent), fixed (struck through and linked to the fix), removed | Filter by employer chip, kind tab and month; search; open a row | B5 |
-| Entry (sheet, `/log?entry=<id>`) | The card; the server time; the receipt code; where it came from (the agent, with the transcript and conversation id, or hand entry); how late it was logged; its history | Fix the entry, remove it with a reason, or ask the agent about it | B5 |
-| Hand entry (sheet) | Kind (work, payment received, advance, deduction); employer chips and "नया" (new); a date or a range from the phone's date picker; full day, half day or hours; the rate, filled from the employer's last one; a live preview of the card | Save, which shows the same read-back card and tick. It works with no keys, and the phone's voice reads the card | B6 |
+| Entry (sheet, `/log?entry=<seq>`) | The card; the server time; the receipt code; where it came from (the agent, with the transcript and conversation id, or hand entry); how late it was logged; its history; for an entry spoken to the agent, a play button for the worker's own clip with its length, or "रिकॉर्डिंग मिटा दी गई" (recording deleted) once it's gone | Fix the entry, remove it with a reason, play the clip, or ask the agent about it | B5, B22 |
+| Hand entry (sheet) | Kind (work, payment received, advance, deduction); employer chips and "नया" (new); a date or a range from the phone's date picker; full day, half day or hours; the rate, filled from the employer's last one; a live preview of the card | Save, which shows the same read-back card and tick. It works with no keys, and the phone's voice reads the card. With no network, save keeps the entry on the phone, labelled "फ़ोन पर रखा है" (B26) | B6, B26 |
 | From a screenshot (in hand entry) | A "स्क्रीनशॉट से" button | Pick a UPI screenshot, which becomes a payment card to check and tick | F6 |
-| Outbox | Entries waiting for the network | Send now, or remove one | F7 |
+| Outbox (on Home) | Hand entries made with no network, each labelled "फ़ोन पर रखा है", and their count in Home's banner | Nothing: each one sends itself when the network returns or the app opens, then waits for its tick like any card. Remove one before it's sent | B26 |
 
 **Money**
 
 | Screen | What the worker sees | What they can do | Tag |
 |---|---|---|---|
 | Employers (`/employers`) | The total owed by everyone, then each employer with their other names, phone, site, what they owe and the last payment. The pack sets the screen's name: "ठेकेदार" (contractors) for construction, "प्लेटफ़ॉर्म" for gig work | Open one, add one | B7 |
-| An employer (`/employer/[id]`) | Owed, paid, days, rate and last payment; a paid-and-owed bar; "यह कैसे बना" (how this was worked out), which opens into days × rate for each period, minus payments and advances; the settlement check, when the worker has said "hisaab poora" but money is still owed | Log a payment (hand entry, filled in); make the weekly hisaab card and share it; call them; change their name, other names, phone or site; see their entries in the log | B7, B8, B9 |
+| An employer (`/employer/[id]`) | Owed, paid, days, rate and last payment; a paid-and-owed bar; "यह कैसे बना" (how this was worked out), which opens into days × rate for each period, minus payments and advances; the settlement check, when the worker has said "hisaab poora" but money is still owed; "साथ काम करने वाले" (worked with), up to two co-workers, each a name and an optional phone number | Log a payment (hand entry, filled in); make the weekly hisaab card and share it; call them; change their name, other names, phone or site; see their entries in the log; add a co-worker after the line "पहले उनसे पूछ लें: बोर्ड उन्हें फ़ोन कर सकता है", or remove one | B7, B8, B9, B25 |
 | Contractor link | "भेजा गया" (sent) on each entry shared with him, and "माना" (agreed) only if he answers | Send a contractor his entries to agree | F4 |
 
 **Board**
 
 | Screen | What the worker sees | What they can do | Tag |
 |---|---|---|---|
-| Board (`/board`) | Construction: days in the last 12 months against 90, the window's dates and twelve monthly DayStrips; the checklist (age 18 to 60 once the date of birth is known, the 90 days, sites that may not count under CoSS s.2(6), and membership of another board); the renewal date once registered. Gig: aggregator-days per platform in this financial year (1 Apr 2026 to 31 Mar 2027) against 90 with one aggregator and 120 across several, with the note "यह गिनती अगले साल काम आएगी" (this count is used next year), and last year's count from whatever was logged | "बोर्ड पैक बनाएँ" (make the board pack). At any count, "छूटे दिन लिखें" (add missing days) starts the catch-up procedure or hand entry. It isn't tied to the 90, so it never reads as a way to reach it | B11, B14 |
-| Board pack (`/board/pack`) | The "as of" line: "Delhi board: Form XXVII (printed 2013) and the e-District guide (screens from December 2019 and June 2020). A new portal is planned. Ask at the CSC if anything has changed." The four parts of §5.2, each with its state, and the progress ("12 में से 9 भरे", 9 of 12 filled). Then what to bring and where to go | Fill a missing field by tap, or "बात करके भरें" (fill by talking), which opens the agent on `fill_form`; open each part; make the PDFs | B12 |
+| Board (`/board`) | Construction: days in the last 12 months against 90, the window's dates and twelve monthly DayStrips; the board's conditions (age 18 to 60 once the date of birth is known, the 90 days, sites that may not count under CoSS s.2(6), and membership of another board), each a count or fact against its threshold, marked met, not met or unknown, with no overall verdict, and ending "CSC, बोर्ड या 14434 पर पक्का कर लें"; the renewal date once registered and once its rule is sourced. Gig: aggregator-days per platform in this financial year (1 Apr 2026 to 31 Mar 2027) against 90 with one aggregator and 120 across several, with the note "नियम पिछले वित्त वर्ष की गिनती देखता है" (the rule looks at the last financial year's count), and last year's count from whatever was logged | "बोर्ड पैक बनाएँ" (make the board pack). At any count, "छूटे दिन लिखें" (add missing days) starts the catch-up procedure or hand entry. It isn't tied to the 90, so it never reads as a way to reach it | B11, B14 |
+| Board pack (`/board/pack`) | The "as of" line: "Delhi board: Form XXVII (printed 2013) and the e-District guide (screens from December 2019 and June 2020). A new portal is planned. Ask at the CSC if anything has changed." The four parts of §5.2, each with its state, and the progress ("12 में से 9 भरे", 9 of 12 filled). Then what to bring and where to go, and the trust line "Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।" | Fill a missing field by tap, or "बात करके भरें" (fill by talking), which opens the agent on `fill_form`; open each part; make the PDFs | B12 |
 | Who will sign (sheet in the pack) | "कौन साइन करेगा?" with each employer from the record and their days, a construction union the board authorises, the ALC, and "कोई साइन नहीं करेगा" (no one will sign) | Pick one or more employers, and each gets a page, or pick the union or the ALC. "कोई साइन नहीं करेगा" asks why, then opens the Self Declaration review | B12 |
-| Self Declaration review (`/board/pack/declaration`, which opens only once the pack's signer is set to no one and a reason is given) | Why no certificate came; the total days in the last 12 months; each employer with their days, how many of those carry the late label, and their phone number; the date the record began; the entries logged late, linked; "बोर्ड इन नंबरों पर फ़ोन करके पूछ सकता है" (the board may phone these numbers to check); the warning "जानकारी गलत निकली तो बोर्ड कार्रवाई कर सकता है और दिए गए लाभ वापस ले सकता है" (if the information turns out false, the board can act and take back benefits) | Once the warning has been read aloud, by the app's own voice or by the agent word for word, "मैंने जाँच लिया" (64 px) makes the declaration. The worker taps it, or says in their own words that they've checked the days and they're true. A plain "हाँ" doesn't count, and the agent never says the button's words itself. The review holds to what it showed: if a day is logged or fixed after it opens, it comes back with the new numbers. "ठीक करें" (correct it) goes to the entries | B12 |
+| Self Declaration review (`/board/pack/declaration`, which opens only once the pack's signer is set to no one and a reason is given) | Why no certificate came; the total days in the last 12 months; each employer with their days, how many of those carry the late label, their phone number, and the co-workers listed for them (B25); the date the record began; the entries logged late, linked; "बोर्ड इन नंबरों पर फ़ोन करके पूछ सकता है" (the board may phone these numbers to check); the warning "जानकारी गलत निकली तो बोर्ड कार्रवाई कर सकता है और दिए गए लाभ वापस ले सकता है" (if the information turns out false, the board can act and take back benefits); the trust line | Once the warning has been read aloud, by the app's own voice or by the agent word for word, "मैंने जाँच लिया" (64 px) makes the declaration. The worker taps it, or says in their own words that they've checked the days and they're true. A plain "हाँ" doesn't count, and the agent never says the button's words itself. The review holds to what it showed: if a day is logged or fixed after it opens, it comes back with the new numbers. "ठीक करें" (correct it) goes to the entries | B12 |
 | Confirmations | Days a co-worker or the union confirmed, marked "माना" with who and when | Ask a co-worker to confirm by voice, or the union to stamp | F12 |
 | e-Shram helper | The details e-Shram asks for, ready to copy, and a link to the official site for the Aadhaar OTP | Copy each detail; open the site | F9 |
 
@@ -375,7 +382,7 @@ A card saves on the worker's yes: a tap on the tick, or an answer said or typed 
 | Screen | What the worker sees | What they can do | Tag |
 |---|---|---|---|
 | Documents (`/documents`) | Every document made, newest first: what it is, the dates it covers, when it was made, and the record's last receipt code at that moment. A document is frozen when it's made; making it again makes a new one | Open, save as PDF, share, or remove from the list (the record stays). "बनाएँ" (make): a board pack part, a hisaab, a helpline case summary or the full record | B21 |
-| Document preview (`/documents/[id]`) | The page at A4 in the worker's script, every value with its source tag, and a footer saying what the record is and isn't, in the wording from `docs/research/domain-rules.md` | "PDF सहेजें" opens the print dialog, with a line under it: choose Save as PDF, then send it from Files. "भेजें" opens the phone's share sheet with the document as text (what it is, its dates and the totals per employer), which is how the hisaab reaches WhatsApp | B9, B12, B13, B21 |
+| Document preview (`/documents/[id]`) | The page at A4 in the worker's script, every value with its source tag, and the footer "यह आपका अपना रखा हुआ रिकॉर्ड है। इसे लेबर ऑफ़िस, हेल्पलाइन या बोर्ड को दिखा सकते हैं। यह सरकारी दस्तावेज़ नहीं है।" (This is your own record. You can show it to the labour office, a helpline or the board. It is not a government document.): the first two sentences of `docs/research/domain-rules.md`'s footer, with its third, which used banned words, replaced | "PDF सहेजें" opens the print dialog, with a line under it: choose Save as PDF, then send it from Files. "भेजें" opens the phone's share sheet with the document as text (what it is, its dates and the totals per employer), which is how the hisaab reaches WhatsApp | B9, B12, B13, B21 |
 | Help (`/help`) | Help numbers and offices from pack data (`domain-rules.md` section 8). For Delhi: NALSA legal aid 15100, the Delhi labour department's 155214, India Labourline 1800-833-9020 and the e-Shram helpdesk 14434, each with what it does | Tap to call. "केस बनाएँ" makes a case summary for one employer: who, sites, dates, days, rate, owed, payments and advances, and a timeline with receipt codes | B13 |
 
 **Settings and privacy**
@@ -383,9 +390,9 @@ A card saves on the worker's yes: a tap on the tick, or an answer said or typed 
 | Screen | What the worker sees | What they can do | Tag |
 |---|---|---|---|
 | Settings (`/settings`) | Language; text size, with a preview; read-backs aloud, on or off; work type and pack; state and city; the profile the board pack uses (name, father's or husband's name, date of birth, address, nominee); the provider panel with a status dot for the ElevenLabs key; links to Privacy and About | Change any of them. Changing the pack keeps the record | B, B17 |
-| Privacy (`/privacy`) | "कौन क्या सुनता है" (who hears what): each service, what it does and what it keeps. One consent with a switch: talking and typing to Daymark (ElevenLabs hears the worker, speaks and runs the conversation, with Claude as its model). Record-keeping is required and has no switch | Turn talking and typing off or back on with its switch. Off stops Talk and Type, and hand entry stays. Export. Delete the account | B16 |
-| Export (on Privacy) | Two buttons, and a line under them: clearing the browser's data cuts this phone off from the record, so the printable record is worth keeping (F17 adds a restore code) | The full record as a printable document, saved as a PDF; the entries as a CSV | B16. The printable record is never cut; the CSV can be (§11) |
-| Delete (sheet) | Step one: what goes (entries, documents, the profile and the worker's ElevenLabs conversations), with a button to take the record first. Step two: a red "हाँ, मिटाएँ" (yes, delete), which the worker taps, or answers by saying in their own words that they want the account deleted. A plain "हाँ" isn't enough | After it, a banner on every screen says "7 दिन बाद मिट जाएगा" (deleted in 7 days), with "रोकें" (stop), which also works by voice. When the wait ends, the server deletes the account at its next request or start (§8.5) | B16 |
+| Privacy (`/privacy`) | "कौन क्या सुनता है" (who hears what): each service, what it does and what it keeps. One consent with a switch: talking and typing to Daymark (ElevenLabs hears the worker, speaks and runs the conversation, with Claude as its model). Under it, a second switch, "मेरी आवाज़ की रिकॉर्डिंग रखें" (keep my voice recordings), on by default and named in the notice (B22). Record-keeping is required and has no switch. The restore code's "नया कोड बनाएँ" (make a new code) (B24) | Turn talking and typing off or back on with its switch. Off stops Talk and Type, and hand entry stays. Turn recordings off, which stops recording and offers to delete the clips already kept. Show a new restore code, which replaces the old one. Export. Delete the account | B16, B22, B24 |
+| Export (on Privacy) | Three buttons, and a line under them: clearing the browser's data cuts this phone off from the record until the restore code brings it back (B24) | The full record as a printable document, saved as a PDF; the entries as a CSV; the worker's clips as a ZIP, each file named by its entry's date and receipt code, with a `SHA256SUMS` manifest of their hashes (B22) | B16, B22. The printable record is never cut; the CSV and the ZIP can be (§11) |
+| Delete (sheet) | Step one: what goes (entries, documents, the profile, the worker's voice recordings, the co-workers listed, the restore code and the worker's ElevenLabs conversations), with a button to take the record first. Step two: a red "हाँ, मिटाएँ" (yes, delete), which the worker taps, or answers by saying in their own words that they want the account deleted. A plain "हाँ" isn't enough | After it, a banner on every screen says "7 दिन बाद मिट जाएगा" (deleted in 7 days), with "रोकें" (stop), which also works by voice. When the wait ends, the server deletes the account at its next request or start (§8.5) | B16 |
 | Shared phone | A PIN lock screen; a person switcher in the top bar; "रकम छिपाएँ" (hide amounts), which shows money as dots until tapped | Set the PIN, switch person, hide amounts | F11 |
 | Import (on Privacy) | One button | Restore a ZIP export onto a new phone | F14 |
 | Reminders (in Settings) | A switch for payday reminders by push | Turn them on, which asks the phone's permission | F5 |
@@ -409,7 +416,7 @@ A card saves on the worker's yes: a tap on the tick, or an answer said or typed 
 | Empty | A line that teaches the next step, with the words to say. Log: "अभी कुछ नहीं लिखा। माइक दबाकर बोलिए: 'आज शर्मा जी के यहाँ पूरा दिन, 700।'" Employers: "पहला ठेकेदार जोड़ें". Documents: "अभी कोई कागज़ नहीं बना". The board at zero: "हर लिखा हुआ दिन यहाँ गिना जाएगा।" | Every list and count |
 | Loading | Skeletons shaped like what's coming, and shimmering text for server steps ("समझ रहा हूँ…"). After 4 seconds the app says "एक पल…", and after 15, "नेटवर्क धीमा है" with Cancel | Lists, cards, the AgentSheet |
 | Error | What happened and what to do, in words, with Try again. A draft is never lost: a failed save keeps the card on screen with "सहेजा नहीं गया। फिर से दबाइए।" | Everywhere |
-| Offline | A banner, "इंटरनेट नहीं है". Screens already loaded stay readable. Talk, Type and saving wait under the banner until the network returns. Nothing queues in Round 2, and F7 adds the outbox | Top of every screen |
+| Offline | A banner, "इंटरनेट नहीं है". The app shell opens and screens already loaded stay readable. Talk, Type and the agent's cards wait under the banner until the network returns. A hand entry goes to the outbox on the phone (B26) | Top of every screen |
 | Key not set | Talk and Type say "key not set" through the no-key sheet, which offers hand entry, and the phone's voice reads hand entry's card | The dock, Settings |
 | Mic refused | The mic permission sheet. Type and hand entry still work | Talk |
 | Waiting drafts | A card with no yes stays a draft and shows in Home's banner until the worker says yes or crosses it. A draft never saves on its own | Home |
@@ -436,7 +443,7 @@ The same action keeps the same word everywhere, and the screen shows the words t
 | सुधारें | Fix | A saved entry |
 | हटाएँ | Remove | A saved entry |
 | पूरा दिन, आधा दिन | Full day, half day | Cards, hand entry |
-| बाकी | Owed | Balances |
+| बाकी | Owed, for money only. Days left read "दिन और", as in "84 / 90 दिन, 6 दिन और" | Balances |
 | मिला | Received | Payments |
 | एडवांस | Advance | Cards |
 | कटौती | Deduction | Cards |
@@ -476,20 +483,26 @@ The same action keeps the same word everywhere, and the screen shows the words t
 | बात टूट गई | The connection dropped | AgentSheet |
 | फिर से जोड़ें | Reconnect | AgentSheet, in voice |
 | key not set | key not set | Shown in English wherever a key is missing, as the rules word it, with the Hindi beside it |
+| आसपास शोर है? लिखकर बताइए | Noisy here? Type it instead | Under a card in voice (§7.6) |
+| फ़ोन पर रखा है | Kept on the phone | A hand entry made offline (B26) |
+| मेरी आवाज़ की रिकॉर्डिंग रखें | Keep my voice recordings | Privacy (B22) |
+| पुराना रिकॉर्ड वापस लाएँ | Bring back my old record | First run (B24) |
+| साथ काम करने वाले | Worked with | An employer, the Self Declaration (B25) |
+| Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं। | Daymark sends this to no one. You decide whom to show it. | The trust line: first run, the board pack and the Self Declaration review |
 
-Rules: always "आप"; digits on screen and words when spoken; dates such as "शनिवार, 28 नवंबर"; amounts with ₹ and Indian grouping; the wording bans in §9.
+Rules: always "आप"; digits on screen and words when spoken; dates such as "शनिवार, 28 नवंबर"; amounts with ₹ and Indian grouping; "बाकी" only for money; the trust line in the words above, and never a claim that no one sees the record; the wording bans in §9.
 
 ### 6.8 Accessibility
 
 PRODUCT.md sets the floor at WCAG 2.2 AA. On top of it:
 - Targets: at least 48 px, 64 px for the tick and answer chips, and 96 px for the mic in the dock, with at least 8 px between targets.
-- Every state has an icon, a word and a sound from the design system's sound set, and every agent message has a speaker button.
+- Every state has an icon, a word and a sound from the design system's sound set, and every agent message and answer card has a speaker button.
 - All speech has captions, the agent's included.
 - Screen readers: labels in the worker's language. A polite live region announces changes such as "सहेज लिया", and an assertive one announces errors. In voice it says "सुन रहा हूँ…" once per conversation rather than every turn, so TalkBack doesn't talk into the open mic, and in chat it announces each reply (§7.6). The waveform and the bars are hidden from screen readers and replaced by a text status.
 - `lang` is set on the page and on spans in another language, so TalkBack reads each in the right voice.
 - Focus is visible on every control. A sheet holds focus while it's open and returns it when it closes, and Escape or back closes it.
 - Forms have visible labels, never a placeholder alone, and each error sits next to its field in words.
-- Colour never carries meaning alone: a gap is red with a hatch and an icon, and paid is teal with a tick. Body text meets 4.5:1, and large text and controls 3:1. The light theme comes first, for sunlight, and dark follows the phone.
+- Colour never carries meaning alone: a gap is red with a hatch and an icon, and paid is teal with a tick. The light theme comes first, for bright sun: its body text meets 7:1, and the DayStrip's marks and every border that carries meaning meet 3:1 against what's behind them (WCAG 1.4.11). Each DayStrip mark is 8 px wide. Dark follows the phone, with body text at 4.5:1, and large text and controls meet 3:1 in both themes. A unit test computes each of these ratios from the theme's tokens.
 - Reduced motion turns every animation into a crossfade or an instant change.
 - Nothing times out without warning. Drafts wait. The agent's 15-minute cap is announced before it ends, and a quiet mic gets a spoken check and a countdown before the conversation closes (§7.4).
 - Checks: TalkBack on the Android test phone, and axe in the CI smoke test.
@@ -506,6 +519,7 @@ Home with the dock:
 │ ┌──────────────────────────────┐ │
 │ │ 1 एंट्री आपके "सही" के इंतज़ार में › │ │  ← only when a draft waits
 │ └──────────────────────────────┘ │
+│ 2 एंट्री फ़ोन पर रखी हैं               │  ← only while hand entries wait for the network (B26)
 │ बोर्ड   90 / 90 दिन ✓              › │
 │ ▮▮▮▮▮▯▮ ▮▮▮▮▮▮▯ ▮▮▮▮▯▮▮ ▮▮         │  ← this month's DayStrip
 │                                  │
@@ -528,9 +542,15 @@ AgentSheet in voice:
 ├──────────────────────────────────┤
 │              आप: शर्मा जी पे कितना बाकी? │
 │ शर्मा जी पर ₹3,700 बाकी है।           │  ← caption, lit as it's spoken
-│ ┌ शर्मा जी     6 दिन    ₹3,700 बाकी ┐ │  ← a card written by code
+│ ✓ हिसाब देखा, शर्मा जी               │  ← trace chip
+│ ┌ शर्मा जी          आपके रिकॉर्ड से ┐ │  ← the balance answer card, written by code (B23)
+│ │ ₹3,700 बाकी              [सुनें] │ │  ← large type; the speaker button reads the card aloud
+│ │ 6 दिन × ₹700 = ₹4,200            │ │
+│ │ आख़िरी पैसा: बुध, ₹500 एडवांस       │ │
+│ │ a1b2c3d4  9f0e11c2  +5         › │ │  ← receipt codes; a tap opens /log?entry=<seq>
+│ │ यह कैसे बना ›                     │ │
 │ └──────────────────────────────┘ │
-│ ✓ शर्मा जी खोला, 6 दिन              │  ← trace chip
+│ [लॉग में देखें] [हिसाब पूरा हुआ?] [शर्मा जी] │  ← next steps, plain taps that never answer a card
 │                                  │
 │         ▂▄▆█▆▄▂   सुन रहा हूँ…       │  ← bar visualizer and status
 │ [ लिखें…         ] [भेजें] [माइक] [स्पीकर] │  ← typing still works mid-call
@@ -571,6 +591,8 @@ Board pack:
 │ साथ ले जाएँ: हर अपलोड का असली कागज़,   │
 │ और फ़ीस नकद में                        │
 │ कहाँ जाएँ: अपने ज़िले का CSC काउंटर     │
+│ Daymark इसे किसी को नहीं भेजता। किसे    │  ← the trust line
+│ दिखाना है, यह आप तय करते हैं।           │
 │ [ बात करके भरें ]        [ PDF बनाएँ ]  │
 └──────────────────────────────────┘
 ```
@@ -583,11 +605,14 @@ Self Declaration review:
 │ पिछले 12 महीने: 90 दिन                │
 │ शर्मा जी       59 दिन    98xxxxxx12  │
 │   इनमें देर से लिखे: 3                 │
+│   साथ काम करने वाले: सुरेश 99xxxxxx07   │  ← listed by the worker (B25)
 │ वर्मा जी       31 दिन    97xxxxxx40  │
 │   इनमें देर से लिखे: 1                 │
 │ देर से लिखी एंट्री: 4             देखें › │
 │ रिकॉर्ड शुरू: दिसंबर 2025               │
 │ बोर्ड इन नंबरों पर फ़ोन कर सकता है।      │
+│ Daymark इसे किसी को नहीं भेजता। किसे    │  ← the trust line
+│ दिखाना है, यह आप तय करते हैं।           │
 │                                  │
 │ (!) जानकारी गलत निकली तो बोर्ड कार्रवाई कर │
 │   सकता है और दिए गए लाभ वापस ले सकता है। │
@@ -622,11 +647,16 @@ Privacy and export:
 │   चलकर बात समझता है                    │
 │ Vercel, Neon: रिकॉर्ड रखते हैं           │  ← on the live link; Docker names its own database
 ├──────────────────────────────────┤
-│ Daymark से बात और लिखना          [चालू] │  ← the one consent
+│ Daymark से बात और लिखना          [चालू] │  ← the consent
+│ मेरी आवाज़ की रिकॉर्डिंग रखें       [चालू] │  ← on by default and named in the notice (B22)
 ├──────────────────────────────────┤
 │ अपना रिकॉर्ड लें                      │
 │ [ पूरा रिकॉर्ड, PDF ]                 │  ← never cut
 │ [ एंट्री, CSV ]                        │
+│ [ आवाज़ की रिकॉर्डिंग, ZIP ]            │  ← the clips with their SHA-256 manifest (B22)
+├──────────────────────────────────┤
+│ रिकॉर्ड वापस लाने का कोड                │
+│ [ नया कोड बनाएँ ]                      │  ← shows a new code once and retires the old one (B24)
 ├──────────────────────────────────┤
 │ [ खाता मिटाएँ ]                        │  ← opens the two-step sheet
 └──────────────────────────────────┘
@@ -637,7 +667,8 @@ Delete, step two:
 ┌──────────────────────────────────┐
 │ खाता मिटाएँ?                         │
 │ ये मिटेंगे: सारी एंट्री, कागज़ात,          │
-│ प्रोफ़ाइल, और ElevenLabs की बातचीत।     │
+│ प्रोफ़ाइल, आवाज़ की रिकॉर्डिंग, और       │
+│ ElevenLabs की बातचीत।                  │
 │ [ पहले अपना रिकॉर्ड लें ]              │
 │ 7 दिन बाद सब मिट जाएगा। तब तक ऐप खोलकर │
 │ रोक सकते हैं।                          │
@@ -667,11 +698,12 @@ On every screen:
 |---|---|---|
 | Home and the dock | The ElevenLabs `voice-button` state model for the mic; the AgentSheet's bars, sweeping while the agent thinks; Magic UI `animated-list` for recent entries; the DayStrip | A saved entry's mark drops into the DayStrip |
 | Read-back card | ElevenLabs `transcript-viewer` lights each word as it's spoken. Answer chips enter one after another. The tick draws itself. | After the yes, the card folds into its ledger row (a `domMax` layout animation) |
-| AgentSheet | Talk or Type morphs into the sheet (`layoutId`), a shadcn `drawer`. Switching modes morphs the mic button between its voice and chat states. ElevenLabs `bar-visualizer`, restyled as DayStrip bars, follows the SDK's levels and shows every state in §7.6. assistant-ui `elements-voice-conversation` lays out voice mode (captions, mute, stop and end), with the bars in place of its rings. shadcn `message-scroller`, `message`, `bubble` and `marker` hold the transcript, and `elements-streaming-text` shows the agent's words a whole word at a time. Tool rows are shadcn `trace` lines that shimmer while a tool runs, then settle with a tick. A card waiting for its answer uses `elements-approval-card`, and a question with choices uses shadcn `questionnaire`, both driven by the app's own state. The composer is shadcn `input-group` with a `textarea` and the mic button. | When a tool opens a screen, the sheet shrinks back into the pill and the screen slides in under it |
+| AgentSheet | Talk or Type morphs into the sheet (`layoutId`), a shadcn `drawer`. Switching modes morphs the mic button between its voice and chat states. ElevenLabs `bar-visualizer`, restyled as DayStrip bars, follows the SDK's levels and shows every state in §7.6. assistant-ui `elements-voice-conversation` lays out voice mode (captions, mute, stop and end), with the bars in place of its rings. shadcn `message-scroller`, `message`, `bubble` and `marker` hold the transcript, and `elements-streaming-text` shows the agent's words a whole word at a time. Tool rows are shadcn `trace` lines that shimmer while a tool runs, then settle with a tick. A card waiting for its answer uses `elements-approval-card`, and a question with choices uses shadcn `questionnaire`, both driven by the app's own state. The composer is shadcn `input-group` with a `textarea` and the mic button. Sending clears the text with Aceternity's `placeholders-and-vanish-input` sweep. It draws to its canvas only on submit, keeps one placeholder that doesn't cycle, and keeps the native caret so Indic keyboards work. | When a tool opens a screen, the sheet shrinks back into the pill and the screen slides in under it |
+| Answer card (in the AgentSheet, B23) | The card fades up under its caption. Its amount rolls with `animated-number`, and the progress ring turns to its value by rotation. Chips enter together | Under reduced motion the card appears at once, with the ring already at its value |
 | Log | GodUI `segmented-control`'s sliding pill on Base UI's radio group for the kind filter, a sliding highlight on employer chips, and `animated-list` for new rows. A fixed or removed entry gets struck through, and its tag pops in. | A fix: the old row is struck through as the new entry arrives |
 | Hand entry | Fields appear one at a time. The card preview updates as values are typed. | The same fold into the ledger as a voice entry |
 | Balance | `animated-number` for amounts. The breakdown opens with a layout animation. A paid-and-owed bar grows from zero. | The gap appears as the design system's red hatch slides in |
-| Board tracker | Twelve months of DayStrips fill in one after another on first view. The count rolls toward 90, and checklist ticks draw themselves (Animate UI `checkbox`). | Crossing 90: one GodUI `border-beam` pass, in the design system's colours, around the card as the last tick draws. No confetti. |
+| Board tracker | Twelve months of DayStrips fill in one after another on first view. The count rolls toward 90, and each condition's mark draws itself (Animate UI `checkbox`). | Crossing 90: one GodUI `border-beam` pass, in the design system's colours, around the card as the last tick draws. No confetti. |
 | Board pack | A highlight ring moves from field to field as the agent asks (`layoutId`). Each value fades up with its source tag. A progress bar and a "9 of 12" count track the copy sheet. | Make PDF: the preview screen slides in with its pages fanned out |
 | Self Declaration review | Each employer's day count rolls up with `animated-number`, and the warning fades in | "मैंने जाँच लिया", tapped or said: the tick draws itself, then the declaration's preview slides in |
 | First run | Each language row plays its sample with a small level meter, and the selection slides between rows. Steps change with a shared-axis slide. The consent notice lights up word by word through `transcript-viewer`, and the consent has an Animate UI `switch`. | The first entry's fold into the ledger |
@@ -679,11 +711,11 @@ On every screen:
 | Documents | New documents enter through `animated-list`, and a preview slides in as a screen | |
 | Everything | The sheet rises, and its rows arrive together, with no stagger | |
 | Privacy and settings | Animate UI `switch`, and a plain status dot for the key. Delete is a two-step sheet, never a hold gesture. | |
-| About page (judges, B19) | Lenis smooth scrolling. GodUI `light-rays`, `bento-grid`, `world-map` and `border-beam`, with `animated-number` for its figures. Aceternity `text-generate-effect`. Our own text-on-path moment, where the Hinglish sentence flows into its read-back. | |
+| About page (judges, B19) | Lenis smooth scrolling. GodUI `light-rays`, `bento-grid`, `world-map` and `border-beam`, with `animated-number` for its figures. Aceternity `text-generate-effect` or motion-primitives `text-effect`, a whole word at a time. Our own text-on-path moment, where the Hinglish sentence flows into its read-back. | |
 
 Each effect gets a frame-rate check on the Android test phone. Any effect that drops frames on the home screen, the log list or the AgentSheet is simplified before the video.
 
-Licences: ElevenLabs UI, Magic UI, GodUI, assistant-ui, motion-primitives and shadcn are MIT. GodUI's core set stays out apart from `skeleton`, since it's built on Radix and would overwrite the Base UI parts. Each GodUI Lab part is read in full before it's added. It's kept only if, after the usual edits (`m` in place of `framer-motion`, design tokens in place of the Lab theme's palette, Phosphor icons), it respects reduced motion and costs no more on a phone than the part it replaces. Otherwise the earlier part is used: Animate UI's `tabs` for the Log, and Magic UI's `border-beam`, `light-rays`, `bento-grid` and `dotted-map`. Every copied part has its icons swapped for Phosphor, its English strings moved to the translation files and its colour classes turned into design tokens. Animate UI is MIT with the Commons Clause, which allows use inside an app. Aceternity's terms weren't read, so check them before copying `text-generate-effect`. Skiper UI stays out because most of it is paid.
+Licences: ElevenLabs UI, Magic UI, GodUI, assistant-ui, motion-primitives and shadcn are MIT. GodUI's core set stays out apart from `skeleton`, since it's built on Radix and would overwrite the Base UI parts. Each GodUI Lab part is read in full before it's added. It's kept only if, after the usual edits (`m` in place of `framer-motion`, design tokens in place of the Lab theme's palette, Phosphor icons), it respects reduced motion and costs no more on a phone than the part it replaces. Otherwise the earlier part is used: Animate UI's `tabs` for the Log, and Magic UI's `border-beam`, `light-rays`, `bento-grid` and `dotted-map`. Every copied part has its icons swapped for Phosphor, its English strings moved to the translation files and its colour classes turned into design tokens. Animate UI is MIT with the Commons Clause, which allows use inside an app. Aceternity's parts go in as the owner decided on 28 Nov, with the same edits. Skiper UI stays out because most of it is paid.
 
 A2UI (a2ui.org, checked 27 Nov) is not used. It's an Apache 2.0 framework where the agent writes JSON and the app renders it from a catalog of the app's own components. It has an official React renderer (`@a2ui/react`), and its spec is at v1.0. Its point is to let the model compose the screen. Daymark's rule is the opposite: code writes every card and figure. The ElevenLabs agent also reaches the browser through client tool calls, which A2UI's docs don't cover. Adding it would put a translation layer between our server and our own React components without changing anything on screen, and it has no animation of its own. It's worth another look only if an outside agent, such as a union's assistant, needs to show Daymark cards in its own app.
 
@@ -699,7 +731,8 @@ The owner's standing rule (27 Nov): the worker can talk to Daymark by voice and 
 | Fix or remove an entry | Entry sheet | Say it | Type it |
 | Balance and settlement | Employer screen | Ask | Ask |
 | Weekly hisaab | Hisaab card | Ask, and it's made and shared | Ask, and it's made and shared |
-| Board count and checklist | Board screen | Ask | Ask |
+| Board count and conditions | Board screen | Ask | Ask |
+| Play an entry's recording | The entry sheet's play button | Ask | Ask |
 | Fill the board pack | Board pack screen, field by field | The agent asks for each missing field | The agent asks, and the worker types each answer |
 | Make and share a document | Documents screen | Ask | Ask |
 | Help numbers and the case summary | Help screen | Ask, and the agent makes the summary or places the call | Same |
@@ -719,7 +752,7 @@ Whoever asks, the agent doesn't submit anything to a board, because no route for
 
 **The AgentSheet.** Both modes open in the same bottom sheet:
 - A header with New conversation and Close. In voice, Close becomes a red End button.
-- The transcript, with code-written cards inline (an entry, a balance, a form field) and trace chips such as "Opened Sharma ji, 6 days".
+- The transcript, with code-written cards inline and trace chips such as "Opened Sharma ji, 6 days". Action cards (an entry, a form field) wait for the worker's answer. Answer cards show what the worker asked for (a balance, a day count, entries, a scheme's conditions, help numbers) and never wait for one (B23). The agent's own words show as plain text, never as Markdown or links.
 - A composer with a text field, a send button and a mic button. The composer is there in both modes, and the mic button switches between them.
 
 **Voice mode:**
@@ -727,12 +760,13 @@ Whoever asks, the agent doesn't submit anything to a board, because no route for
 - The worker can talk over the agent to stop it, mute the mic, or turn the speaker off so replies only show as text.
 - Typing still works during a voice conversation. A typed message goes into the same conversation, and the agent answers aloud and on screen.
 - Two minutes before the 15-minute cap, the header shows the time left.
+- A noisy site gets one way out. Once a card has been read back twice with no answer, or has gone to the tick after 8 seconds with no answer, one chip shows under it: "आसपास शोर है? लिखकर बताइए" (Noisy here? Type it instead). It switches to chat with the same card still open, and it's a plain tap that never counts as an answer (§7.6).
 
 **Chat mode:**
 - A typing indicator shows while the agent thinks, and trace chips show each tool it runs.
-- Suggestion chips under the composer offer three things to ask. Code writes them for the current screen, and a tapped chip goes in as a message that never counts as an answer to a card.
+- Suggestion chips under the composer offer three things to ask. Code writes them for the current screen, and a tapped chip goes in as a message that never counts as an answer to a card. An answer card's next-step chips are plain taps: each opens a screen or a form and sends nothing to the agent.
 - A question from a tool, such as which employer, comes with answer chips that code writes. The agent's own questions get no chips.
-- Every agent message has a speaker button that reads it aloud, for workers who can type but read slowly.
+- Every agent message and answer card has a speaker button that reads it aloud in the phone's voice, for workers who can type but read slowly.
 - A failed message can be retried.
 - Today's conversation stays on the phone, so it is still there when the sheet reopens. It clears at midnight or on New conversation.
 
@@ -753,11 +787,12 @@ Look and move. These run without asking.
 | Tool | Does |
 |---|---|
 | `open_screen` | Goes to any screen with a route (§6.4) except first run, which starts before the consent switches the agent on: home, the log or one entry, employers, an employer, board, the board pack, the Self Declaration review, documents, a document's preview, help, settings, privacy or about, with an optional filter. Returns a short summary of what is on screen. For the Self Declaration review, it also returns the review's card, whose `say` is the warning (below). |
-| `find_entries` | Up to 10 entries by employer, date range, kind or words, and highlights them on screen. |
-| `get_balance` | Owed, paid, days, rate, last payment and the breakdown, for one employer or all. |
-| `count_days` | Board days in the last 12 months, days needed, and flagged sites; or days this week or month. For the gig pack, aggregator-days per platform in this financial year and the last. |
-| `check_scheme` | A scheme's conditions from pack data (board, e-Shram, PM-SYM), each marked met, not met or unknown from the record. |
-| `get_help` | Help numbers and offices for a topic, from pack data. |
+| `find_entries` | Up to 10 entries by employer, date range, kind or words, shown as an answer card of ledger rows and highlighted on screen. |
+| `get_balance` | Owed, paid, days, rate, last payment and the breakdown, for one employer or all, shown as the balance answer card. |
+| `count_days` | Board days in the last 12 months, days needed, and flagged sites; or days this week or month. For the gig pack, aggregator-days per platform in this financial year and the last. Shown as the count answer card, with its progress ring and the days left. |
+| `check_scheme` | A scheme's official conditions from pack data (board, e-Shram, PM-SYM). Each sets a count or a fact from the record against its threshold and is marked met, not met or unknown. The answer card names the conditions and ends by pointing to the CSC, the board or 14434. It never says whether the worker meets the scheme as a whole, and never says "eligible". |
+| `get_help` | Help numbers and offices for a topic, from pack data, shown as an answer card with tap to call. |
+| `play_recording` | Plays the worker's own clip of an entry, named by its sequence number from `find_entries` or the screen, with the agent's mic muted until it ends (B22). For an entry with no clip, or one whose clip was deleted, its `say` says so. |
 | `card_status` | Where a card stands when the worker comes back to it: saved, changed (with the new card) or still waiting, with a code-written `say`. For a card that's waiting, it hands back the card's read-back for the agent to say again until the card has reopened twice, and after that the line asking for the tick. It never opens a card itself (below). |
 
 Prepare. Each shows a card, and nothing happens until the worker's yes (below).
@@ -882,7 +917,7 @@ Structured procedures, which run a fixed list of typed steps, wait on the spike 
 2. **Catch up.** Days are missing, or the worker says they forgot to log. Ask for the date range one employer at a time. Then call `prepare_entry` for one range at a time, and start the next only once `answer_card` or `card_status` says the last card is settled.
 3. **Payment and settlement.** Log the payment. If the worker says the account is settled and `get_balance` still shows money owed, ask once whether a payment was missed, then read the balance's `say` and offer the hisaab card.
 4. **Fix a mistake.** Find the entry with `find_entries`, check it's the right one, then call `prepare_fix`.
-5. **Money questions.** Call `get_balance` or `find_entries`, read the `say`, and offer to open the screen.
+5. **Money questions.** Call `get_balance` or `find_entries`, then open the screen that answers the question without asking, since the screen follows the conversation (§7.1): the employer's screen for a balance, and the Log, filtered to those entries, for a question about entries. Then read the `say` that `get_balance` or `find_entries` gave.
 6. **Board pack.**
    - Call `check_scheme` for the board.
    - Under 90 days, say how many are left and stop there. Offer to log missing days only if the worker says some weren't logged, and never suggest adding days to reach 90.
@@ -905,7 +940,7 @@ Structured procedures, which run a fixed list of typed steps, wait on the spike 
 - Never submit anything to a board or any office.
 - Never ask for Aadhaar or bank numbers.
 - No legal or medical advice; route the worker to help numbers.
-- Audio saving is off, and conversation retention is set to the shortest period ElevenLabs allows. Every entry made through the agent is labelled "said to the agent" and keeps the transcript and conversation id. The worker's own recordings wait for F13.
+- ElevenLabs' audio saving is off (`record_voice` false), and conversation retention is set to the shortest period it allows (`retention_days` 0). Every entry made through the agent is labelled "said to the agent" and keeps the transcript and conversation id. The worker's own clips are recorded by the browser and kept by Daymark, never by ElevenLabs (B22).
 - ElevenLabs' focus and prompt-injection guardrails are on. Its content guardrails score each reply the agent gives as it streams, and a reply that trips one ends the conversation (my reading, checked at build time along with the category names). Daymark blocks sexual content and leaves the other categories open: violence, harassment, self-harm, medical and legal information, profanity, and religion or politics. A worker who tells the agent about a site injury, a contractor's threat or their own distress needs a help number, and a blocked reply would end the call instead. The prompt already rules out legal and medical advice. The earlier assistant this one is modelled on blocks more categories, so this is my call. The golden set includes a site injury, a threat and a worker in distress.
 - If a worker says they want to hurt themselves, the agent says it is sorry things are this hard, gives Tele-MANAS, the Health Ministry's free 24-hour mental health line, on 14416, and keeps the conversation open. `get_help` carries the number from pack data (`domain-rules.md`, section 8).
 - Caps:
@@ -947,9 +982,10 @@ The conversation, in voice and chat:
 | Your turn, chat | `onConnect` in a chat session, or a whole agent message while no tool runs | The composer is ready, with three suggestion chips | The worker sending |
 | Writing (chat) | `onAgentChatResponsePart` with `"start"`, then its `"delta"` parts | The reply grows a word at a time. A word is never split, so Indic conjuncts and Perso-Arabic joining stay whole. If no parts arrive, the whole message appears at once | `"stop"`, then the whole message with the same `response_id` |
 | Still there? (voice) | 10 seconds of the worker's turn with no speech, typing or tap. ElevenLabs' turn timeout makes the agent ask once, "आप सुन रहे हैं?" (Are you there?) | `attention`, and the header counts down from 10 | Any speech, typing or tap, which restarts the clock. At zero the app ends the conversation |
-| Time nearly up (voice) | 2 minutes before the 15-minute cap, by the app's clock from `onConnect` | The header shows the minutes left, "2 मिनट बाकी" | The cap |
+| Noisy site (voice) | A card read back twice with no answer, or gone to the tick after 8 seconds with no answer | One 64 px chip under the card, "आसपास शोर है? लिखकर बताइए" (Noisy here? Type it instead). It's a plain tap and never an answer | A tap, which switches to chat with the same card open (§7.1), or the card's answer or tick |
+| Time nearly up (voice) | 2 minutes before the 15-minute cap, by the app's clock from `onConnect` | The header shows the minutes left, "2 मिनट बचे" | The cap |
 | Ended | One of the endings below | A divider with the reason, and New conversation. An ending the worker didn't choose stays as a notice until the next start. A voice conversation's end plays `listen-stop`, and a drop or failed start plays `error` | New conversation, Talk or Type |
-| Offline | `navigator.onLine` is false before anything is spent, or the ticket request never leaves the phone | The banner "इंटरनेट नहीं है" (No internet). Talk, Type and saving wait, and nothing queues until F7 (§6.6) | The network coming back |
+| Offline | `navigator.onLine` is false before anything is spent, or the ticket request never leaves the phone | The banner "इंटरनेट नहीं है" (No internet). Talk, Type and the agent's cards wait, and a hand entry goes to the outbox on the phone (B26, §6.6) | The network coming back |
 | Mic refused (voice) | The phone refuses the mic (`NotAllowedError`, `SecurityError`) or has none (`NotFoundError`, `NotReadableError`, no `mediaDevices`) | The mic permission sheet with the steps to allow it, and "लिखकर बात करें" (Talk by typing), which opens chat. There's no Try again, since only the phone's settings can fix it | The setting changing, or chat |
 | Key not set | `/api/status` reports no ElevenLabs key | The no-key sheet (§7.1) | |
 | Limit reached | The server's ticket route refuses, with the time the limit lifts | Which feature stopped, the clock time it's back, and that hand entry still works. Try again stays inactive until then | That time passing |
@@ -975,7 +1011,7 @@ A card, the same in voice and chat:
 |---|---|---|---|
 | Being made | A Prepare tool running, such as `prepare_entry` | A card-shaped skeleton and "समझ रहा हूँ…" (Understanding) | The card arriving |
 | Reading back | The card arriving. The agent says its `say` in voice and writes it in chat. If the spike falls short, the app plays or shows the read-back itself (§11) | Each word lights up as it's spoken | The read-back ending word for word: the agent's turn ends with the card's `say`, or the app's own read-back ends (§7.2). A turn that ends any other way leaves the card waiting |
-| Waiting for the answer | The read-back ending. Only one card is open for an answer at a time | The tick and cross at 64 px, with "बोलिए, या ✓ दबाइए" (Say it, or tap ✓) in voice and "लिखिए, या ✓ दबाइए" (Type it, or tap ✓) in chat | An answer, the tick, the cross, or a later agent turn with words in it |
+| Waiting for the answer | The read-back ending. Only one card is open for an answer at a time, and only an action card opens: an answer card (B23) never does | The tick and cross at 64 px, with "बोलिए, या ✓ दबाइए" (Say it, or tap ✓) in voice and "लिखिए, या ✓ दबाइए" (Type it, or tap ✓) in chat | An answer, the tick, the cross, or a later agent turn with words in it |
 | Checking the answer | The worker's words while the card is open, through the agent's turn and its `answer_card` call | The card's edge shimmers, with "जाँच रहा हूँ…" (Checking) | `answer_card`'s result, or 8 seconds without one (Tap only) |
 | About to save | A `yes` that passes code's checks, until 1.5 seconds after the worker's words ended | The tick fills, with "सहेज रहा हूँ…" (Saving) | The save. Speech, typing or the cross before then drops the yes, and the agent calls `answer_card` again on all the words since the card opened |
 | Saved | The server's `commit()` answer, after the tick or a clear yes | The card folds into its ledger row, and the toast "सहेज लिया" (Saved) shows "वापस लें" (Undo) for 8 seconds. `saved`, and an `[8, 40, 8]` vibration | Undo, a `no` or `change` in the worker's next words, or the 8 seconds passing |
@@ -1083,7 +1119,7 @@ Tamil is the third checked language because it's one of the three that are safe 
 | Agent | ElevenLabs Agents through `@elevenlabs/react` 1.24.0, on `@elevenlabs/client` 1.38.0, with `claude-opus-5-5` as the agent's model. Voice goes over WebRTC and text over WebSocket. Client tools and procedures. Config lives in `lib/agent/config.ts`, synced by `pnpm agent:sync`. | §7. ElevenLabs' model list for agents offered `claude-opus-5-5` when checked on 27 Nov, at effort low to max, on the standard tier only. `claude-sonnet-5-5` and `claude-haiku-5-5` are on it too, and both go down to effort none. That check used a different ElevenLabs account, so `pnpm agent:check` confirms the model on the owner's account at the first sync. Opus 5.5 always thinks, so the speed test may miss. If it does, the owner's answer to §15's fourth question decides. |
 | ElevenLabs on the server | `@elevenlabs/elevenlabs-js` 2.80.0 for conversation tokens and signed URLs, `pnpm agent:sync`, `pnpm agent:check` and `pnpm agent:test`, deleting a worker's conversations, and the read-back voice the app plays itself if the spike falls short (§11) | |
 | Voice out | The agent speaks each read-back in its own voice. If the spike falls short, the app plays the read-back through ElevenLabs text to speech in the agent's voice (§11). The phone's own voice reads hand entry's card. | §8.2 |
-| Data | Postgres 17 through `postgres` 4.1.1, with `drizzle-orm` 0.45.4 and `drizzle-kit` 0.31.11 migrations; Neon for the live link. The record holds no audio in Round 2. | No storage token is needed, so the no-key start works |
+| Data | Postgres 17 through `postgres` 4.1.1, with `drizzle-orm` 0.45.4 and `drizzle-kit` 0.31.11 migrations; Neon for the live link. The worker's clips are `bytea` rows in the same database, at most 30 seconds each and 4 MB a worker (B22). | No storage token is needed, so the no-key start works |
 | Documents | HTML pages with print CSS. The phone's print dialog saves the PDF. | The browser shapes Devanagari and the other Indian scripts properly. A PDF made on the server would need its own font-shaping step. |
 | Container | `node:26.13.1-slim` running the standalone build as `USER node`, beside Postgres 17 in Compose. Node 26 is the current LTS (26.13.1, released 10 Nov 2026), and the image installs pnpm 11.11.0 with npm | §8.5 |
 | Checks | `node --test` for the engine and `answer_card`'s code checks, with no key; the golden set through `pnpm agent:test` or ElevenLabs agent tests (§7.2, §11); plus one smoke test in `@playwright/test` 1.65.1 and an accessibility check with `@axe-core/playwright` 4.14.1 in CI | |
@@ -1122,18 +1158,20 @@ Changed (the owner's call, and approving this document approves it):
 
 Added on 27 Nov:
 - The consent notice names each outside service and what it does with the worker's words or voice: ElevenLabs, which hears the worker, speaks and runs the conversation with Anthropic's Claude as its model, and where the record is stored (Vercel and Neon on the live link, the Compose database in Docker). Code writes the notice from the providers actually configured.
+- Added on 28 Nov: the notice also names the worker's own recordings. Daymark keeps a clip of each entry the worker speaks, under its own switch, and a clip may also catch someone nearby (B22).
+- Added on 28 Nov: no screen, card or `say` gives an overall verdict on the board or a scheme. Each condition is marked met, not met or unknown, and the list points to the CSC, the board or 14434 (B11, B23). Screens that show the record to others say "Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।" and never that no one sees it (§6.7).
 - Daymark never asks for Aadhaar or bank numbers, by voice, in chat or on a form.
 - A document is frozen when it's made and carries the record's last receipt code at that moment, so a page already shared never changes under the reader.
 
 **The data law.** Daymark is built to the DPDP Act's notice and consent rules. Their key duties start on 13 May 2027, and until then the IT Act's s.43A and the SPDI Rules 2011 apply (`domain-rules.md`, section 7). The deck and README say "built to", never "complies".
 - The notice comes in the worker's language, as s.5(3) and s.6(3) allow: English or any Eighth Schedule language. It lists what is kept and why, what is never collected, and how to withdraw and delete. It gives a contact for questions (the repo's issues page, for the prototype only, with a real contact named before any pilot; my call) and says how to complain to the Data Protection Board, with the Board's address checked at build time.
-- Each consent change is logged with the time, the notice's version, what the worker said or tapped and in which mode, and a hash of the text they were shown or read word for word. The consent is given only by a tap on its switch, in first run or on Privacy, because no voice may reach a service before it and the agent can't run while it's off. That tap counts as the clear act, as the minimal flow in `domain-rules.md` suggests, and a TV or a bystander can't switch it on.
+- Each consent change is logged with the time, the notice's version, what the worker said or tapped and in which mode, and a hash of the text they were shown or read word for word. The consent is given only by a tap on its switch, in first run or on Privacy, because no voice may reach a service before it and the agent can't run while it's off. That tap counts as the clear act, as the minimal flow in `domain-rules.md` suggests, and a TV or a bystander can't switch it on. The recordings switch sits under it, on by default once the consent is given, because the notice the worker accepts names the recordings (the owner's call, 28 Nov). Turning it off is logged like any consent change.
 - Withdrawing is at least as easy as giving: one switch on Privacy, or one yes to the agent.
 - In a language no native speaker has checked, the consent notice and the Self Declaration warning also show the checked Hindi and English text, and the log records which text was shown.
 - Round 2 is for people aged 18 or over. That leaves out 16 and 17-year-olds, who can register on e-Shram. The Act counts anyone under 18 as a child whose data needs a parent's verifiable consent (s.9), so they wait for F16.
 - Pages for an office print in the language that office reads, with a copy in the worker's language beside them (§5.2).
 
-**What the sealed record does.** Each entry gets the server's time and a receipt code, and an entry made through the agent keeps the transcript and conversation id. Entries are chained, so a changed or missing old entry shows when the chain is checked, and a fix is a new entry beside the old one. For now only our own server runs that check, and a public verify page is R4. So nothing in the app, the video or the deck says the record can't be altered.
+**What the sealed record does.** Each entry gets the server's time and a receipt code, and an entry made through the agent keeps the transcript and conversation id. Entries are chained, so a changed or missing old entry shows when the chain is checked, and a fix is a new entry beside the old one. When an entry has the worker's clip, the clip's SHA-256 is part of the entry's hash, so a changed clip shows too. A clip deleted later leaves its hash in the entry, and the chain still checks. For now only our own server runs that check, and a public verify page is R4. So nothing in the app, the video or the deck says the record can't be altered.
 
 ## 10. Submission assets
 
@@ -1145,7 +1183,7 @@ App shots are recorded on the Android test phone, with English subtitles burned 
 |---|---|---|
 | 0:00 | The problem in two lines. Ramesh works for several contractors a year. The board wants 90 days of work, shown on a form he can't fill in. | The paper form, then the phone |
 | 0:15 | He taps the mic and says his week to the agent in one Hinglish sentence, correcting himself halfway. The agent reads the fields, code writes the read-back, the agent says it, and he answers "haan ji, sahi hai". | The read-back card; the DayStrip fills; the board count goes from 84 to 90 |
-| 0:55 | "Sharma ji pe kitna baaki?" The agent answers from the record and opens Sharma ji's screen. | Agent sheet, trace chips, the balance breakdown |
+| 0:55 | "Sharma ji pe kitna baaki?" The agent answers from the record, and the balance card shows under its caption. When the agent finishes speaking, Sharma ji's screen opens, and a tap on the pill brings the card back. | Agent sheet, a trace chip, the balance card: what's owed in large type, days × rate, what's been paid and the last payment, with receipt codes that open their entries |
 | 1:25 | "Board ka form bhar do." The agent fills the Delhi board pack's copy sheet from the record and asks for the few fields the record doesn't hold. Asked who will sign for his 90 days, Ramesh says Sharma ji won't. The agent opens the Self Declaration review and reads its warning, and Ramesh checks his days and says "मैंने जाँच लिया". | The copy sheet filling field by field with source tags, the who-will-sign step, the review, then the PDF |
 | 2:15 | The demo banner switches to the seeded delivery rider, who types to the chat agent in Tamil: one entry for two platforms, its card, the speaker button reading it aloud, and this financial year's aggregator-days. | The gig pack, in Tamil script, in chat mode |
 | 2:35 | With no key: `docker compose up`, the main screen, a "key not set" sheet, and a hand entry that still saves. | Terminal (sped up), then the app |
@@ -1178,7 +1216,7 @@ A figure goes on a slide only if its source was opened during the research, and 
 
 - What Daymark is, in three sentences, with a screenshot.
 - How to start it: `docker compose up`, then open http://localhost:3000. It needs no keys.
-- What works with no keys: the seeded workers, hand entries, the record, balances, the board tracker, the board pack and its PDFs, Documents, export and help numbers. With no key, a judge doesn't see speech become a card. The video shows it, and the keys table names the key that turns it on.
+- What works with no keys: the seeded workers, hand entries and their outbox, the record, balances, the board tracker, the board pack and its PDFs, co-worker references, Documents, export, the restore code and help numbers. With no key, a judge doesn't see speech become a card. The video shows it, and the keys table names the key that turns it on.
 - A keys table: each variable, what it switches on, and what the app shows without it.
 - Running without Docker: `pnpm i`, a local Postgres, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`.
 - How it works: the diagram in §8.1, the safety rules in §9 and the agent's tools in §7.2.
@@ -1204,16 +1242,30 @@ The form closes on 30 Nov at 11:59 pm IST, the event page says 29 Nov, and a sub
 | 29 Nov | The agent in both modes, with every tool and procedure. The board pack with its review and PDFs, the general pack for other states, Documents, Help and the case PDF. The gig pack, Tamil, the strings for all 23 languages, Privacy (the consent, the printable record and delete), and a pass over every state in §6.6. | Every tool in §7.2 works by voice and by text. |
 | 30 Nov | Whatever 29 Nov left, then polish, the about page and CSV export. Features freeze at 3 pm. Then one live deploy, the video, the deck, the README and a clean-clone test with no `.env`, and the submission goes in by 9 pm. | The demo script runs end to end twice in a row. The submission is in, with every link working. |
 
+The 28 Nov additions (B22 to B26) are built after the demo script's beats. The balance card is part of the 0:55 beat, so it's built with that beat. B22 waits on one check, the spike page's Step 7b, which runs a second recorder beside a voice session on the Android test phone. If the agent stops hearing the worker or the clip comes back silent, even once the recorder's audio settings match the SDK's, B22 goes back to the finale and Round 2 keeps no audio, as it did before 28 Nov.
+
 If time runs short, features drop in this order:
 1. the about page (B19);
-2. per-visitor copies on the live link, replaced by one shared copy of the demo workers with a reset button;
-3. CSV export (the printable record stays);
-4. the weekly hisaab card (B9);
-5. the settlement check (B8);
-6. the general pack for other states (B12), while Delhi's exact pack stays;
-7. the twenty languages not yet checked, on screen (B15). Their screens fall back to English, and the agent still hears the twelve of them that Scribe covers;
-8. Tamil as a checked language. It joins the unchecked ones, and the 2:15 beat runs in Hinglish;
-9. the live link (B18), which the rules make optional.
+2. co-worker references (B25);
+3. the outbox for hand entries (B26). Offline, hand entry then waits for the network as before;
+4. the restore code (B24). Privacy then says again that clearing the browser's data cuts the phone off from its record;
+5. the worker's own recordings (B22), along with the ZIP and `play_recording`;
+6. the answer cards for `find_entries`, `check_scheme` and `get_help`, whose tools then answer in words alone (B23). The balance and count cards stay;
+7. per-visitor copies on the live link, replaced by one shared copy of the demo workers with a reset button;
+8. CSV export (the printable record stays);
+9. the weekly hisaab card (B9);
+10. the settlement check (B8);
+11. the general pack for other states (B12), while Delhi's exact pack stays;
+12. the twenty languages not yet checked, on screen (B15). Their screens fall back to English, and the agent still hears the twelve of them that Scribe covers;
+13. Tamil as a checked language. It joins the unchecked ones, and the 2:15 beat runs in Hinglish;
+14. the live link (B18), which the rules make optional.
+
+A stretch tier comes after everything else and is built only once the rest is in, in this order (from `docs/research/pain-points.md`):
+- amounts hidden and read-backs off when first run says the phone is shared, a slice of F11 (1 hour);
+- a switch that shows Hindi in Roman script (1 hour);
+- Back and Everything above the dock, so one thumb reaches them (1 hour);
+- loading only the chosen language's font, with a size check in CI (1.25 hours);
+- an optional amount for each platform's day in the gig pack (1 hour).
 
 Never cut:
 - logging by voice or typing through the agent, and the read-back card (B2, B3);
@@ -1264,7 +1316,7 @@ Why boards could pay: about ₹66,000 crore of cess was unspent nationally as of
 ### 12.4 Risks to the launch
 
 - **Middlemen.** Some unions charge for the 90-day certificate. The pilot starts with a union, so the pack speeds up the union's part instead of going around it.
-- **Boards wanting someone else's check.** Delhi says video will be mandatory on its new portal. Confirmation by a co-worker or the union (F12) is what the record can add.
+- **Boards wanting someone else's check.** Delhi says video will be mandatory on its new portal. Round 2's Self Declaration lists up to two co-workers per employer for the board to call (B25), and confirmation by a co-worker or the union (F12) is what the record can add next.
 - **Fear of being watched.** Bihar's tender asks its help centres for "biometric and digital registration". Daymark's record goes to no one unless the worker shares it.
 - **Renewals.** On figures as of 14 July 2020, quoted by the CAG, 7.3% of Delhi's registered workers had renewed, against 74% nationally. The board screen shows the renewal date, and payday reminders (F5) can carry it.
 
@@ -1320,18 +1372,18 @@ Voice is about 87% of the total, and one spoken entry costs about ₹5 (₹4.95)
 | §16.1: the Round 2 brief may not fit | It fits: civic services, with a form filled by voice (§1) |
 | §17 cut list | Back in: the agent, the board pack and its PDFs, the case PDF, the gig pack, a third language, receipt codes, the privacy screen, Documents and undo. Still out: a fallback speech provider, fuzzy name matching, population memory, Ring 6, the live work index, anchoring and the verify page, push and cron, the NGO console and contractor links. |
 | §18: Lenis on the pitch page and Insights | Lenis on the about page (B19) and, from 27 Nov, in the app shell for a mouse or trackpad only. Insights moves to the finale (F18). Cost per entry shows in the dev-mode trace. |
-| §5.6, §9 and §11 (lines 224, 368 and 391): clips and cached read-back audio in private Vercel Blob | Round 2 stores no audio. The record is all in Postgres, so the no-key start needs no storage token (§8.4, §8.5). |
-| §2 and §6, Ring 3 (lines 18, 269 and 272): every entry keeps the worker's own voice clip, a tap on a line replays it, and the evidence export has a ZIP of the clips | Round 2 keeps no audio. An entry made through the agent keeps its transcript and conversation id. The worker's recordings, their player and the ZIP move to F13, and export keeps the printable record and the CSV (B4, B16). |
+| §5.6, §9 and §11 (lines 224, 368 and 391): clips and cached read-back audio in private Vercel Blob | Round 2 keeps the worker's clips in Postgres beside the record (B22) and caches no read-back audio, so the no-key start still needs no storage token (§8.4, §8.5). |
+| §2 and §6, Ring 3 (lines 18, 269 and 272): every entry keeps the worker's own voice clip, a tap on a line replays it, and the evidence export has a ZIP of the clips | Back in on 28 Nov as B22. An entry spoken to the agent keeps the worker's own clip, whose SHA-256 is part of the entry's hash; the entry sheet plays it, and export adds a ZIP of the clips with a hash manifest. ElevenLabs saves no audio, and an entry made through the agent still keeps its transcript and conversation id (B4, B16). |
 | §18 and the design system: one mic in the dock; chat kits not used | The dock has "लिखें" (Type) on the start side, the 96 px mic labelled "बात करें" (Talk) in the middle, and "हाथ से जोड़ें" (Add by hand) on the end side (§7.1). A new AgentSheet serves both voice and chat, with the transcript, inline cards, trace chips and a composer that has a text field and a mic button (§7.1). It's built from shadcn's chat parts and assistant-ui's runtime-free elements, copied in as source, with ElevenLabs UI's bars (§6.10). No chat kit's runtime is installed, since the ElevenLabs SDK runs the conversation. |
 | `docs/research/ui-components-by-screen.md`: keep motion-heavy libraries off worker screens and use CSS transitions for state changes. §18: from Animate UI, only the switch and tabs. | Every state change animates, using the parts in §6.10 (the owner's request, 27 Nov). The §18 motion rules still apply. Animate UI's checkbox joins the switch, and GodUI's segmented control replaces the tabs (next row). |
 | The design system and §6.10 before 28 Nov: Animate UI `tabs` for the Log, and Magic UI `border-beam`, `light-rays`, `bento-grid` and `dotted-map` | GodUI, which the owner made a must-have on 28 Nov: `skeleton` for loading, `segmented-control`'s pill for the Log's kind filter, `border-beam` for the one pass at 90, and `light-rays`, `bento-grid`, `world-map` and `border-beam` on the about page. Its Radix core set stays out. Each Lab part is kept only if it passes the read in §6.10, and otherwise the earlier part is used (`docs/research/godui.md`). |
 | Design system: a settings gear on Home | "सब कुछ" (Everything) opens a sheet listing every screen (§6.4). |
 | Design system: the MicDock (line 177), listening with a 28-second ring | The mic in the dock opens the agent in voice and starts listening. The AgentSheet shows its states (§6.4, §7.6), and the ring is gone. |
-| Design system: the ClipPlayer tagged Later | Still later. It comes with the worker's own recordings in F13. |
+| Design system: the ClipPlayer tagged Later | Back in with the worker's own recordings (B22), as the entry sheet's play button. |
 | §18 and the design system: a thinking orb (`thinking-orbs`) while the server works, and `shimmering-text` for status | Bars like the DayStrip's show every agent state, and status text uses a CSS shimmer (`elements-thinking-indicator`). There's no orb, because PRODUCT.md bans glowing orbs (§6.10, §7.6). |
 | §18 and the design system: Magic UI `number-ticker`, shadcn `sonner` and the vaul-based `drawer` | motion-primitives `animated-number` in the worker's locale, since `number-ticker` prints US grouping as shipped. shadcn's Base UI drawer and toast, since vaul was last published in December 2024 (§6.10, §8.4). |
 | Design system: read-backs end "सही है?", and a waiting card says "बोलिए: हाँ या नहीं" | Read-backs end in a question on the card's verb, such as "लिख दूँ?", and never contain "हाँ" or "सही". A waiting card says "बोलिए, या ✓ दबाइए", or "लिखिए, या ✓ दबाइए" in chat (§6.7, §7.2). |
-| Design system, first run: three consents, with statistics and voice training asked later | Record-keeping (required) plus one feature consent, to talking and typing to Daymark, given with its switch. Statistics and voice training aren't asked in Round 2, because nothing uses them. |
+| Design system, first run: three consents, with statistics and voice training asked later | Record-keeping (required) plus one feature consent, to talking and typing to Daymark, given with its switch, and under it the recordings switch, on by default and named in the notice (B22). Statistics and voice training aren't asked in Round 2, because nothing uses them. |
 | §17: money saves on a tap until the echo guard is proven | Every card, money included, saves on the worker's yes, said or typed in their own words, or tapped (the owner's calls, 27 Nov). The agent reads the answer and reports it through `answer_card`, code checks the report, the answer test runs once the key is in, and any kind of card that fails it goes back to the tap alone (§7.2, §11). |
 | §19: read-back templates checked by a native speaker; Hindi and English, plus one more language through the same engine; all 22 listed, only tested ones switched on | Every screen, read-back and document in English and all 22 languages, translated by Claude from one glossary. Hindi, English and Tamil are checked by a native speaker, and the rest are marked as not yet checked (B15, §8.3). |
 | §7.3: the ninety-day statement as a Delhi pack | Delhi's pack is exact, and it asks who will sign before it offers the Self Declaration (§5.2). Every other state gets the general pack, led by what the state accepts (§5.5). |
@@ -1346,8 +1398,18 @@ Voice is about 87% of the total, and one spoken entry costs about ₹5 (₹4.95)
 What these cost:
 - The eight languages Scribe doesn't hear get no voice. Workers in them use chat, and can dictate with the phone keyboard's voice typing or Wispr Flow where those have the language (§8.3).
 - Nothing checks the agent's reading on its own. Code holds every save to the worker's own words and the card's numbers, but whether those words mean yes is the agent's call (§7.2).
-- The worker's own voice recordings wait for F13.
+- The worker's own voice recordings waited for later. On 28 Nov they came back as B22 (below).
 - ElevenLabs is a single point of failure for voice and chat (§8.2).
+
+**Decided on 28 Nov, about 23:30 IST.** The owner settled these, and the coordinator passed them on:
+- The worker's own recordings come into Round 2 as B22. Daymark keeps the clips in its own database, with no new provider, and deletes them with the account. ElevenLabs still saves no audio. A second recorder beside the SDK on Android Chrome is untested, so the owner checks it on the spike page first (§11).
+- Code writes a card for every answer the agent looks up (B23), and the 0:55 beat shows the balance card (§10.1).
+- The standing rule, in the owner's words: "Make sure ui and ux and features rich app and solves pain points of user and is very nice and easy to use for worker". Targets stay at 48 px, with 64 px for answer chips and the tick and 96 px for the mic, 8 px apart. Icons come with words, the phone's voice can read any card aloud, and every animation has a reduced-motion version.
+- From the pain-point audit (`docs/research/pain-points.md`): the recordings switch and the bystander line in the notice (B22, §9); the noisy-site chip (§7.6); the board's conditions with no overall verdict, and the gig note "नियम पिछले वित्त वर्ष की गिनती देखता है" (B11, §6.5); "बाकी" for money only (§6.7); the footer's new last sentence, "यह सरकारी दस्तावेज़ नहीं है।" (§6.5); the trust line on first run, the board pack and the Self Declaration review (§6.7); and the bright-sun contrast (§6.8).
+- The restore code (B24), co-worker references (B25) and an outbox for hand entries (B26) come into Round 2 too, after the demo script's beats, with a stretch tier after them (§11).
+- The PIN for a shared phone stays in F11.
+
+What these cost: about 11 implementer-hours across plans 01, 02 and 03, plus 5.25 for the stretch tier, and one voice minute for the recordings' check. A worker's clips are capped at 4 MB so the ZIP fits one download, and longer use needs a paged export later.
 
 Sent to the owner on 27 Nov, after both reviews. Only the owner can settle these, and each changes what gets built or submitted. Most important first:
 
@@ -1398,4 +1460,7 @@ Sent to the owner on 27 Nov, after both reviews. Only the owner can settle these
 - Deletion runs at the first start or request after the wait, since there's no cron (§8.5).
 - "भेजें" shares a document as text, and the PDF goes from Files (§6.5, §7.2).
 - Features freeze at 3 pm on 30 Nov, and the never-cut work goes in the demo script's order (§11).
-- A restore code (F17) and Insights (F18) wait for the finale.
+- Insights (F18) waits for the finale. The restore code came into Round 2 on 28 Nov (B24).
+- A clip belongs to the card its turn made. The turn that answers the card, such as "haan ji, sahi hai", isn't kept (B22).
+- An outbox entry arrives as a waiting card and saves on the tick, so no entry skips its read-back (B26).
+- A worker's clips stop at 4 MB, so the export ZIP fits in one response (B22).

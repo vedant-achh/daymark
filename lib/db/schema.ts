@@ -1,10 +1,22 @@
-import { boolean, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import type { DocKind, DocModel } from "../engine/document.ts";
 import type { Verb } from "../engine/readback.ts";
 import type { EmployerKind, EntryBody, Lang, PackId, Source } from "../engine/types.ts";
 import type { Draft } from "../engine/validate.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const workerId = () => uuid("worker_id").notNull().references(() => workers.id, { onDelete: "cascade" });
+const time = (name: string) => timestamp(name, { withTimezone: true, mode: "date" }).notNull();
+// bytea. PGlite gives back a Uint8Array and postgres a Buffer, so the copy makes both a plain Uint8Array.
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (value) => new Uint8Array(value),
+});
+
+type How =  "tap" | "words";
+type Mode = "tap" | "voice" | "chat";
 
 export const workers = pgTable("workers", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -44,8 +56,42 @@ export const cards = pgTable("cards", {
   conversationId: text("conversation_id"),
   transcript: text("transcript"),
   lang: text("lang").$type<Lang>().notNull(),
+  clientKey: text("client_key"),
   createdAt: createdAt(),
   decidedAt: timestamp("decided_at", { withTimezone: true, mode: "date" }),
+}, (t) => [uniqueIndex("cards_worker_client_key_idx").on(t.workerId, t.clientKey)]);
+
+// A short recording kept with its card. Capped at 30 s and 128 KB (S4); the 4 MB a worker is Task 15's code.
+export const clips = pgTable("clips", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  cardId: uuid("card_id").notNull().unique().references(() => cards.id, { onDelete: "cascade" }),
+  sha256: text("sha256").notNull(),
+  mime: text("mime").notNull(),
+  ms: integer("ms").notNull(),
+  bytes: bytea("bytes").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  check("clips_sha256", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+  check("clips_ms", sql`${t.ms} between 1 and 30000`),
+  check("clips_bytes", sql`octet_length(${t.bytes}) between 1 and 131072`),
+]);
+
+// The one restore code a worker has, kept as a hash.
+export const restoreCodes = pgTable("restore_codes", {
+  workerId: workerId().primaryKey(),
+  hash: text("hash").notNull().unique(),
+  createdAt: createdAt(),
+}, (t) => [check("restore_codes_hash", sql`${t.hash} ~ '^[0-9a-f]{64}$'`)]);
+
+// People the worker works alongside at an employer.
+export const coworkers = pgTable("coworkers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  employerId: uuid("employer_id").notNull().references(() => employers.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  createdAt: createdAt(),
 });
 
 export const entries = pgTable("entries", {
@@ -64,9 +110,85 @@ export const entries = pgTable("entries", {
   prevHash: text("prev_hash").notNull(),
   hash: text("hash").notNull(),
   canonical: text("canonical").notNull(),
-}, (t) => [primaryKey({ columns: [t.workerId, t.seq] })]);
+  // The clip's sha256, set when the row is inserted (the trigger allows no later update), so the chain keeps it after the clip is gone.
+  clipSha256: text("clip_sha256"),
+}, (t) => [
+  primaryKey({ columns: [t.workerId, t.seq] }),
+  check("entries_clip_sha256", sql`${t.clipSha256} ~ '^[0-9a-f]{64}$'`),
+]);
 
 export const appSettings = pgTable("app_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+// One row per agent session minted, and per text to speech call, which the daily caps count.
+export const agentUsage = pgTable("agent_usage", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  device: text("device").notNull(),
+  kind: text("kind").$type<"voice" | "chat" | "speech">().notNull(),
+  conversationId: text("conversation_id"), // null for speech
+  chars: integer("chars"), // null for sessions
+  at: timestamp("at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+}, (t) => [
+  index("agent_usage_device_at_idx").on(t.device, t.at),
+  index("agent_usage_conversation_id_idx").on(t.conversationId),
+]);
+
+// The board pack's answers, one row a field. Profile data, so a save replaces the value.
+export const packAnswers = pgTable("pack_answers", {
+  workerId: workerId(),
+  field: text("field").notNull(),
+  value: text("value").notNull(),
+  updatedAt: time("updated_at"),
+}, (t) => [primaryKey({ columns: [t.workerId, t.field] })]);
+
+// A document as it was made. Never changed after it's saved, only removed.
+export const documents = pgTable("documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  kind: text("kind").$type<DocKind>().notNull(),
+  lang: text("lang").$type<Lang>().notNull(),
+  title: text("title").notNull(),
+  coversFrom: date("covers_from", { mode: "string" }),
+  coversTo: date("covers_to", { mode: "string" }),
+  lastReceipt: text("last_receipt"),
+  model: jsonb("model").$type<DocModel>().notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  // The range it covers has both ends or neither, in order (a null compare passes a check, so neither is fine).
+  check("documents_covers", sql`(${t.coversFrom} is null) = (${t.coversTo} is null) and ${t.coversFrom} <= ${t.coversTo}`),
+  check("documents_last_receipt", sql`${t.lastReceipt} ~ '^[0-9a-f]{8}$'`),
+]);
+
+// A choice made in words keeps the words.
+const wordsKept = (t: { how: AnyPgColumn; said: AnyPgColumn }) => sql`${t.how} <> 'words' or ${t.said} is not null`;
+
+// Each change to the consent, appended. The latest row is the consent as it stands.
+export const consents = pgTable("consents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workerId: workerId(),
+  on: boolean("on").notNull(),
+  noticeVersion: text("notice_version").notNull(),
+  noticeHash: text("notice_hash").notNull(),
+  how: text("how").$type<How>().notNull(),
+  said: text("said"),
+  mode: text("mode").$type<Mode>().notNull(),
+  recordings: boolean("recordings").notNull().default(true),
+  shown: text("shown").$type<"checked" | "translated">().notNull(),
+  at: time("at"),
+}, (t) => [check("consents_words_kept", wordsKept(t))]);
+
+// An account waiting to be deleted. The worker's row goes at deleteAfter, and the cascade takes this row with it.
+export const deletions = pgTable("deletions", {
+  workerId: workerId().primaryKey(),
+  requestedAt: time("requested_at"),
+  deleteAfter: time("delete_after"),
+  how: text("how").$type<How>().notNull(),
+  said: text("said"),
+  mode: text("mode").$type<Mode>().notNull(),
+}, (t) => [
+  check("deletions_after_request", sql`${t.deleteAfter} > ${t.requestedAt}`),
+  check("deletions_words_kept", wordsKept(t)),
+]);
