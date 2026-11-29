@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db/client";
 import { readJsonObject, sameOrigin } from "@/lib/http";
 import { makeRecordDocument } from "@/lib/record/export";
-import { ownWorker } from "@/lib/session";
+import { writer } from "@/lib/session";
 
 // Makes a document from the record as it stands. Only the full record so far; each later kind adds its own branch.
 export async function POST(request: Request) {
@@ -9,8 +9,10 @@ export async function POST(request: Request) {
   const body = await readJsonObject(request);
   if (body?.kind !== "record") return Response.json({ reason: "bad_request" }, { status: 400 });
   const db = await getDb();
-  const worker = await ownWorker(db); // the shared demo's documents aren't for a visitor to fill
-  if (!worker) return Response.json({ reason: "no_session" }, { status: 401 });
-  const made = await makeRecordDocument(db, worker.id, { now: new Date(), lang: worker.lang });
+  const now = new Date();
+  // A visitor on a shared demo gets their own copy first, so the document is theirs.
+  const own = await writer(db, body, { now });
+  if (!own.ok) return Response.json("body" in own ? own.body : { reason: own.reason }, { status: own.status });
+  const made = await makeRecordDocument(db, own.worker.id, { now, lang: own.worker.lang });
   return made.ok ? Response.json({ id: made.id }) : Response.json({ reason: made.reason }, { status: 422 });
 }

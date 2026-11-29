@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db/client";
 import { readJsonObject, sameOrigin } from "@/lib/http";
 import { makeHisaab } from "@/lib/record/hisaab";
 import { uuidShape } from "@/lib/record/read";
-import { ownWorker } from "@/lib/session";
+import { writer } from "@/lib/session";
 
 // Makes the weekly hisaab for one employer and answers its id and share text. The week is the last full one.
 export async function POST(request: Request): Promise<Response> {
@@ -11,9 +11,12 @@ export async function POST(request: Request): Promise<Response> {
   const employerId = body?.employerId;
   if (typeof employerId !== "string" || !uuidShape.test(employerId)) return Response.json({ reason: "bad_request" }, { status: 400 });
   const db = await getDb();
-  const worker = await ownWorker(db); // the shared demo's documents aren't for a visitor to fill
-  if (!worker) return Response.json({ reason: "no_session" }, { status: 401 });
-  const made = await makeHisaab(db, worker.id, employerId, { now: new Date(), lang: worker.lang });
+  const now = new Date();
+  // A visitor on a shared demo gets their own copy first; the demo's employer id is mapped to the copy's.
+  const own = await writer(db, { employerId }, { now });
+  if (!own.ok) return Response.json("body" in own ? own.body : { reason: own.reason }, { status: own.status });
+  const mapped = typeof own.body.employerId === "string" ? own.body.employerId : employerId;
+  const made = await makeHisaab(db, own.worker.id, mapped, { now, lang: own.worker.lang });
   if (made.ok) return Response.json({ id: made.id, share: made.share });
   return Response.json({ reason: made.reason }, { status: made.reason === "no_employer" ? 404 : 422 });
 }
