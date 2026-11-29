@@ -1,6 +1,7 @@
 import { LOCALE } from "./languages.ts";
 import type { Lang } from "./types.ts";
 import { numberWords } from "./money.ts";
+import { fill, rb } from "./rb/index.ts";
 
 const DAY_MS = 86_400_000;
 const IST_OFFSET_MS = 330 * 60_000;
@@ -70,6 +71,9 @@ function spokenDay(day: number, lang: Lang): string {
 export function whenPhrase(date: string, today: string, lang: Lang, spoken: boolean): string {
   const ago = daysBetween(date, today);
   if (spoken && lang === "en" && ago === 2) return `${numberWords(2, "en")} days ago`;
+  // A language with templates says its own today, yesterday and day before; any other date is its locale's label.
+  const words = rb[lang];
+  if (words && ago >= 0 && ago <= 2) return [words.today, words.yesterday, words.dayBefore][ago] ?? "";
   // Tamil's relative words are written out, so the read-back doesn't depend on a browser's CLDR copy.
   if (lang === "ta" && ago >= 0 && ago <= 2) return ["இன்று", "நேற்று", "நேற்று முன்தினம்"][ago] ?? "";
   if (ago >= 0 && ago <= 2) return new Intl.RelativeTimeFormat(LOCALE[lang], { numeric: "auto" }).format(-ago, "day");
@@ -89,5 +93,7 @@ export function rangePhrase(from: string, to: string, lang: Lang, spoken: boolea
       .join("");
   const start = dayMonth(from, from.slice(0, 7) !== to.slice(0, 7));
   const end = dayMonth(to, true);
+  const words = rb[lang];
+  if (words) return fill(words.range, { from: start, to: end });
   return lang === "hi" ? `${start} से ${end} तक` : lang === "ta" ? `${start} முதல் ${end} வரை` : `from ${start} to ${end}`;
 }
