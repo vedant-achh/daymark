@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bannedIn } from "./engine/wording.ts";
 import { core, dayPart, type Message, registerStrings, t } from "./i18n.ts";
+import * as agent from "./i18n/agent.ts";
 import * as pack from "./i18n/board-pack.ts";
 import * as cow from "./i18n/coworkers.ts";
 import * as decl from "./i18n/declaration.ts";
@@ -23,7 +24,7 @@ import * as start from "./i18n/start.ts";
 import * as st from "./i18n/states.ts";
 
 // Each feature file under its key prefix.
-const files = { print, pack, sign, decl, gig, docs, priv, gen, rest, cow };
+const files = { print, pack, sign, decl, gig, docs, priv, gen, rest, cow, agent };
 // Plan 04's files, under their prefixes.
 const plan04 = { help, case: caseF, hisaab, csv, set, start, about, off, st };
 
@@ -110,3 +111,4 @@ test("no string uses a banned word", () => {
     }
   }
 });
+

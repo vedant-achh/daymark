@@ -2,6 +2,7 @@ import { VERDICTS } from "../engine/answer.ts";
 import type { Lang } from "../engine/types.ts";
 import { ITEMS_PER_CALL } from "./config.ts";
 import type { Mode } from "./config.ts";
+import type { AnswerCard } from "./answers.ts";
 import type { AgentCard, TurnEvent, Turns } from "./turns.ts";
 
 export type ToolName = "prepare_entry" | "answer_card" | "card_status" | "prepare_fix" | "prepare_remove"
@@ -15,7 +16,7 @@ export type ToolDecl = { name: ToolName; description: string; parameters: object
 export type ToolContext = { lang: Lang; mode: Mode; conversationId: string;
   turns: { get(): Turns; dispatch(e: TurnEvent): void }; lastUserText(): string; now(): number;
   sleep(ms: number): Promise<void>; navigate(path: string): void; showCard(card: AgentCard): void;
-  contextUpdate(line: string): void };
+  showAnswer(card: AnswerCard): void; contextUpdate(line: string): void };
 export type Handler = (params: Record<string, unknown>, ctx: ToolContext) => Promise<Record<string, unknown>>;
 
 const text = (description: string) => ({ type: "string", description });
@@ -149,3 +150,4 @@ export const TOOLS: readonly ToolDecl[] = [
   tool("prepare_consent", "Makes a card that turns talking and typing to Daymark off. It can't turn them on."),
   tool("prepare_delete", "Makes a card that starts deleting the account, after a 7-day wait."),
 ];
+

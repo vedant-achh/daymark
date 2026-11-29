@@ -12,7 +12,7 @@ function chat(words: string) {
   const ctx: ToolContext = { lang: "hi", mode: "chat", conversationId: "conv-1",
     turns: { get: () => ({ mode: "chat", fallback: true, slots: [], open: null }), dispatch: (e) => did.events.push(e) },
     lastUserText: () => words, now: () => 1_000, sleep: async () => {}, navigate: (path) => did.paths.push(path),
-    showCard: (card) => did.shown.push(card), contextUpdate: () => {} };
+    showCard: (card) => did.shown.push(card), showAnswer: () => {}, contextUpdate: () => {} };
   return { ctx, did };
 }
 
@@ -71,3 +71,4 @@ test("prepare_employer opens the employers screen with the name filled in", asyn
   assert.equal(String(blank.say).normalize("NFC"), "यह नाम साफ़ नहीं है".normalize("NFC"));
   assert.equal(did.paths.length, 2);
 });
+

@@ -1,0 +1,646 @@
+"use client";
+
+import { type HookCallbacks, type HookOptions, useConversationControls, useConversationInput } from "@elevenlabs/react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { AnswerCard } from "@/lib/agent/answers";
+import { MAX_DURATION_S, QUIET_END_S, READBACK_FALLBACK } from "@/lib/agent/config";
+import type { Mode } from "@/lib/agent/config";
+import { type Ending, endingOf } from "@/lib/agent/endings";
+import type { ProcedureName } from "@/lib/agent/procedures";
+import type { ToolContext } from "@/lib/agent/tools";
+import { activityAfterAgentSpeech } from "@/lib/agent/stream";
+import { type Turns, start, step, type TurnEvent } from "@/lib/agent/turns";
+import type { Lang } from "@/lib/engine/types";
+import { useSheet } from "@/lib/use-sheet";
+import { toolHandlers } from "./handlers";
+
+// What the worker sees, one phase at a time (spec 7.6). "live" is a connected conversation, and its finer states
+// (listening, speaking, thinking, mic off...) are worked out from the fields below.
+export type Phase = "idle" | "starting" | "disclosure" | "mic" | "mic_refused" | "no_key" | "limit" | "offline" | "live" | "ended";
+export type Row = { id: string; kind: "user" | "agent" | "card" | "answer"; text: string; cut?: boolean; interim?: boolean;
+  streaming?: boolean;
+  responseId?: string; answer?: AnswerCard };
+export type Chip = { id: string; tool: string; state: "run" | "done" | "other" };
+export type Worker = { name: string; lang: Lang; demoSlug: "ramesh" | "selvi" | null };
+
+// ---- openAgent: the module-level entry the dock, first run and Task 11 call ----------------------------------------
+type Request = { mode: Mode; opts: { procedures?: ProcedureName[]; context?: string }; n: number };
+let request: Request | null = null;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+export function openAgent(mode: Mode, opts: Request["opts"] = {}): void {
+  request = { mode, opts, n: (request?.n ?? 0) + 1 };
+  for (const listener of listeners) listener();
+}
+
+type Ticket = { mode: Mode; token?: string; signedUrl?: string; conversationId: string; context: string;
+  startProcedureIds: string[] };
+const DISCLOSED = "daymark:agent-disclosed";
+const CONNECT_TIMEOUT_MS = 15_000;
+const LANGS: readonly string[] = ["hi", "en", "ta"];
+const isLang = (code: unknown): code is Lang => typeof code === "string" && LANGS.includes(code);
+// A flag in localStorage, in try/catch: private windows and cleared data can make it throw. Plan 03's consent stays
+// the real gate.
+const wasDisclosed = () => {
+  try {
+    return localStorage.getItem(DISCLOSED) === "1";
+  } catch {
+    return false;
+  }
+};
+const markDisclosed = () => {
+  try {
+    localStorage.setItem(DISCLOSED, "1");
+  } catch {
+    // The sheet shows again next time, which is the safe way to fail.
+  }
+};
+const post = (path: string, body: object) => fetch(path, { method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify(body) });
+const PRE_LIVE: readonly Phase[] = ["starting", "disclosure", "mic", "mic_refused", "no_key", "limit", "offline"];
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// The whole conversation: tickets, mic, disclosure, the SDK's callbacks, the turns and the clocks. The sheet only draws
+// what this returns.
+export function useAgent(worker: Worker) {
+  const sheet = useSheet("agent");
+  const router = useRouter();
+  const pathname = usePathname();
+  const controls = useConversationControls();
+  const input = useConversationInput();
+  const asked = useSyncExternalStore(subscribe, () => request, () => null);
+
+  const [phaseState, setPhaseState] = useState<Phase>("idle");
+  const [mode, setMode] = useState<Mode>("voice");
+  const [ending, setEnding] = useState<Ending | null>(null);
+  const [limit, setLimit] = useState<{ until: string | null; mode: Mode } | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [chips, setChips] = useState<Chip[]>([]);
+  const [speaking, setSpeaking] = useState(false);
+  const [userSpeaking, setUserSpeaking] = useState(false);
+  const [thinkingSince, setThinkingSince] = useState<number | null>(null);
+  const [activityAt, setActivityAt] = useState(0);
+  // The quiet clock, for the callbacks: when the worker last acted, whether they are waiting on the agent, and whether the
+  // agent's current speech began unprompted (its own question to a silent worker, say).
+  const activityRef = useRef(0);
+  const pendingRef = useRef(false);
+  const proactiveRef = useRef(false);
+  const speakingRef = useRef(false);
+  const mark = useCallback((at: number) => {
+    activityRef.current = at;
+    setActivityAt(at);
+  }, []);
+  const [connectedAt, setConnectedAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const [announce, setAnnounce] = useState(""); // a chat reply, for the screen reader
+
+  const run = useRef(0); // each start gets a number, and callbacks of an older one are dropped
+  const connectedRun = useRef(0);
+  const endedRun = useRef(0); // the run that has ended: the app's own ending wins over the SDK's disconnect after it
+  const want = useRef(false); // false once the worker has ended or closed this start
+  const ticket = useRef<Ticket | null>(null);
+  const last = useRef<Request | null>(null);
+  const lang = useRef<Lang>(worker.lang);
+  const modeRef = useRef<Mode>("voice");
+  const turns = useRef<Turns | null>(null);
+  const lastUser = useRef("");
+  const guardrail = useRef(false);
+  const connectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const vadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pendingSend = useRef<string | null>(null);
+  const nextId = useRef(0);
+
+  const dispatch = useCallback((event: TurnEvent) => {
+    turns.current = step(turns.current ?? start(modeRef.current, READBACK_FALLBACK[modeRef.current]), event);
+  }, []);
+  const phaseRef = useRef<Phase>("idle");
+  const openRef = useRef(false);
+  useEffect(() => {
+    phaseRef.current = phaseState;
+    openRef.current = sheet.open;
+  });
+
+  // Closing the URL-backed sheet is a history traversal (lib/use-sheet.ts), and a router.push sent in the same tick is
+  // undone by it. So a screen opens only after the traversal has landed.
+  const leaveSheet = useCallback((go: () => void) => {
+    if (!openRef.current) return go();
+    let gone = false;
+    const once = () => {
+      if (gone) return;
+      gone = true;
+      window.removeEventListener("popstate", once);
+      setTimeout(go, 0);
+    };
+    window.addEventListener("popstate", once);
+    setTimeout(once, 1500); // no traversal came (the sheet was already closed): go anyway
+    sheet.onOpenChange(false);
+  }, [sheet]);
+
+  // ---- one place for what is sent to the agent ---------------------------------------------------------------------
+  // The live conversation can trail onConnect by a moment, so a send that throws is tried again for two seconds.
+  const sendSoon = useCallback((text: string) => {
+    const go = (tries: number) => {
+      try {
+        controls.sendContextualUpdate(text);
+      } catch {
+        if (tries > 0) setTimeout(() => go(tries - 1), 100);
+      }
+    };
+    go(20);
+  }, [controls]);
+
+  const sendUser = useCallback((text: string) => {
+    const at = Date.now();
+    lastUser.current = text;
+    dispatch({ type: "user_words", text, at });
+    setRows((all) => [...all, { id: `u${(nextId.current += 1)}`, kind: "user", text }]);
+    setThinkingSince(at);
+    mark(at);
+    pendingRef.current = true;
+    try {
+      controls.sendUserMessage(text);
+    } catch {
+      setThinkingSince(null);
+    }
+  }, [controls, dispatch, mark]);
+
+  // ---- an ending ---------------------------------------------------------------------------------------------------
+  const finish = useCallback((why: Ending, my: number) => {
+    // The app names its own endings (Quiet, 15 s without a connection), and endSession() makes the SDK report a "user"
+    // disconnect afterwards. The first ending of a run is the one that counts.
+    if (my !== run.current || endedRun.current === my) return;
+    endedRun.current = my;
+    clearTimeout(connectTimer.current);
+    want.current = false;
+    dispatch({ type: "ended", at: Date.now() });
+    setSpeaking(false);
+    setUserSpeaking(false);
+    setThinkingSince(null);
+    setChips((all) => all.map((c) => (c.state === "run" ? { ...c, state: "other" } : c)));
+    setRows((all) => all.filter((row) => !row.interim));
+    setEnding(why);
+    setPhaseState("ended");
+    // The chat's next message starts a new conversation by itself; voice waits for a tap.
+  }, [dispatch]);
+
+  const endNow = useCallback((app: "user" | "quiet") => {
+    const my = run.current;
+    try {
+      controls.endSession();
+    } catch {
+      // Nothing was open yet.
+    }
+    finish(endingOf({ reason: "user", app }), my);
+  }, [controls, finish]);
+
+  // ---- client tools: each declared tool runs its handler with this conversation's context -----------------------------
+  const contextFor = (conversationId: string): ToolContext => ({
+    lang: lang.current,
+    mode: modeRef.current,
+    conversationId,
+    turns: { get: () => turns.current ?? start(modeRef.current, READBACK_FALLBACK[modeRef.current]), dispatch },
+    lastUserText: () => lastUser.current,
+    now: () => Date.now(),
+    sleep,
+    navigate: (path) => {
+      // The sheet shrinks to the pill, and the screen opens behind it.
+      leaveSheet(() => router.push(path));
+    },
+    showCard: (card) => setRows((all) => [...all, { id: `card-${card.id}`, kind: "card", text: card.text }]),
+    showAnswer: (card) => setRows((all) => [...all, { id: `answer-${card.id}`, kind: "answer", text: card.say, answer: card }]),
+    contextUpdate: (line) => sendSoon(line),
+  });
+
+  const clientToolsFor = (conversationId: string): NonNullable<HookOptions["clientTools"]> => Object.fromEntries(
+    Object.entries(toolHandlers).map(([tool, handler]) => [tool, async (params: Record<string, unknown>) => {
+      const chip = `t${(nextId.current += 1)}`;
+      setThinkingSince(null);
+      mark(Date.now());
+      pendingRef.current = true;
+      setChips((all) => [...all, { id: chip, tool, state: "run" }]);
+      try {
+        const result = await handler(params, contextFor(conversationId));
+        setChips((all) => all.map((c) => (c.id === chip ? { ...c, state: "error" in result ? "other" : "done" } : c)));
+        setThinkingSince(Date.now());
+        return JSON.stringify(result);
+      } catch {
+        setChips((all) => all.map((c) => (c.id === chip ? { ...c, state: "other" } : c)));
+        return JSON.stringify({ error: "failed" });
+      }
+    }]));
+
+  // ---- the SDK's callbacks -----------------------------------------------------------------------------------------
+  const callbacksFor = (my: number): HookCallbacks => {
+    const mine = () => my === run.current;
+    return {
+      onConnect: () => {
+        if (!mine()) return;
+        // A session that connects after the sheet closed, or after the worker ended it, is ended at once.
+        if (!want.current) {
+          controls.endSession();
+          return;
+        }
+        clearTimeout(connectTimer.current);
+        connectedRun.current = my;
+        const at = Date.now();
+        setConnectedAt(at);
+        mark(at);
+        pendingRef.current = false;
+        speakingRef.current = false;
+        setNow(at);
+        setPhaseState("live");
+        if (modeRef.current === "voice") {
+          try {
+            input.setMuted(false);
+          } catch {
+            // The mic state isn't ready, and it starts unmuted.
+          }
+          navigator.vibrate?.(10);
+        }
+        if (ticket.current?.context) sendSoon(ticket.current.context);
+        if (pendingSend.current !== null) {
+          const text = pendingSend.current;
+          pendingSend.current = null;
+          setTimeout(() => sendUser(text), 0);
+        }
+      },
+      onDisconnect: (details) => {
+        // Only a disconnect of the run that connected marks an ending; a failed start before connect is "no_connect".
+        if (!mine()) return;
+        if (connectedRun.current !== my) return finish("no_connect", my);
+        if (guardrail.current) return finish("guardrail", my);
+        const info = details.reason === "user" ? {} : { closeCode: details.closeCode, closeReason: details.closeReason };
+        finish(endingOf({ reason: details.reason, ...info,
+          contextType: details.reason === "user" ? undefined : details.context?.type }), my);
+      },
+      onError: () => {
+        // A tool throwing turns the status to error mid-conversation, so only a failure before connect ends here.
+        if (mine() && connectedRun.current !== my && phaseRef.current === "starting") finish("no_connect", my);
+      },
+      onMessage: (m) => {
+        if (!mine()) return;
+        const at = Date.now();
+        if (m.role === "user") {
+          mark(at);
+          pendingRef.current = true;
+          lastUser.current = m.message;
+          dispatch({ type: "user_words", text: m.message, at });
+          setRows((all) => [...all.filter((r) => !r.interim), { id: `u${(nextId.current += 1)}`, kind: "user", text: m.message }]);
+          setUserSpeaking(false);
+          setThinkingSince(at);
+          return;
+        }
+        dispatch({ type: "agent_text", text: m.message, at });
+        setThinkingSince(null);
+        if (modeRef.current === "chat") setAnnounce(m.message);
+        // The whole message replaces the streamed parts with the same response id.
+        setRows((all) => {
+          const same = m.response_id !== undefined ? all.findIndex((r) => r.responseId === m.response_id) : -1;
+          const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text: m.message,
+            responseId: m.response_id };
+          return same >= 0 ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
+        });
+      },
+      onAgentChatResponsePart: (part) => {
+        if (!mine()) return;
+        setThinkingSince(null);
+        // A reply grows a word at a time, so a conjunct is never split: the row keeps all the text, and the transcript
+        // shows it up to the last space while it streams (shownWords).
+        setRows((all) => {
+          const key = part.response_id ?? "stream";
+          const same = all.findIndex((r) => r.kind === "agent" && r.responseId === key);
+          const text = part.type === "start" ? "" : `${same >= 0 ? (all[same]?.text ?? "") : ""}${part.text}`;
+          const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text, responseId: key,
+            streaming: part.type !== "stop" };
+          return same >= 0 ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
+        });
+      },
+      onModeChange: ({ mode: next }) => {
+        if (!mine()) return;
+        if (next === "speaking") {
+          // Speech that no worker input is waiting on is the agent's own (the still-there question, say).
+          proactiveRef.current = !pendingRef.current;
+          pendingRef.current = false;
+          speakingRef.current = true;
+          setSpeaking(true);
+          setThinkingSince(null);
+        } else if (speakingRef.current) {
+          speakingRef.current = false;
+          const at = Date.now();
+          dispatch({ type: "speech_end", at });
+          mark(activityAfterAgentSpeech({ now: at, lastActivity: activityRef.current, replyToWorker: !proactiveRef.current }));
+          setSpeaking(false);
+        }
+      },
+      onVadScore: ({ vadScore }) => {
+        if (!mine() || vadScore <= 0.5) return;
+        mark(Date.now());
+        setUserSpeaking(true);
+        clearTimeout(vadTimer.current);
+        vadTimer.current = setTimeout(() => setUserSpeaking(false), 1200);
+        dispatch({ type: "user_activity", at: Date.now() });
+      },
+      onIncomingEvent: (event) => {
+        if (!mine() || event?.type !== "tentative_user_transcript") return;
+        const text = String(event.tentative_user_transcription_event?.user_transcript ?? "");
+        mark(Date.now());
+        setUserSpeaking(true);
+        setRows((all) => [...all.filter((r) => !r.interim), { id: "interim", kind: "user", text, interim: true }]);
+      },
+      onAgentResponseCorrection: (fix) => {
+        if (!mine()) return;
+        // The agent's row keeps only the words it said.
+        setRows((all) => {
+          const at = all.findLastIndex((r) => r.kind === "agent");
+          return all.map((r, i) => (i === at ? { ...r, text: fix.corrected_agent_response, cut: true } : r));
+        });
+      },
+      onAgentToolRequest: (req) => {
+        if (!mine() || req.tool_name in toolHandlers) return;
+        setThinkingSince(null);
+        setChips((all) => (all.some((c) => c.id === req.tool_call_id) ? all
+          : [...all, { id: req.tool_call_id, tool: req.tool_name, state: "run" }]));
+      },
+      onAgentToolResponse: (res) => {
+        if (!mine()) return;
+        // language_detection's result carries the conversation's language, in the JSON string full_tool_result.
+        if ("full_tool_result" in res && res.tool_name === "language_detection") {
+          try {
+            const code = (JSON.parse(res.full_tool_result) as { language?: unknown }).language;
+            if (isLang(code)) lang.current = code;
+          } catch {
+            // A result that isn't JSON leaves the language as it was.
+          }
+        }
+        if (res.tool_name in toolHandlers) return;
+        setChips((all) => all.map((c) => (c.id === res.tool_call_id ? { ...c, state: res.is_error ? "other" : "done" } : c)));
+      },
+      onGuardrailTriggered: () => {
+        if (mine()) guardrail.current = true;
+      },
+    };
+  };
+
+  // ---- starting ----------------------------------------------------------------------------------------------------
+  const connect = (my: number) => {
+    const t = ticket.current;
+    if (!t || my !== run.current) return;
+    setPhaseState("starting");
+    clearTimeout(connectTimer.current);
+    connectTimer.current = setTimeout(() => {
+      if (my !== run.current || connectedRun.current === my) return;
+      try {
+        controls.endSession();
+      } catch {
+        // Nothing was open yet.
+      }
+      finish(endingOf({ app: "timeout" }), my);
+    }, CONNECT_TIMEOUT_MS);
+    const chat = modeRef.current === "chat";
+    const base = {
+      ...callbacksFor(my),
+      clientTools: clientToolsFor(t.conversationId),
+      startProcedureIds: t.startProcedureIds,
+      overrides: { agent: { language: lang.current }, ...(chat ? { conversation: { textOnly: true } } : {}) },
+      ...(chat ? { textOnly: true } : {}),
+    };
+    if (t.token) controls.startSession({ ...base, conversationToken: t.token, connectionType: "webrtc" });
+    else if (t.signedUrl) controls.startSession({ ...base, signedUrl: t.signedUrl, connectionType: "websocket" });
+    else finish("no_connect", my);
+  };
+
+  // The mic, asked for by the app itself and let go at once, so a refusal costs nothing.
+  const askMic = async (my: number) => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      for (const track of stream.getTracks()) track.stop();
+    } catch {
+      if (my === run.current) setPhaseState("mic_refused");
+      return;
+    }
+    if (my === run.current) connect(my);
+  };
+
+  const withMic = async (my: number) => {
+    if (modeRef.current === "chat") return connect(my);
+    // ponytail: Talk opens voice in every language for now. No language's voice start has failed yet (the voice rows
+    // wait for the spike's Step 7), so nothing switches a language to chat here. When one fails, send it to chat here.
+    let granted = false;
+    try {
+      granted = (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "granted";
+    } catch {
+      // No Permissions API for the mic: the sheet asks.
+    }
+    if (my !== run.current) return;
+    if (granted) await askMic(my);
+    else setPhaseState("mic");
+  };
+
+  const afterTicket = async (my: number) => {
+    if (my !== run.current) return;
+    if (!wasDisclosed()) {
+      setPhaseState("disclosure");
+      return;
+    }
+    await withMic(my);
+  };
+
+  const getTicket = async (my: number, r: Request, retried = false): Promise<void> => {
+    let res: Response;
+    try {
+      res = await post("/api/agent/session", { mode: r.mode, ...(r.opts.procedures ? { procedures: r.opts.procedures } : {}) });
+    } catch {
+      if (my === run.current) {
+        if (navigator.onLine) finish("no_connect", my);
+        else setPhaseState("offline");
+      }
+      return;
+    }
+    if (my !== run.current) return;
+    if (res.status === 200) {
+      const body = (await res.json()) as Ticket;
+      if (my !== run.current) return;
+      ticket.current = { ...body, context: [body.context, r.opts.context].filter(Boolean).join("\n") };
+      return afterTicket(my);
+    }
+    const reason = ((await res.json().catch(() => null)) as { reason?: string; until?: string } | null) ?? {};
+    if (res.status === 401 && !retried && worker.demoSlug) {
+      // A demo visitor with no cookie yet: take the demo worker's cookie and ask once more.
+      await post("/api/demo", { slug: worker.demoSlug }).catch(() => null);
+      return getTicket(my, r, true);
+    }
+    if (res.status === 403 && reason.reason === "no_consent") {
+      // Plan 03's consent step. Nothing connected, and hand entry carries on.
+      run.current += 1;
+      want.current = false;
+      setPhaseState("idle");
+      leaveSheet(() => router.push("/privacy"));
+    } else if (res.status === 429) {
+      setLimit({ until: reason.until ?? null, mode: r.mode });
+      setPhaseState("limit");
+    } else if (res.status === 503 && reason.reason === "key_not_set") setPhaseState("no_key");
+    // The controller's note on Task 4's route: 400 bad_request, 403 cross_site (never read as no_consent) and 502
+    // provider_error end as Dropped, with hand entry carrying on. Any other refusal is Couldn't connect.
+    else if (res.status === 400 || res.status === 502 || res.status === 403) finish("dropped", my);
+    else finish("no_connect", my);
+  };
+
+  const begin = (r: Request) => {
+    run.current += 1;
+    const my = run.current;
+    try {
+      controls.endSession();
+    } catch {
+      // Nothing was open.
+    }
+    last.current = r;
+    want.current = true;
+    guardrail.current = false;
+    ticket.current = null;
+    if (turns.current && turns.current.mode !== r.mode) {
+      dispatch({ type: "mode", mode: r.mode, fallback: READBACK_FALLBACK[r.mode], at: Date.now() });
+    }
+    modeRef.current = r.mode;
+    lang.current = worker.lang;
+    setMode(r.mode);
+    setEnding(null);
+    setLimit(null);
+    setChips([]);
+    setSpeaking(false);
+    setUserSpeaking(false);
+    setThinkingSince(null);
+    setRows((all) => all.filter((row) => !row.interim));
+    sheet.show(null);
+    if (!navigator.onLine) {
+      setPhaseState("offline");
+      return;
+    }
+    setPhaseState("starting");
+    void getTicket(my, r);
+  };
+
+  // A tap on Talk or Type, or any other caller of openAgent. The latest begin is kept in a ref for the effect.
+  const beginRef = useRef(begin);
+  useEffect(() => {
+    beginRef.current = begin;
+  });
+  const seen = useRef(0);
+  useEffect(() => {
+    if (!asked || asked.n === seen.current) return;
+    seen.current = asked.n;
+    beginRef.current(asked);
+  }, [asked]);
+
+  // The sheet closing before a conversation is live cancels the start (a start that connects later is ended at once).
+  // A live conversation shrinks to the pill instead.
+  const closedEarly = !sheet.open && PRE_LIVE.includes(phaseState);
+  useEffect(() => {
+    if (!closedEarly || !want.current) return;
+    run.current += 1;
+    want.current = false;
+    clearTimeout(connectTimer.current);
+    try {
+      controls.endSession();
+    } catch {
+      // Nothing was open yet.
+    }
+  }, [closedEarly, controls]);
+  const phase: Phase = closedEarly ? "idle" : phaseState;
+  // ---- the clocks --------------------------------------------------------------------------------------------------
+  useEffect(() => {
+    if (phase !== "live") return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [phase]);
+
+  const working = chips.some((c) => c.state === "run");
+  const muted = mode === "voice" && input.isMuted;
+  // The worker's turn in voice with nothing happening: the quiet clock runs only then, and only in voice.
+  const waiting = phase === "live" && mode === "voice" && !speaking && !userSpeaking && !working && !muted && thinkingSince === null;
+  const quietFor = waiting ? Math.floor((now - activityAt) / 1000) : 0;
+  const quietLeft = waiting && quietFor >= QUIET_END_S / 2 ? Math.max(0, QUIET_END_S - quietFor) : null;
+  const minutesLeft = phase === "live" && mode === "voice" && now - connectedAt >= (MAX_DURATION_S - 120) * 1000
+    ? Math.max(1, Math.ceil((MAX_DURATION_S * 1000 - (now - connectedAt)) / 60_000)) : null;
+  const thinkingFor = thinkingSince === null ? 0 : Math.floor((now - thinkingSince) / 1000);
+
+  useEffect(() => {
+    if (waiting && quietFor >= QUIET_END_S) endNow("quiet");
+  }, [waiting, quietFor, endNow]);
+
+  // One short context line on each screen change while a conversation is live.
+  const shown = useRef(pathname);
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    if (phase === "live") sendSoon(`Context update: the worker opened ${pathname}.`);
+  }, [pathname, phase, sendSoon]);
+
+  // The tick, the cross and Undo report through the window, so the turns know each card's state.
+  useEffect(() => {
+    const onCard = (event: Event) => {
+      const { id: cardId, status } = (event as CustomEvent<{ id: string; status: "saved" | "crossed" | "undone" }>).detail;
+      dispatch({ type: status, cardId, at: Date.now() });
+      if (phaseRef.current === "live") {
+        sendSoon(`Context update: card ${cardId} was ${status}.`);
+      }
+    };
+    window.addEventListener("daymark:card", onCard);
+    return () => window.removeEventListener("daymark:card", onCard);
+  }, [dispatch, sendSoon]);
+
+  return {
+    phase, mode, ending, limit, announce, rows, chips, speaking, userSpeaking, muted, working, thinkingFor, quietLeft, minutesLeft,
+    sheet,
+    // The pill shows while a conversation is live and the sheet is shrunk.
+    pill: phase === "live" && !sheet.open,
+    lastRequest: () => last.current,
+    allowMic: () => {
+      const my = run.current;
+      void askMic(my);
+    },
+    acceptDisclosure: () => {
+      markDisclosed();
+      void withMic(run.current);
+    },
+    typeInstead: () => {
+      // The mic is refused: the same start in chat, which needs none.
+      const r = last.current;
+      if (r) begin({ ...r, mode: "chat", n: r.n });
+    },
+    toggleMute: () => {
+      if (mode !== "voice") return;
+      mark(Date.now());
+      input.setMuted(!input.isMuted);
+    },
+    end: () => endNow("user"),
+    again: () => {
+      const r = last.current;
+      if (r) begin(r);
+    },
+    send: (text: string) => {
+      const trimmed = text.trim();
+      if (trimmed === "") return;
+      if (phase === "live") return sendUser(trimmed);
+      // After a drop or the time limit, the chat's next message starts a new conversation without a tap.
+      const r = last.current;
+      if (r && mode === "chat" && (phase === "ended" || phase === "idle")) {
+        setRows((all) => [...all, { id: `u${(nextId.current += 1)}`, kind: "user", text: trimmed }]);
+        pendingSend.current = trimmed;
+        begin(r);
+      }
+    },
+    // Used by the pill's open button and anything else that brings the sheet back.
+    reopen: (opener: HTMLElement | null) => sheet.show(opener),
+  };
+}
+
+
+
+
+
+
+

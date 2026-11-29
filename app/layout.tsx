@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { AgentSheet } from "@/components/agent/agent-sheet";
 import { Dock } from "@/components/dock";
 import { MotionShell } from "@/components/motion-shell";
 import { StringsProvider } from "@/components/strings-provider";
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MotionShell>
             <div className="dm-screen">{children}</div>
             <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
+            {hasKey && <AgentSheet worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} />}
           </MotionShell>
           <Toaster lang={worker.lang} />
         </StringsProvider>
@@ -51,3 +53,4 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     </html>
   );
 }
+
