@@ -3,6 +3,7 @@
 import { useReducedMotionConfig, useScroll, useTransform } from "motion/react";
 import * as m from "motion/react-m";
 import { type ReactElement, type ReactNode, useId, useRef } from "react";
+import { useMounted } from "./use-mounted";
 
 // A worker's spoken line running along an SVG path, shown a little at a time as the reader scrolls. The path is
 // drawn for a 400 by 440 box (`d` is in those units) and the box keeps its shape at any width, so the line reads in
@@ -14,7 +15,11 @@ const TEXT_PATH_BOX = { width: 400, height: 440 } as const;
 export function TextPath({ text, d, ends }: { text: string; d: string; ends?: ReactNode }): ReactElement {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotionConfig();
+  // The panel is added only after mount, so the server's HTML shows the line, and only without reduced motion, which is
+  // read after mount so the first client render matches the server's.
+  const mounted = useMounted();
+  const reduced = useReducedMotionConfig();
+  const armed = mounted && !reduced;
   const { scrollYProgress } = useScroll({ target: box, offset: ["start 85%", "end 45%"] });
   const cover = useTransform(scrollYProgress, [0, 1], ["translateY(0%)", "translateY(100%)"]);
   return (
@@ -26,7 +31,7 @@ export function TextPath({ text, d, ends }: { text: string; d: string; ends?: Re
         </text>
       </svg>
       {ends}
-      {!reduce && <m.div className="about-path-cover" style={{ transform: cover }} aria-hidden />}
+      {armed && <m.div className="about-path-cover" style={{ transform: cover }} aria-hidden />}
     </div>
   );
 }
