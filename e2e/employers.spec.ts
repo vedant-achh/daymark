@@ -208,3 +208,21 @@ test("छूटे दिन लिखें opens hand entry with several days 
   await expect(form.getByRole("switch", { name: "कई दिन" })).toHaveAttribute("aria-checked", "true");
   await expect(form.getByRole("button", { name: "काम", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("/employers?add=गुप्ता जी opens the add sheet with the name filled, and drops the param", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/employers?add=" + encodeURIComponent("  गुप्ता जी "));
+  const sheet = page.getByRole("dialog", { name: "ठेकेदार जोड़ें" });
+  await expect(sheet.getByLabel("नाम", { exact: true })).toHaveValue("गुप्ता जी");
+  expect(new URL(page.url()).searchParams.has("add")).toBe(false);
+});
+
+test("/employers?add= with 100 characters fills the first 60, and an empty value opens the sheet blank", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  const long = "ab".repeat(50);
+  await page.goto(`/employers?add=${long}`);
+  const sheet = page.getByRole("dialog", { name: "ठेकेदार जोड़ें" });
+  await expect(sheet.getByLabel("नाम", { exact: true })).toHaveValue(long.slice(0, 60));
+  await page.goto("/employers?add=");
+  await expect(sheet.getByLabel("नाम", { exact: true })).toHaveValue("");
+});

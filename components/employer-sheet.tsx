@@ -3,7 +3,7 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
 import type { Employer, Lang, PackId, Worker } from "@/lib/engine/types";
@@ -22,7 +22,8 @@ const fieldsOf = (employer?: Profile): Fields => ({
 
 // Adds an employer, or changes one: the name, other names, phone and site. Employers are profile data, not the record,
 // so सहेजें saves at once, with no card. Each opening starts from what is saved.
-export function EmployerSheet({ lang, pack, employer }: { lang: Lang; pack: PackId; employer?: Profile }) {
+// `addName` is the name a `?add=` link brought: the sheet opens with it filled, once, and the param leaves the URL.
+export function EmployerSheet({ lang, pack, employer, addName }: { lang: Lang; pack: PackId; employer?: Profile; addName?: string }) {
   const sheet = useSheet(employer ? "employer-edit" : "employer-add");
   const refresh = useRefresh();
   const id = useId();
@@ -32,6 +33,19 @@ export function EmployerSheet({ lang, pack, employer }: { lang: Lang; pack: Pack
   const [saving, setSaving] = useState(false);
   const noun = packs[pack].employerNoun[screenLang(lang)];
   const title = employer ? t(lang, "editEmployer") : t(lang, "addEmployer", { noun });
+
+  const { show } = sheet;
+  const opened = useRef<string>(undefined);
+  useEffect(() => {
+    if (addName === undefined || opened.current === addName) return;
+    opened.current = addName;
+    // Dropped in place, before the sheet pushes its own `?sheet=` entry, so a reload doesn't open it again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("add");
+    window.history.replaceState(null, "", url);
+    setFields({ ...fieldsOf(), name: addName });
+    show(null);
+  }, [addName, show]);
 
   const onOpenChange: Sheet["onOpenChange"] = (open, details) => {
     if (open) {
