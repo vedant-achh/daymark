@@ -14,9 +14,18 @@ export type DocBlock =
   | { kind: "text"; text: string }
   | { kind: "sign"; lines: string[] }; // labelled blanks someone fills by hand
 export type DocPage = { lang: Lang; heading: string; blocks: DocBlock[] };
-export type DocModel = { asOf: string | null; note: string | null; pages: DocPage[]; footer: string; share: string };
+// The chain as it stood when the document was made: the newest entry's hash, how many entries, and when the first and
+// the newest were received (ISO times). Only the full record and the case summary carry it.
+export type Integrity = { head: string; count: number; first: string; last: string };
+export type DocModel = { asOf: string | null; note: string | null; pages: DocPage[]; footer: string; share: string; integrity?: Integrity };
 export type DocDraft = { kind: DocKind; lang: Lang; title: string; coversFrom: string | null; coversTo: string | null;
   lastReceipt: string | null; model: DocModel };
+
+// The chain's head hash, entry count and first and last times, or undefined for a record with no entries yet.
+export function integrityOf(view: RecordView): Integrity | undefined {
+  const [low, high] = view.entries.reduce<[Entry, Entry] | null>((r, e) => (r ? [e.seq < r[0].seq ? e : r[0], e.seq > r[1].seq ? e : r[1]] : [e, e]), null) ?? [];
+  return low && high ? { head: high.hash, count: view.entries.length, first: low.receivedAt, last: high.receivedAt } : undefined;
+}
 
 // The newest entry's receipt code, or null for a record with no entries yet.
 export function receiptOf(view: RecordView): string | null {

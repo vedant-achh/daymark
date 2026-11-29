@@ -1,8 +1,68 @@
 import type { Message } from "../i18n.ts";
 
 // Co-workers (plan 03 Task 10). Every key starts with "cow".
-export const hi = {} satisfies Record<string, Message>;
+export const hi = {
+  cowHeading: "साथ काम करने वाले",
+  cowNoPhone: "नंबर नहीं",
+  cowRemove: "हटाएँ",
+  cowRemoveAsk: "हटाएँ?",
+  cowRemoveYes: "हाँ, हटाएँ",
+  cowRemoveNo: "रहने दें",
+  cowAdd: "साथ काम करने वाला जोड़ें",
+  cowName: "नाम",
+  cowPhone: "फ़ोन (अगर हो)",
+  cowAsk: "पहले उनसे पूछ लें: बोर्ड उन्हें फ़ोन कर सकता है",
+  cowAddButton: "जोड़ें",
+  cowNote: "Daymark इन्हें किसी को नहीं भेजता। ये सिर्फ़ आपकी स्व-घोषणा में छपते हैं।",
+  cowReviewLine: "साथ काम करने वाले: {list}",
+  cowReviewNoPhone: "{name} (नंबर नहीं)",
+  cowTooMany: "एक नियोक्ता के लिए दो ही नाम जोड़ सकते हैं",
+  cowBadName: "यह नाम साफ़ नहीं है",
+  cowBadPhone: "10 अंकों का मोबाइल नंबर लिखिए, या खाली छोड़िए",
+  cowLooksLikeId: "नाम में लंबा नंबर है। सिर्फ़ नाम लिखिए",
+  cowNoEmployer: "यह नाम आपकी सूची में नहीं है",
+} satisfies Record<string, Message>;
 
-export const en: Record<keyof typeof hi, Message> = {};
+export const en: Record<keyof typeof hi, Message> = {
+  cowHeading: "People who worked beside you",
+  cowNoPhone: "No number",
+  cowRemove: "Remove",
+  cowRemoveAsk: "Remove?",
+  cowRemoveYes: "Yes, remove",
+  cowRemoveNo: "Keep",
+  cowAdd: "Add someone who worked beside you",
+  cowName: "Name",
+  cowPhone: "Phone (if you have it)",
+  cowAsk: "Ask them first: the board may phone them.",
+  cowAddButton: "Add",
+  cowNote: "Daymark doesn't send these to anyone. They are only printed in your self declaration.",
+  cowReviewLine: "Worked beside you: {list}",
+  cowReviewNoPhone: "{name} (no number)",
+  cowTooMany: "You can add two names for each employer",
+  cowBadName: "This name isn't clear",
+  cowBadPhone: "Write a 10 digit mobile number, or leave it empty",
+  cowLooksLikeId: "The name holds a long number. Write only the name",
+  cowNoEmployer: "This name isn't in your list",
+};
 
-export const ta: Record<keyof typeof hi, Message> = {};
+export const ta: Record<keyof typeof hi, Message> = {
+  cowHeading: "உடன் வேலை செய்தவர்கள்",
+  cowNoPhone: "எண் இல்லை",
+  cowRemove: "நீக்கு",
+  cowRemoveAsk: "நீக்கலாமா?",
+  cowRemoveYes: "ஆம், நீக்கு",
+  cowRemoveNo: "இருக்கட்டும்",
+  cowAdd: "உடன் வேலை செய்தவரைச் சேர்க்கவும்",
+  cowName: "பெயர்",
+  cowPhone: "தொலைபேசி (இருந்தால்)",
+  cowAsk: "முதலில் அவர்களிடம் கேளுங்கள்: வாரியம் அவர்களை அழைக்கலாம்",
+  cowAddButton: "சேர்",
+  cowNote: "Daymark இவற்றை யாருக்கும் அனுப்பாது. இவை உங்கள் சுய அறிவிப்பில் மட்டுமே அச்சிடப்படும்.",
+  cowReviewLine: "உடன் வேலை செய்தவர்கள்: {list}",
+  cowReviewNoPhone: "{name} (எண் இல்லை)",
+  cowTooMany: "ஒரு முதலாளிக்கு இரண்டு பெயர்கள் மட்டுமே சேர்க்கலாம்",
+  cowBadName: "இந்தப் பெயர் தெளிவாக இல்லை",
+  cowBadPhone: "10 இலக்க மொபைல் எண்ணை எழுதுங்கள், அல்லது காலியாக விடுங்கள்",
+  cowLooksLikeId: "பெயரில் நீண்ட எண் உள்ளது. பெயரை மட்டும் எழுதுங்கள்",
+  cowNoEmployer: "இந்தப் பெயர் உங்கள் பட்டியலில் இல்லை",
+};

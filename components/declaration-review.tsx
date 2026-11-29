@@ -15,7 +15,8 @@ import { AnimatedNumber } from "./ui/animated-number";
 export type DeclarationScreen = {
   lang: Lang; locale: string; speech: string; reviewHash: string; warning: string; checkedWarnings: string[];
   reason: string | null; windowLabel: string; total: number; unit: string;
-  employers: { id: string; name: string; days: number; unit: string; late: string; phone: string | null; noPhone: string; href: string }[];
+  employers: { id: string; name: string; days: number; unit: string; late: string; phone: string | null; noPhone: string; href: string;
+    coworkers: string | null }[];
   began: string; lateSummary: string; late: { seq: number; href: string; label: string }[]; boardCalls: string;
   words: { fix: string; button: string; changed: string; failed: string };
 };
@@ -107,6 +108,7 @@ export function DeclarationReview({ screen, children }: { screen: DeclarationScr
                   <CaretRightIcon className="dm-i dm-i-flip" weight="bold" aria-hidden />
                 </Link>
               )}
+              {employer.coworkers && <span className="dm-tag">{employer.coworkers}</span>}
             </li>
           ))}
         </ul>

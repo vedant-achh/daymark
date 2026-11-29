@@ -17,6 +17,7 @@ import * as hisaab from "./i18n/hisaab.ts";
 import * as off from "./i18n/offline.ts";
 import * as print from "./i18n/print.ts";
 import * as priv from "./i18n/privacy.ts";
+import * as rem from "./i18n/reminders.ts";
 import * as rest from "./i18n/restore.ts";
 import * as set from "./i18n/settings.ts";
 import * as sign from "./i18n/signers.ts";
@@ -475,19 +476,19 @@ const en: Record<CoreKey, Message> = {
 // Every key: Phase 1's above, and each feature file's in lib/i18n, which starts with that file's prefix.
 export type MessageKey = CoreKey | keyof typeof print.hi | keyof typeof pack.hi | keyof typeof sign.hi
   | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi
-  | keyof typeof agent.hi | keyof typeof rest.hi | keyof typeof cow.hi
+  | keyof typeof agent.hi | keyof typeof rest.hi | keyof typeof cow.hi | keyof typeof rem.hi
   | keyof typeof help.hi | keyof typeof caseF.hi | keyof typeof hisaab.hi | keyof typeof csv.hi | keyof typeof set.hi
   | keyof typeof start.hi | keyof typeof about.hi | keyof typeof off.hi | keyof typeof st.hi;
 
 // Each screen language's whole table: Phase 1's strings, then every feature file's. Tamil has one only once
 // core-ta.ts holds Phase 1's strings in Tamil (plan 03 Task 5).
 const tables = {
-  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi, ...agent.hi, ...rest.hi, ...cow.hi,
+  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi, ...agent.hi, ...rest.hi, ...cow.hi, ...rem.hi,
     ...help.hi, ...caseF.hi, ...hisaab.hi, ...csv.hi, ...set.hi, ...start.hi, ...about.hi, ...off.hi, ...st.hi },
-  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en, ...agent.en, ...rest.en, ...cow.en,
+  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en, ...agent.en, ...rest.en, ...cow.en, ...rem.en,
     ...help.en, ...caseF.en, ...hisaab.en, ...csv.en, ...set.en, ...start.en, ...about.en, ...off.en, ...st.en },
   ta: coreTa === null ? null
-    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta, ...agent.ta, ...rest.ta, ...cow.ta,
+    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta, ...agent.ta, ...rest.ta, ...cow.ta, ...rem.ta,
       ...help.ta, ...caseF.ta, ...hisaab.ta, ...csv.ta, ...set.ta, ...start.ta, ...about.ta, ...off.ta, ...st.ta },
 };
 

@@ -15,6 +15,10 @@ export const hi = {
   helpHoursDay: "रोज़ सुबह 9 से शाम 6 बजे तक",
   helpHoursAllDay: "दिन रात, 24 घंटे",
   helpOpenSite: "साइट खोलें",
+  helpSphereAsk: "यह काम किसके लिए था?",
+  helpSphereCentral: "केंद्र का: रेलवे, खान, बंदरगाह, केंद्र की कंपनी या उनका ठेकेदार",
+  helpSphereState: "राज्य का, या इनमें से कोई नहीं",
+  helpSphereShown: "आपके जवाब के हिसाब से पहले ये नंबर हैं।",
 } satisfies Record<string, Message>;
 
 export const en: Record<keyof typeof hi, Message> = {
@@ -31,6 +35,10 @@ export const en: Record<keyof typeof hi, Message> = {
   helpHoursDay: "Every day, 9am to 6pm",
   helpHoursAllDay: "24 hours, every day",
   helpOpenSite: "Open the site",
+  helpSphereAsk: "Who was the work for?",
+  helpSphereCentral: "A central body: railways, mines, ports, a central company or their contractor",
+  helpSphereState: "A state body, or none of these",
+  helpSphereShown: "These numbers come first for your answer.",
 };
 
 // Claude's draft until the Tamil check.
@@ -48,4 +56,8 @@ export const ta: Record<keyof typeof hi, Message> = {
   helpHoursDay: "தினமும் காலை 9 முதல் மாலை 6 வரை",
   helpHoursAllDay: "24 மணி நேரமும்",
   helpOpenSite: "தளத்தைத் திறக்கவும்",
+  helpSphereAsk: "இந்த வேலை யாருக்காக?",
+  helpSphereCentral: "மத்திய அமைப்பு: ரயில்வே, சுரங்கம், துறைமுகம், மத்திய நிறுவனம் அல்லது அவற்றின் ஒப்பந்ததாரர்",
+  helpSphereState: "மாநில அமைப்பு, அல்லது இவற்றில் எதுவும் இல்லை",
+  helpSphereShown: "உங்கள் பதிலுக்கு ஏற்ப இந்த எண்கள் முதலில் உள்ளன.",
 };

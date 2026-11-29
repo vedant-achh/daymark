@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import type { ReactElement } from "react";
 import { BoardPack, type PackRowDto, type PackScreen } from "@/components/board-pack";
 import { BackButton } from "@/components/navigation";
+import { TrustLine } from "@/components/trust-line";
 import { getDb } from "@/lib/db/client";
 import { fieldText, PERM_FIELDS } from "@/lib/engine/board-pack";
 import { BOARD_NEED } from "@/lib/engine/projections";
@@ -95,6 +96,7 @@ export default async function BoardPackPage(): Promise<ReactElement> {
       </header>
       <main className="dm-home">
         <BoardPack screen={screen} />
+        <TrustLine lang={lang} line="packStays" />
       </main>
     </>
   );

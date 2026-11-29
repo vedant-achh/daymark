@@ -1,7 +1,7 @@
 import { helpFor } from "../help.ts";
 import { t } from "../i18n.ts";
 import { todayIST } from "./dates.ts";
-import { type DocBlock, type DocDraft, receiptOf } from "./document.ts";
+import { type DocBlock, type DocDraft, integrityOf, receiptOf } from "./document.ts";
 import { receiptCode } from "./hash.ts";
 import { LOCALE } from "./languages.ts";
 import { rupees } from "./money.ts";
@@ -96,6 +96,6 @@ export function caseSummary(view: RecordView, employerId: string, worker: Pick<W
   return {
     kind: "case", lang, title, coversFrom: from, coversTo: to, lastReceipt: receipt,
     model: { asOf: t(lang, "caseAsOf", { date: dayLabel(todayIST(now), lang) }), note: null,
-      pages: [{ lang, heading: title, blocks }], footer: t(lang, "printFooter"), share },
+      pages: [{ lang, heading: title, blocks }], footer: t(lang, "printFooter"), share, integrity: integrityOf(view) },
   };
 }

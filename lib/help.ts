@@ -48,10 +48,18 @@ export const HELP: readonly HelpRow[] = [
 
 const ownsState = (row: HelpRow, state: string): boolean => row.states !== "all" && row.states.includes(state);
 
+// Work for railways, mines, ports, a central company or their contractor is in the central sphere, and SAMADHAN is the
+// central number (domain-rules.md section 8 and line 261). A row that belongs to one state is a state body's. The rest
+// serve both.
+export type Sphere = "central" | "state";
+export const sphereOf = (row: HelpRow): Sphere | null => (row.id === "samadhan" ? "central" : row.states !== "all" ? "state" : null);
+
 // The state's rows that apply, then the national ones. With a topic, the rows for it come first, and the rest follow, so
-// Tele-MANAS and every other number stay one scroll away. A state with no row in section 8 gets the national rows only.
-export function helpFor(state: string, topic: HelpTopic | null): HelpRow[] {
-  const rank = (row: HelpRow): number => (topic !== null && row.topics.includes(topic) ? 0 : 2) + (ownsState(row, state) ? 0 : 1);
+// Tele-MANAS and every other number stay one scroll away. With a sphere, that sphere's own rows go before all of them.
+// A state with no row in section 8 gets the national rows only.
+export function helpFor(state: string, topic: HelpTopic | null, sphere: Sphere | null = null): HelpRow[] {
+  const rank = (row: HelpRow): number => (topic !== null && row.topics.includes(topic) ? 0 : 2) + (ownsState(row, state) ? 0 : 1)
+    - (sphere !== null && sphereOf(row) === sphere ? 4 : 0);
   return HELP.filter((row) => row.states === "all" || ownsState(row, state))
     .map((row, index) => ({ row, index }))
     .sort((a, b) => rank(a.row) - rank(b.row) || a.index - b.index)

@@ -11,6 +11,8 @@ import { Monogram } from "@/components/employer-chip";
 import { HandEntryButton } from "@/components/employer-sheet";
 import { Count } from "@/components/figures";
 import { BackButton } from "@/components/navigation";
+import { RenewalReminder } from "@/components/reminder-button";
+import { TrustLine } from "@/components/trust-line";
 import { getDb } from "@/lib/db/client";
 import { countsPlatformDays } from "@/lib/engine/board";
 import { addDays, daysBetween, fyOf, todayIST } from "@/lib/engine/dates";
@@ -142,6 +144,9 @@ export default async function Board(): Promise<ReactElement> {
   const [record, answers] = await Promise.all([readRecord(db, worker.id), readAnswers(db, worker.id)]);
   const today = todayIST(new Date());
   const boardPack = !countsPlatformDays(pack) && boardPackFor(worker.state) !== null;
+  // The renewal date is the worker's own answer. Nothing sources a board's validity period yet (B11), so there is no
+  // date to show until the worker's answers hold one.
+  const renewal = /^\d{4}-\d{2}-\d{2}$/.test(answers.renewalDate ?? "") ? answers.renewalDate : null;
   return (
     <>
       <header className="dm-row-h">
@@ -161,6 +166,8 @@ export default async function Board(): Promise<ReactElement> {
             icon={<CalendarPlusIcon className="dm-i" weight="bold" aria-hidden />}
             employers={record.employers.map((e) => ({ id: e.id, name: e.name }))} preset={{ range: true }} />
         </div>
+        {boardPack && <TrustLine lang={lang} line="packStays" />}
+        {renewal && <RenewalReminder lang={lang} date={renewal} />}
       </main>
     </>
   );

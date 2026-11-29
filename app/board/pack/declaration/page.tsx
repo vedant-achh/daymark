@@ -33,6 +33,10 @@ export default async function DeclarationPage(): Promise<ReactElement> {
     employers: review.employers.map((e) => ({
       id: e.id, name: e.name, days: e.days, unit: t(lang, "declDayUnit", { count: e.days }),
       late: t(lang, "declLateDays", { count: e.lateDays }), phone: e.phone, noPhone: t(lang, "declNoPhone"), href: `/employer/${e.id}`,
+      // The middle six digits stay hidden on screen. The document carries the whole number.
+      coworkers: e.coworkers.length === 0 ? null : t(lang, "cowReviewLine", {
+        list: e.coworkers.map((c) => (c.phone ? `${c.name} ${c.phone.slice(0, 2)}xxxxxx${c.phone.slice(-2)}` : t(lang, "cowReviewNoPhone", { name: c.name }))).join(", "),
+      }),
     })),
     began: t(lang, "declBegan", {
       month: new Intl.DateTimeFormat(LOCALE[shown], { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${review.recordBegan}T00:00:00Z`)),
