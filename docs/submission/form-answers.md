@@ -60,7 +60,7 @@ Informal workers have the least paperwork and the most to lose from a missing da
 
 Scale, stated as plan and not as result: the engine is one codebase, and each state and each kind of work is a pack of data. Construction and gig packs both work end to end today. Exact board packs come state by state, starting with Bihar, Maharashtra and Karnataka. Bihar's construction board tendered worker help centres in 12 cities in July 2026, each to draft wage complaints, which is the kind of helper Daymark's record can feed. The same agent can take WhatsApp and a phone line later, and helpers such as unions and NGOs can reach many workers at once. At the usage we assume, one active worker costs about ₹284 a month in ElevenLabs and Anthropic fees, with hosting not counted (prices checked 27 Nov 2026).
 
-What is not done: a feature phone cannot use it yet, a pay check against the notified minimum wage waits for a verified official order, and 20 of the 23 languages still need a native speaker's review. The deck lists every pain point we audited, 19 covered, 12 partly and 2 gaps, with the gaps named.
+What is not done: a feature phone cannot use it yet, a pay check against the notified minimum wage waits for a verified official order, and 20 of the 23 languages still need a native speaker's review. The deck lists every pain point we audited, 20 covered, 11 partly and 2 gaps, with the gaps named.
 
 ## Tech stack
 
