@@ -44,7 +44,7 @@ export default async function Home(): Promise<ReactElement> {
     <>
       <TopBar worker={worker} />
       <main className="dm-home">
-        {worker.demo && <DemoBanner lang={lang} other={worker.slug === "ramesh" ? "selvi" : "ramesh"} />}
+        {worker.demo && <DemoBanner lang={lang} pack={worker.pack} />}
         <WaitingBanner count={record.openCards.length} cardId={record.openCards[0]?.id}
           worker={{ lang, pack: worker.pack }} employers={record.employers} />
         <section className="dm-stack">
