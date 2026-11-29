@@ -70,7 +70,16 @@ export const ownWorker = cache(async (db: Db): Promise<Worker | null> => {
   return worker && worker.slug === null ? worker : null;
 });
 
-type Writer = { ok: true; worker: Worker; body: Record<string, unknown> }
+// Drops expired visitors, then says whether there is room for one more. Every route that makes a visitor's worker asks
+// this first, so a first run's worker counts against the cap the way a copy does.
+export async function roomForVisitor(db: Db, now: Date): Promise<boolean> {
+  const live = process.env.VERCEL === "1";
+  const hooks = process.env.ELEVENLABS_API_KEY ? { deleteConversations } : undefined;
+  await expireVisitors(db, now, { live, hooks });
+  return (await makeRoom(db, now, { live, hooks })).ok;
+}
+
+type Writer ={ ok: true; worker: Worker; body: Record<string, unknown> }
   | { ok: false; status: 401; reason: "session" } | { ok: false; status: 503; reason: "copies_full" };
 
 // The worker a write is for, and the body to use. A cookie that is present but bad, or names no worker, is a 401 and is
@@ -87,10 +96,7 @@ export async function writer(db: Db, body: Record<string, unknown>, { now }: { n
   }
   if (signed && signed.slug === null) return { ok: true, worker: signed, body };
 
-  const live = process.env.VERCEL === "1";
-  const hooks = process.env.ELEVENLABS_API_KEY ? { deleteConversations } : undefined;
-  await expireVisitors(db, now, { live, hooks });
-  if (!(await makeRoom(db, now, { live, hooks })).ok) return { ok: false, status: 503, reason: "copies_full" };
+  if (!(await roomForVisitor(db, now))) return { ok: false, status: 503, reason: "copies_full" };
   const shared = signed ?? await getWorker(db, "ramesh");
   if (!shared) throw new Error("writer: the ramesh demo worker is missing");
   const { workerId, idMap } = await copyDemo(db, shared.id, { now });

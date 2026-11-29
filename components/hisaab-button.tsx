@@ -1,12 +1,15 @@
 "use client";
 
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/ssr/ShareNetwork";
+import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import Link from "next/link";
 import { type ReactElement, useState } from "react";
+import { SlowWait, useAbort } from "@/components/slow-wait";
 import { toast } from "@/components/ui/toast";
 import { waLink } from "@/lib/engine/hisaab";
 import type { Lang } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
+import { useOnline } from "@/lib/use-outbox";
 
 type Made = { id: string; share: string };
 
@@ -17,6 +20,9 @@ export function HisaabButton({ employerId, lang }: { employerId: string; lang: L
   const [made, setMade] = useState<Made | null>(null);
   const [busy, setBusy] = useState(false);
   const [empty, setEmpty] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const online = useOnline();
+  const abort = useAbort();
 
   const share = async (text: string): Promise<void> => {
     if (typeof navigator.share !== "function") {
@@ -38,10 +44,12 @@ export function HisaabButton({ employerId, lang }: { employerId: string; lang: L
       await share(made.share);
       return;
     }
+    if (!online) return;
     setBusy(true);
     setEmpty(false);
+    setProblem(null);
     const response = await fetch("/api/hisaab", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ employerId }),
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ employerId }), signal: abort.start(),
     }).catch(() => null);
     const data: { id?: string; share?: string; reason?: string } = response ? await response.json().catch(() => ({})) : {};
     setBusy(false);
@@ -51,17 +59,29 @@ export function HisaabButton({ employerId, lang }: { employerId: string; lang: L
     } else if (data.reason === "no_days") {
       setEmpty(true);
     } else {
-      toast.add({ title: t(lang, data.reason === "too_many_documents" ? "docsFull" : "hisaabFailed"), type: "error" });
+      setProblem(t(lang, data.reason === "too_many_documents" ? "docsFull" : "hisaabFailed"));
     }
   };
 
   return (
     <>
-      <button type="button" className="dm-btn dm-btn-secondary dm-press" aria-disabled={busy} aria-busy={busy}
+      <button type="button" className="dm-btn dm-btn-secondary dm-press" aria-disabled={busy || !online} aria-busy={busy}
         onClick={() => void send()}>
         <ShareNetworkIcon className="dm-i" weight="bold" aria-hidden />
         {t(lang, "hisaabSend")}
       </button>
+      <SlowWait active={busy} lang={lang} onCancel={abort.cancel} />
+      <div role="alert">
+        {problem !== null && (
+          <>
+            <p className="dm-problem"><WarningCircleIcon className="dm-i shrink-0" weight="fill" aria-hidden />{problem}</p>
+            <button type="button" className="dm-btn dm-btn-secondary dm-press dm-self-start" onClick={() => void send()}>
+              {t(lang, "tryAgain")}
+            </button>
+          </>
+        )}
+      </div>
+      {!online && <p className="dm-tag" role="status">{t(lang, "offSaveWaits")}</p>}
       {made && (
         <Link href={`/documents/${made.id}`} className="dm-btn dm-btn-quiet dm-press">{t(lang, "hisaabView")}</Link>
       )}

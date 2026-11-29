@@ -163,7 +163,7 @@ export function EntrySheet({ worker, employers, open, children }: {
       const [first] = response.data.problems ?? [];
       setProblem(first ? problemLine(lang, first.code) : t(lang, "notMade"));
     } else {
-      setProblem(t(lang, "notMade"));
+      setProblem(t(lang, response?.status === 503 ? "demoFull" : "notMade"));
     }
   };
 

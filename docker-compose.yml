@@ -17,7 +17,7 @@ services:
     # There's no published image. Compose builds the app from this checkout on first start.
     build: .
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       DATABASE_URL: postgres://daymark:daymark@db:5432/daymark
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}

@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db/client";
 import { readJsonObject, sameOrigin } from "@/lib/http";
 import { makeDeclaration } from "@/lib/record/declaration";
-import { currentWorker } from "@/lib/session";
+import { writer } from "@/lib/session";
 
 const HASH = /^[0-9a-f]{64}$/;
 
@@ -16,8 +16,11 @@ export async function POST(request: Request) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }
   const db = await getDb();
-  const worker = await currentWorker(db);
-  const made = await makeDeclaration(db, worker.id, { reviewHash, how: "tap", warning, mode: "tap" }, { now: new Date(), lang: worker.lang });
+  const now = new Date();
+  const own = await writer(db, {}, { now }); // a demo visitor declares on their own copy, so the review hash may no longer match
+  if (!own.ok) return Response.json({ reason: own.reason }, { status: own.status });
+  const { worker } = own;
+  const made = await makeDeclaration(db, worker.id, { reviewHash, how: "tap", warning, mode: "tap" }, { now, lang: worker.lang });
   if (made.ok) return Response.json({ id: made.id });
   return Response.json({ reason: made.reason }, { status: made.reason === "changed" ? 409 : 422 });
 }

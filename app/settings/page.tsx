@@ -54,6 +54,7 @@ export default async function SettingsPage(): Promise<ReactElement> {
             profile: t(lang, "setProfile"), profileNote: t(lang, "setProfileNote"), profileNoPack: t(lang, "setProfileNoPack"),
             name: t(lang, "setName"), dob: t(lang, "setDob"), save: t(lang, "save"), saving: t(lang, "saving"),
             saved: t(lang, "setSavedLine"), failed: t(lang, "notSent"),
+            tryAgain: t(lang, "tryAgain"), offSaveWaits: t(lang, "offSaveWaits"),
             problems: { setProblemBad: t(lang, "setProblemBad"), setProblemNumber: t(lang, "setProblemNumber"),
               setProblemAge: t(lang, "setProblemAge"), setProblemNoPack: t(lang, "setProblemNoPack") },
             fields: { fatherName: t(lang, "packField_fatherName"), post: t(lang, "packField_post"),

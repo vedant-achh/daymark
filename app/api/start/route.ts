@@ -7,7 +7,7 @@ import { languageOf } from "@/lib/engine/languages";
 import { readJsonObject, sameOrigin } from "@/lib/http";
 import { noticeConfig, noticeShown } from "@/lib/privacy-notice";
 import { setConsent } from "@/lib/record/privacy";
-import { sessionWorker, WORKER_COOKIE, workerCookie } from "@/lib/session";
+import { roomForVisitor, sessionWorker, WORKER_COOKIE, workerCookie } from "@/lib/session";
 
 // New workers a day, app-wide, on this copy.
 const DAILY_LIMIT = 500;
@@ -33,6 +33,7 @@ export async function POST(request: Request) {
   const existing = await sessionWorker(db);
   if (existing && !existing.demo) return Response.json({ reason: "has_record" }, { status: 409 });
   const now = new Date();
+  if (!(await roomForVisitor(db, now))) return Response.json({ reason: "copies_full" }, { status: 503 });
   // ponytail: two requests can both pass this count, so the day can end a few over 500. A lock if that ever matters.
   const [today] = await db.select({ n: count() }).from(workers)
     .where(and(isNull(workers.slug), gte(workers.createdAt, new Date(`${todayIST(now)}T00:00:00+05:30`))));
