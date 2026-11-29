@@ -51,7 +51,8 @@ export async function POST(request: Request) {
     const startProcedureIds = (await procedureIds(wanted)).slice(0, MAX_NAMES);
     const minted = await mint(mode as Mode, agent);
     await recordUse(db, { workerId: worker.id, device, kind: mode as Mode, conversationId: minted.conversationId, at: now });
-    jar.set({ name: DEVICE_COOKIE, value: device, httpOnly: true, sameSite: "lax", path: "/", maxAge: 30 * 24 * 60 * 60 });
+    jar.set({ name: DEVICE_COOKIE, value: device, httpOnly: true, sameSite: "lax", path: "/", maxAge: 30 * 24 * 60 * 60,
+      secure: process.env.NODE_ENV === "production" });
     const context = contextLine(await readRecord(db, worker.id), "home", now, worker.lang);
     return Response.json({ mode, ...minted, context, startProcedureIds }, { headers: NO_STORE });
   } catch (err) {
