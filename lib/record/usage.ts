@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
-import { CONVERSATION_FRESH_MS } from "../agent/config.ts";
+import { CONVERSATION_FRESH_MS, LIMITS, TTS_CHARS_PER_DAY } from "../agent/config.ts";
 import type { Db } from "../db/client.ts";
 import { agentUsage } from "../db/schema.ts";
 import { todayIST } from "../engine/dates.ts";
@@ -12,17 +12,24 @@ export async function recordUse(db: Db,
   await db.insert(agentUsage).values(u);
 }
 
-// One row per read-back the app speaks through ElevenLabs, with its characters.
-export async function recordSpeech(db: Db, s: { workerId: string; device: string; chars: number; at: Date }): Promise<void> {
-  await db.insert(agentUsage).values({ ...s, kind: "speech" });
-}
-
-// The characters spoken since midnight IST, across the app.
-export async function speechCharsToday(db: Db, now: Date): Promise<number> {
-  const start = new Date(`${todayIST(now)}T00:00:00+05:30`);
-  const [row] = await db.select({ n: sql<number>`coalesce(sum(${agentUsage.chars}), 0)::int` }).from(agentUsage)
-    .where(and(eq(agentUsage.kind, "speech"), gte(agentUsage.at, start)));
-  return row?.n ?? 0;
+// Takes one read-back's characters from today's caps and records them, or says which cap it would pass. The caps are
+// per device and across the app, since midnight IST. The check and the insert run in one transaction under one advisory
+// lock, so requests that arrive together can't all pass the check and overshoot.
+export async function reserveSpeech(db: Db, s: { workerId: string; device: string; chars: number; now: Date }):
+  Promise<"ok" | "device_limit" | "app_limit"> {
+  const start = new Date(`${todayIST(s.now)}T00:00:00+05:30`);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('agent_usage_speech'))`);
+    const used = async (device?: string) => {
+      const [row] = await tx.select({ n: sql<number>`coalesce(sum(${agentUsage.chars}), 0)::int` }).from(agentUsage).where(and(
+        eq(agentUsage.kind, "speech"), gte(agentUsage.at, start), device === undefined ? undefined : eq(agentUsage.device, device)));
+      return row?.n ?? 0;
+    };
+    if ((await used(s.device)) + s.chars > LIMITS.speechCharsPerDevice) return "device_limit";
+    if ((await used()) + s.chars > TTS_CHARS_PER_DAY) return "app_limit";
+    await tx.insert(agentUsage).values({ workerId: s.workerId, device: s.device, kind: "speech", chars: s.chars, at: s.now });
+    return "ok";
+  });
 }
 
 // Whether this worker minted that conversation in the last 30 minutes.
