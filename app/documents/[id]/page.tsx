@@ -1,0 +1,42 @@
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { DocActions } from "@/components/doc-actions";
+import { DocView } from "@/components/doc-view";
+import { getDb } from "@/lib/db/client";
+import { t } from "@/lib/i18n";
+import { getDocument } from "@/lib/record/documents";
+import { currentWorker } from "@/lib/session";
+import "./document.css";
+
+// A saved document at A4. It reads the stored model and nothing else, so it never changes after it's made. A missing
+// id and another worker's id both answer 404.
+export default async function DocumentPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ print?: string | string[] }>;
+}) {
+  await connection();
+  const { id } = await params;
+  const { print } = await searchParams;
+  const db = await getDb();
+  const worker = await currentWorker(db);
+  const doc = await getDocument(db, worker.id, id);
+  if (!doc) notFound();
+  const { lang } = worker;
+  return (
+    <>
+      <header className="dm-between dm-doc-bar">
+        <Link href="/" className="dm-btn dm-btn-quiet dm-press">
+          <ArrowLeftIcon className="dm-i dm-i-flip" weight="bold" aria-hidden />
+          {t(lang, "back")}
+        </Link>
+      </header>
+      <main>
+        <DocView model={doc.model} lastReceipt={doc.lastReceipt} />
+        <DocActions title={doc.title} text={doc.model.share} autoPrint={print === "1"}
+          labels={{ save: t(lang, "printSave"), send: t(lang, "printSend"), hint: t(lang, "printSaveHint"),
+            copied: t(lang, "printCopied"), failed: t(lang, "notSent") }} />
+      </main>
+    </>
+  );
+}

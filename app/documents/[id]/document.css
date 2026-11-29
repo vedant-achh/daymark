@@ -1,0 +1,58 @@
+/* A saved document at A4. On a phone it reads as one page, as wide as the screen; printed, the browser lays it on A4. */
+@page { size: A4; margin: 14mm; }
+
+/* A preview has no dock (§6.4). */
+body:has(.dm-doc) .dm-dockbar { display: none; }
+body:has(.dm-doc) .dm-screen { padding-block-end: max(var(--space-6), env(safe-area-inset-bottom)); }
+
+.dm-doc-bar { min-block-size: var(--target-min); }
+
+/* The preview slides up into place. Only transform and opacity move, and under reduced motion only opacity does. */
+.dm-doc-pages { display: flex; flex-direction: column; gap: var(--space-4); max-inline-size: 210mm;
+  transition: transform 260ms var(--ease-drawer), opacity 200ms var(--ease-out); }
+@starting-style { .dm-doc-pages { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .dm-doc-pages { transition: opacity 150ms var(--ease-out); }
+  @starting-style { .dm-doc-pages { transform: none; opacity: 0; } }
+}
+
+.dm-doc { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); background: var(--surface);
+  color: var(--ink); border: 1px solid var(--hairline); border-radius: var(--radius-s); break-after: page; }
+.dm-doc:last-child { break-after: auto; }
+.dm-doc-title { font-size: 26px; line-height: 36px; font-weight: 600; }
+.dm-doc-note, .dm-doc-text { font-size: 15px; line-height: 24px; }
+.dm-doc-text { font-weight: 600; }
+
+.dm-doc-fields { display: flex; flex-direction: column; gap: var(--space-2); }
+.dm-doc-field { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
+.dm-doc-field dt { color: var(--ink-2); font-size: 15px; line-height: 24px; min-inline-size: 9em; }
+.dm-doc-field dd { font-size: 18px; line-height: 28px; font-weight: 600; margin: 0; }
+.dm-doc-field .dm-doc-tag { font-size: 14px; line-height: 21px; font-weight: 400; color: var(--ink-2); }
+
+.dm-doc-table { inline-size: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.dm-doc-table th { text-align: start; font-weight: 600; color: var(--ink-2); padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  border-block-end: 1px solid var(--ink-3); }
+.dm-doc-table td { padding: var(--space-2) var(--space-1) var(--space-2) 0; border-block-end: 1px solid var(--hairline); vertical-align: top;
+  font-variant-numeric: tabular-nums; }
+.dm-doc-table thead { display: table-header-group; }
+.dm-doc-table tr { break-inside: avoid; }
+
+.dm-doc-sign p { border-block-end: 1px solid var(--ink-3); padding-block-start: var(--space-8); font-size: 14px; color: var(--ink-2); }
+.dm-doc-receipt { font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dm-doc-footer { font-size: 14px; line-height: 22px; color: var(--ink-2); }
+
+/* Save and Send, 8px apart, with the Save as PDF line under the first. */
+.dm-doc-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-4); max-inline-size: 210mm; }
+.dm-doc-action { display: flex; flex-direction: column; gap: var(--space-2); }
+.dm-doc-actions .dm-btn { inline-size: 100%; gap: var(--space-2); }
+
+@media print {
+  /* The page prints on white with no frame. The top bar, banner, buttons and dock stay on the screen. */
+  .dm-doc-bar, .dm-banner, .dm-doc-actions, .dm-dockbar { display: none; }
+  html, body { background: #fff; }
+  .dm-screen { max-inline-size: none; padding: 0; }
+  .dm-doc-pages { max-inline-size: none; gap: 0; transition: none; transform: none; opacity: 1; }
+  .dm-doc { padding: 0; border: 0; border-radius: 0; background: #fff; color: #000; }
+  .dm-doc-note, .dm-doc-field dt, .dm-doc-field .dm-doc-tag, .dm-doc-table th, .dm-doc-footer, .dm-doc-sign p { color: #333; }
+  .dm-doc-table { font-size: 11pt; }
+}
