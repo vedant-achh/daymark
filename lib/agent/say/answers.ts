@@ -135,14 +135,15 @@ export function findEntries(view: RecordView, f: EntryFilter): InEffect[] {
   }).sort(byNewest).slice(0, MOST_ROWS);
 }
 
-// An entry in the fields prepare_fix takes, in rupees, so a fix can restate the whole entry. Record text (a note, a
-// person) rides only in its own field.
+// An entry in the fields prepare_fix takes, so a fix can restate the whole entry. Amounts are in rupees under `_rupees`
+// keys, the names the item takes. Record text (a note, a person) rides only in its own field.
 export function entryFields(x: InEffect): Record<string, unknown> {
   const { body } = x;
   const rupee = (paise: number | undefined) => (paise === undefined ? undefined : paise / 100);
   return { seq: x.seq, kind: body.kind, employer_id: body.employerId, date: body.date, note: body.note,
-    ...(body.kind === "work" ? { part: body.part, hours: body.hours, rate: rupee(body.ratePaise), overtime: rupee(body.overtimePaise),
-      person: body.person } : body.kind === "platform_day" ? { earned: rupee(body.earnedPaise) } : { amount: rupee(body.amountPaise) }) };
+    ...(body.kind === "work" ? { part: body.part, hours: body.hours, rate_rupees: rupee(body.ratePaise),
+      overtime_rupees: rupee(body.overtimePaise), person: body.person }
+      : body.kind === "platform_day" ? { earned_rupees: rupee(body.earnedPaise) } : { amount_rupees: rupee(body.amountPaise) }) };
 }
 
 // The entries card: up to 10 rows, newest first, each with its receipt. Rows name the employer when `employers` is given.

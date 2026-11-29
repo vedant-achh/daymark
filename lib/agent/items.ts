@@ -2,12 +2,13 @@ import { isPlainObject } from "../engine/validate.ts";
 import type { ItemInput } from "../engine/validate.ts";
 import { ITEMS_PER_CALL } from "./config.ts";
 
-// One tool item in Phase 1's shape: employer_id becomes { id } and new_employer { newName }, and every other field goes
-// through as it is, so validate can check it or refuse it.
+// One tool item in Phase 1's shape: employer_id becomes { id }, new_employer { newName }, and an amount named `x_rupees`
+// becomes `x`, and every other field goes through as it is, so validate can check it or refuse it.
 export function itemOf(item: unknown): unknown {
   if (!isPlainObject(item)) return item;
   const { employer_id, new_employer, ...rest } = item;
-  return { ...rest, employer: { ...(employer_id === undefined ? {} : { id: employer_id }),
+  const plain = Object.fromEntries(Object.entries(rest).map(([key, value]) => [key.replace(/_rupees$/, ""), value]));
+  return { ...plain, employer: { ...(employer_id === undefined ? {} : { id: employer_id }),
     ...(new_employer === undefined ? {} : { newName: new_employer }) } };
 }
 
