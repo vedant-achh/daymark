@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daymark pitch deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..125,100..800&family=Anek+Latin:wdth,wght@75..125,100..800&display=block">
+<style>
+  /* One 16:9 page per slide. Colours are the app's tokens from app/globals.css (light, with the dark set on the opening and closing slides). */
+  @page { size: 1920px 1080px; margin: 0; }
+
+  :root {
+    --canvas: #f7f9fc; --surface: #fdfeff; --sunken: #edf0f4; --hairline: #dce0e5;
+    --ink: #121926; --ink-2: #484e5a; --ink-3: #6b717c;
+    --signal: #2f59df; --on-signal: #fafcfe; --signal-soft: #e5efff;
+    --paid: #00736a; --paid-soft: #dff6f2; --gap: #c22826; --gap-soft: #ffeae7;
+    --tint-2-bg: #f6e6cb; --tint-2-fg: #654500;
+  }
+  .dark {
+    --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #30363f;
+    --ink: #f1f4f7; --ink-2: #acb1bc; --ink-3: #8f95a0;
+    --signal: #729afb; --on-signal: #090f1d; --signal-soft: #222d47;
+    --paid: #5cd5c7; --paid-soft: #122f2b; --gap: #ed756a; --gap-soft: #3f221f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Anek Latin", "Anek Devanagari", system-ui, sans-serif; background: #c9ced6; color: #121926; line-height: 1.4; }
+  [lang="hi"] { font-family: "Anek Devanagari", "Anek Latin", system-ui, sans-serif; }
+
+  .slide {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--canvas); color: var(--ink);
+    padding: 72px 140px 110px; display: flex; flex-direction: column; gap: 30px;
+    break-after: page; page-break-after: always;
+  }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  @media screen { body { padding: 40px 0; } .slide { margin: 0 auto 40px; box-shadow: 0 16px 40px -8px rgb(18 25 38 / .3); } }
+  @media print { body { background: none; } }
+
+  .kicker { font-size: 26px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--signal); display: flex; gap: 22px; }
+  .kicker b { color: var(--ink-3); font-weight: 600; }
+  h1 { font-size: 62px; line-height: 1.08; font-weight: 600; font-stretch: 90%; letter-spacing: -.01em; max-width: 1500px; text-wrap: balance; }
+  h1 em { font-style: normal; color: var(--signal); }
+  h3 { font-size: 36px; line-height: 1.2; font-weight: 600; }
+  p { font-size: 29px; line-height: 1.42; color: var(--ink-2); }
+  p + p { margin-top: 14px; }
+  p b, li b { color: var(--ink); font-weight: 600; }
+  .small { font-size: 26px; }
+  .hi { color: var(--ink); }
+  .gloss { display: block; font-size: 22px; color: var(--ink-3); }
+  .label { font-size: 22px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 18px; color: var(--ink-3); }
+
+  .foot { position: absolute; left: 140px; right: 140px; bottom: 44px; display: flex; justify-content: space-between; gap: 40px; font-size: 21px; color: var(--ink-3); border-top: 1px solid var(--hairline); padding-top: 16px; }
+  .foot .pg { font-variant-numeric: tabular-nums; }
+
+  /* Pain on the left, the answer on the right */
+  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 600px 1fr; gap: 90px; }
+  .pain { border-inline-start: 6px solid var(--gap); padding: 6px 0 6px 34px; display: flex; flex-direction: column; gap: 22px; }
+  .pain .label { color: var(--gap); margin: 0; }
+  .pain p { color: var(--ink); font-size: 32px; }
+  .pain .ref { font-size: 22px; color: var(--ink-3); margin-top: auto; }
+  .answer { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+  .answer .label { color: var(--paid); margin: 0; }
+
+  ul.list { list-style: none; display: flex; flex-direction: column; gap: 22px; }
+  ul.list li { position: relative; padding-left: 38px; font-size: 28px; line-height: 1.4; color: var(--ink-2); }
+  ul.list li::before { content: ""; position: absolute; left: 0; top: .62em; width: 14px; height: 14px; border-radius: 4px; background: var(--signal); }
+  ul.list.paid li::before { background: var(--paid); }
+
+  .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: 28px; padding: 24px 30px; }
+  .card.signal { background: var(--signal-soft); border-color: transparent; }
+  .card.paid { background: var(--paid-soft); border-color: transparent; }
+  .card h3 { margin-bottom: 6px; font-size: 32px; }
+  .card p { font-size: 26px; line-height: 1.38; }
+
+  .row { display: flex; gap: 32px; } .row > * { flex: 1; min-width: 0; }
+  .figure { font-size: 104px; font-weight: 700; font-stretch: 78%; line-height: 1; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+  .fact { border-top: 4px solid var(--ink); padding-top: 26px; display: flex; flex-direction: column; gap: 18px; }
+  .fact.gap { border-top-color: var(--gap); } .fact.paid { border-top-color: var(--paid); }
+  .fact p { color: var(--ink); font-size: 29px; }
+  .fact .by { font-size: 22px; color: var(--ink-3); }
+
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .step { background: var(--surface); border: 1px solid var(--hairline); border-radius: 28px; padding: 30px 30px 34px; display: flex; flex-direction: column; gap: 14px; }
+  .step .n { font-size: 56px; font-weight: 700; font-stretch: 78%; line-height: 1; color: var(--signal); }
+  .step p { font-size: 27px; }
+  .pill { display: inline-block; font-size: 28px; padding: 10px 28px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--hairline); color: var(--ink); }
+  .pill.mic { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+  .pill.on { background: var(--signal-soft); border-color: transparent; color: var(--ink); }
+  .pill.off { background: var(--sunken); border-color: transparent; color: var(--ink-2); }
+  .pills { display: flex; flex-wrap: wrap; gap: 14px; }
+
+  .bar { display: flex; height: 26px; border-radius: 13px; overflow: hidden; gap: 4px; }
+  .bar i { display: block; }
+
+  .map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; flex: 1; min-height: 0; }
+  .map .card { display: flex; flex-direction: column; gap: 10px; }
+  .map .num { font-size: 22px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+  .map p { font-size: 24px; }
+
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; align-items: stretch; }
+  .node { background: var(--surface); border: 1px solid var(--hairline); border-radius: 28px; padding: 26px 24px 28px; display: flex; flex-direction: column; gap: 12px; position: relative; }
+  .node + .node::before { content: ""; position: absolute; left: -21px; top: 50%; width: 22px; height: 4px; margin-top: -2px; background: var(--ink-3); }
+  .node h3 { font-size: 32px; }
+  .node p { font-size: 24px; line-height: 1.36; }
+  .node.hot { background: var(--signal); border-color: var(--signal); }
+  .node.hot h3, .node.hot p { color: var(--on-signal); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--sunken); padding: 2px 8px; border-radius: 8px; color: var(--ink); }
+
+  /* Opening and closing slides */
+  .cover { justify-content: center; gap: 36px; }
+  .cover .mark { font-size: 230px; font-weight: 700; font-stretch: 82%; line-height: .9; letter-spacing: -.03em; }
+  .cover .promise { font-size: 64px; line-height: 1.12; font-weight: 500; font-stretch: 92%; color: var(--ink); max-width: 1400px; }
+  .cover .rule { width: 120px; height: 6px; background: var(--signal); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide cover dark">
+  <div class="kicker">Scaler × Wispr Flow <b>India Runs on Voice</b> <b>Round 2</b></div>
+  <div class="mark">Daymark</div>
+  <div class="rule"></div>
+  <div class="promise">Say your day once. Daymark keeps the record.</div>
+  <p style="max-width:1300px">A Hindi-first web app where informal workers keep a record of their work and pay, by voice, chat or tap.</p>
+  <div class="pills">
+    <span class="pill mic" lang="hi">बात करें</span><span class="pill" lang="hi">लिखें</span><span class="pill" lang="hi">हाथ से जोड़ें</span>
+  </div>
+  <div class="foot"><span>Talk, type, or add by hand</span><span class="pg">1</span></div>
+</section>
+
+<!-- 2. The problem -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h1>A construction worker joins the welfare board by showing <em>90 days of work</em>. That page is where registration breaks.</h1>
+  <div class="row" style="margin-top:auto">
+    <div class="fact">
+      <div class="figure">5.73 crore</div>
+      <p>workers are registered with construction welfare boards.</p>
+      <div class="by">PIB, 14 Jan 2025</div>
+    </div>
+    <div class="fact gap">
+      <div class="figure">1.98 lakh</div>
+      <p>The Delhi board could produce complete records for 1.98 lakh of the 6.96 lakh workers it called registered.</p>
+      <div class="by">CAG Report No. 2 of 2025</div>
+    </div>
+    <div class="fact gap">
+      <div class="figure">7.3%</div>
+      <p>of Delhi's registered workers had renewed, against 74% nationally.</p>
+      <div class="by">GoI figures as on 14 July 2020, quoted by the CAG</div>
+    </div>
+  </div>
+  <p class="small">The rule is 90 days of building work in the last 12 months, at age 18 to 60. Delhi's online form has room for only the last employer.</p>
+  <div class="foot"><span>Sources as named under each figure</span><span class="pg">2</span></div>
+</section>
+
+<!-- 3. Pain-point map -->
+<section class="slide">
+  <div class="kicker">The pain-point map</div>
+  <h1>We audited 33 pain points for two workers, a mason in Delhi and a delivery rider in Chennai.</h1>
+  <div>
+    <div class="bar"><i style="flex:10;background:var(--paid)"></i><i style="flex:15;background:var(--signal)"></i><i style="flex:8;background:var(--gap)"></i></div>
+    <div class="row small" style="margin-top:14px;gap:60px;flex:none;font-size:24px;color:var(--ink-2)">
+      <span style="flex:none"><b style="color:var(--paid)">10</b> covered</span><span style="flex:none"><b style="color:var(--signal)">15</b> partly</span><span style="flex:none"><b style="color:var(--gap)">8</b> gap, named openly</span>
+      <span style="flex:1;text-align:end;color:var(--ink-3)">Audit of 28 Nov 2026. The restore code and the offline outbox joined the build after it.</span>
+    </div>
+  </div>
+  <div class="map">
+    <div class="card"><div class="num">9 points</div><h3>Showing the 90 days</h3><p>The form holds one employer. Contractors decline to sign. Boards may check by phone.</p></div>
+    <div class="card"><div class="num">6 points</div><h3>Knowing what is owed</h3><p>Advances and rate changes blur the balance, and the register differs from the worker's account.</p></div>
+    <div class="card"><div class="num">5 points</div><h3>Reading and speaking</h3><p>Little reading. Hindi mixed with English. Dictation drops "not".</p></div>
+    <div class="card"><div class="num">4 points</div><h3>Phone and signal</h3><p>Shared phones, lost phones, slow or no signal on site.</p></div>
+    <div class="card"><div class="num">4 points</div><h3>Trust and fear</h3><p>Fear of officials, of tracking, and of the contractor seeing the record.</p></div>
+    <div class="card"><div class="num">5 points</div><h3>Habit, schemes, gig</h3><p>Forgotten days, unknown schemes, and a gig worker's own day count.</p></div>
+  </div>
+  <div class="foot"><span>docs/research/pain-points.md</span><span class="pg">3</span></div>
+</section>
+
+<!-- 4. Record by voice, chat and tap, read-back and confirm -->
+<section class="slide">
+  <div class="kicker">The answer to pain 6, 11 and 12 <b>Voice, chat and tap</b></div>
+  <h1>Say the week. Hear it read back. Say yes.</h1>
+  <div class="row" style="flex:none">
+    <div class="pain" style="flex:1"><div class="label">The pain</div><p>"I log from memory at night. I read little. Dictation rewrites my words."</p></div>
+    <div class="pills" style="flex:1;align-content:center;gap:18px">
+      <span class="pill mic" lang="hi">बात करें <span class="gloss" style="display:inline;color:inherit;opacity:.8">Talk</span></span>
+      <span class="pill" lang="hi">लिखें <span class="gloss" style="display:inline">Type</span></span>
+      <span class="pill" lang="hi">हाथ से जोड़ें <span class="gloss" style="display:inline">By hand</span></span>
+      <p class="small" style="flex-basis:100%">One agent, the same tools and the same card in each. Adding by hand works with no keys.</p>
+    </div>
+  </div>
+  <div class="steps" style="flex:1;min-height:0">
+    <div class="step"><div class="n">1</div><h3>Say it</h3><p>The worker says the week in Hinglish and corrects themselves halfway. The agent reads the fields from those words.</p></div>
+    <div class="step"><div class="n">2</div><h3>Hear it back</h3><p>Code writes the read-back and the agent says it word for word. It ends <span lang="hi" class="hi">"लिख दूँ?"</span></p></div>
+    <div class="step"><div class="n">3</div><h3>Say yes</h3><p>Said, typed in any language, or a tap on the tick. Code checks the quote and every number first.</p></div>
+    <div class="step"><div class="n">4</div><h3>Saved</h3><p><span lang="hi" class="hi">"सहेज लिया"</span> with <span lang="hi" class="hi">"वापस लें"</span> for 8 seconds. Undo adds entries and edits nothing.</p></div>
+  </div>
+  <div class="foot"><span>Spec B2, B3, B6 and the card rules in section 7</span><span class="pg">4</span></div>
+</section>
+
+<!-- 5. Money -->
+<section class="slide">
+  <div class="kicker">The answer to pain 7 and 8 <b>Balances, settlement, hisaab</b></div>
+  <h1>Know what each employer owes, and where the account differs.</h1>
+  <div class="split">
+    <div class="pain">
+      <div class="label">The pain</div>
+      <p>"I cannot tell what the contractor owes after advances and rate changes. When a dispute starts, his register and my account differ."</p>
+      <div class="ref">Pain points 7 and 8</div>
+    </div>
+    <div class="answer">
+      <div class="label">The answer</div>
+      <div class="card"><h3>A balance for each employer</h3><p>Days, rate, last payment and a <b>"how this was worked out"</b> breakdown. <span lang="hi" class="hi">बाकी</span> means money owed, and nothing else.</p></div>
+      <div class="card"><h3>The settlement check</h3><p>When the worker says <span lang="hi" class="hi">"हिसाब पूरा"</span> but the record still shows money owed, Daymark first asks about a payment they forgot to log. Then it states the gap and the days behind it.</p></div>
+      <div class="card signal"><h3>The weekly hisaab card</h3><p>A card for the worker's own WhatsApp, through the phone's share sheet. The worker decides who sees it.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Spec B7, B8, B9</span><span class="pg">5</span></div>
+</section>
+
+<!-- 6. Board pack -->
+<section class="slide">
+  <div class="kicker">The answer to pain 1 and 2 <b>Board pack and Self Declaration</b></div>
+  <h1>Prepare the board's pages from the worker's own record.</h1>
+  <div class="split">
+    <div class="pain">
+      <div class="label">The pain</div>
+      <p>"The form is a Hindi-only scan with twelve fields and six uploads. My 90 days are spread over several contractors, but the form holds one."</p>
+      <div class="ref">Pain points 1 and 2</div>
+    </div>
+    <div class="answer">
+      <div class="label">The answer, for Delhi's board</div>
+      <div class="row" style="gap:24px">
+        <div class="card"><h3>Copy sheet</h3><p>Every field of the online form, in the portal's order.</p></div>
+        <div class="card"><h3>Page to sign</h3><p><span lang="hi" class="hi">"कौन साइन करेगा?"</span> An employer, a union or the labour officer.</p></div>
+      </div>
+      <div class="card signal"><h3>Self Declaration of Employment</h3><p>For when no one will sign. It lists every employer with phone, sites, dates and the days logged late. The worker checks it and says <span lang="hi" class="hi">"मैंने जाँच लिया"</span> before it is made.</p></div>
+      <p class="small">Every field shows where it came from, and every page carries an "as of" line. The worker submits under their own login, at home or at a CSC. Daymark files nothing.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Spec B11, B12, section 5.2</span><span class="pg">6</span></div>
+</section>
+
+<!-- 7. Scheme and help cards, documents -->
+<section class="slide">
+  <div class="kicker">The answer to pain 10, 24 and 31 <b>Scheme and help cards, documents</b></div>
+  <h1>Answers arrive as cards that show the entries behind them.</h1>
+  <div class="split">
+    <div class="pain">
+      <div class="label">The pain</div>
+      <p>"I do not know which schemes to check, or whom to call. If I am hurt on site, I need a number, not a refusal."</p>
+      <div class="ref">Pain points 10, 24 and 31</div>
+    </div>
+    <div class="answer">
+      <div class="label">The answer</div>
+      <div class="card"><h3>Scheme card</h3><p>States each official condition as a count against its threshold, such as <span lang="hi" class="hi">"84 / 90 दिन"</span>. It never says whether the worker meets the scheme. It ends by pointing to the CSC, the board or 14434.</p></div>
+      <div class="card"><h3>Help card</h3><p>Help numbers with tap to call, Tele-MANAS and helplines included, and a helpline case summary as a PDF.</p></div>
+      <div class="card signal"><h3>Documents</h3><p>Every document made, newest first. Each is frozen when made and carries the receipt code of the record's last entry at that moment.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Spec B13, B21, check_scheme and get_help in section 7.2</span><span class="pg">7</span></div>
+</section>
+
+<!-- 8. Restore code, privacy, offline -->
+<section class="slide">
+  <div class="kicker">The answer to pain 17, 18 and 19 <b>Restore code, privacy, offline</b></div>
+  <h1>A record that holds up on a cheap phone and a thin signal.</h1>
+  <div class="row" style="margin-top:auto;gap:28px;align-items:stretch">
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="label" style="color:var(--gap);margin:0">Pain 17</div>
+      <h3>Restore code</h3>
+      <p>Clearing the browser's data cuts a phone off from its record. A restore code brings it back, and Privacy says so in plain words.</p>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="label" style="color:var(--gap);margin:0">Pain 19</div>
+      <h3>Privacy and consent</h3>
+      <p lang="hi" class="hi" style="font-size:28px;line-height:1.5">Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।<span class="gloss">Daymark sends this to no one. You decide whom to show it.</span></p>
+      <p style="font-size:26px">The consent notice names ElevenLabs. Export the record, or delete the account.</p>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="label" style="color:var(--gap);margin:0">Pain 18</div>
+      <h3>Offline</h3>
+      <p>A banner reads <span lang="hi" class="hi">"इंटरनेट नहीं है"</span>. A hand entry waits on the phone, marked <span lang="hi" class="hi">"फ़ोन पर रखा है"</span>, and goes when the network returns.</p>
+    </div>
+  </div>
+  <p class="small" style="margin-top:auto">Hand entry, the record, balances, the board count and documents need no key.</p>
+  <div class="foot"><span>Spec B24, B26, sections 6.6 and 9; ADR 0001</span><span class="pg">8</span></div>
+</section>
+
+<!-- 9. Languages -->
+<section class="slide">
+  <div class="kicker">The answer to pain 11, 12 and 13 <b>All 23 languages</b></div>
+  <h1>English and all 22 scheduled languages, with numbers that code writes.</h1>
+  <div class="pills" style="gap:12px">
+    <span class="pill on">Hindi</span><span class="pill on">English</span><span class="pill on">Tamil</span>
+    <span class="pill">Assamese</span><span class="pill">Bengali</span><span class="pill">Gujarati</span><span class="pill">Kannada</span><span class="pill">Malayalam</span><span class="pill">Marathi</span><span class="pill">Nepali</span><span class="pill">Odia</span><span class="pill">Punjabi</span><span class="pill">Sindhi</span><span class="pill">Telugu</span><span class="pill">Urdu</span>
+    <span class="pill off">Bodo</span><span class="pill off">Dogri</span><span class="pill off">Kashmiri</span><span class="pill off">Konkani</span><span class="pill off">Maithili</span><span class="pill off">Manipuri</span><span class="pill off">Sanskrit</span><span class="pill off">Santali</span>
+  </div>
+  <div class="row" style="margin-top:auto;align-items:stretch">
+    <div class="card signal"><h3>Checked</h3><p>Hindi, English and Tamil are checked by native speakers.</p></div>
+    <div class="card"><h3>Claude's translation</h3><p>The other screens come from one glossary and are marked until a native speaker checks them.</p></div>
+    <div class="card"><h3>Type to the agent</h3><p>Eight languages, shaded grey above, are typed to the agent instead of spoken.</p></div>
+  </div>
+  <p class="small">Amounts, dates and counts come from code, so a translation slip cannot change a number. The agent reads a yes in any of the 23 languages, and the tick works in all of them.</p>
+  <div class="foot"><span>Spec B15 and section 7.2; ADR 0001</span><span class="pg">9</span></div>
+</section>
+
+<!-- 10. How it works -->
+<section class="slide">
+  <div class="kicker">How it works</div>
+  <h1>The agent listens and talks. <em>Code decides what is saved.</em></h1>
+  <div class="flow">
+    <div class="node"><h3>Worker</h3><p>Talks, types or taps. Any of the 23 languages.</p></div>
+    <div class="node"><h3>ElevenLabs agent</h3><p>One agent with Claude inside, in voice and in chat. It is the only AI provider and needs one key.</p></div>
+    <div class="node"><h3>Client tools</h3><p>The browser runs them. Each calls one server route. No tool calls a model.</p></div>
+    <div class="node hot"><h3>Code checks</h3><p>Code writes every card, read-back and sum. It holds the agent's report to the worker's words.</p></div>
+    <div class="node"><h3>Hash chain</h3><p>Append-only. Each entry's hash covers the one before it.</p></div>
+  </div>
+  <div class="row" style="align-items:stretch">
+    <div class="card"><h3>Figures checked by code</h3><p>The agent's quote must be in the worker's own words since the card opened. Every number must match the card, and the card must be the one open card.</p></div>
+    <div class="card"><h3>A pause, then Undo</h3><p>A yes waits 1.5 seconds before it saves. Undo stays up for 8 seconds after.</p></div>
+    <div class="card"><h3>Entries are never edited</h3><p>A fix, a removal and an Undo are new entries pointing at the old one. The first 8 characters of the hash are the receipt code.</p></div>
+  </div>
+  <div class="foot"><span>ADR 0001 and 0002; spec sections 7.1 and 7.2</span><span class="pg">10</span></div>
+</section>
+
+<!-- 11. Why it scales -->
+<section class="slide">
+  <div class="kicker">Why it scales</div>
+  <h1>One engine. Each state and each kind of work is a pack of data.</h1>
+  <div class="row" style="margin-top:auto">
+    <div class="fact paid">
+      <div class="figure">23</div>
+      <p>languages on the same engine, with every figure written by code.</p>
+    </div>
+    <div class="fact paid">
+      <div class="figure">₹284</div>
+      <p>a month for one active worker at the usage we assume. About ₹5 for a spoken entry.</p>
+      <div class="by">ElevenLabs and Anthropic prices checked 27 Nov 2026. Hosting is not counted.</div>
+    </div>
+    <div class="fact paid">
+      <div class="figure">12 cities</div>
+      <p>Bihar's board tendered worker help centres there in July 2026, each to draft wage complaints.</p>
+      <div class="by">Bihar BOCW board tender, 23 Jul 2026</div>
+    </div>
+  </div>
+  <ul class="list paid" style="gap:14px">
+    <li>Construction and gig packs both work end to end. Exact board packs come state by state, starting with Bihar, Maharashtra and Karnataka.</li>
+    <li>The same agent can take WhatsApp and a phone line later. Helpers, such as unions and NGOs, reach many workers.</li>
+  </ul>
+  <div class="foot"><span>Round 2 spec and the Round 2 deck's cost slide</span><span class="pg">11</span></div>
+</section>
+
+<!-- 12. Close -->
+<section class="slide cover dark">
+  <div class="kicker">Daymark <b>Round 2</b></div>
+  <div class="promise">A record the worker keeps in their own words, by voice, chat or tap.</div>
+  <div class="rule"></div>
+  <p lang="hi" class="hi" style="font-size:44px;line-height:1.4;max-width:1300px">Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।<span class="gloss" style="font-size:26px">Daymark sends this to no one. You decide whom to show it.</span></p>
+  <p style="max-width:1300px">Daymark prepares the papers. It files nothing, moves no money and gives no advice on claims.</p>
+  <p class="small" style="color:var(--ink-3)">Run <code>docker compose up</code> and open localhost:3000. It needs no keys.</p>
+  <div class="foot"><span>Scaler × Wispr Flow, India Runs on Voice, Round 2</span><span class="pg">12</span></div>
+</section>
+
+</body>
+</html>
