@@ -1,5 +1,7 @@
-import type { BaseBody, Entry, EntryBody, Employer, MoneyEntry, RecordView, Work } from "./types.ts";
+import { t } from "../i18n.ts";
+import type { BaseBody, Entry, EntryBody, Employer, Lang, MoneyEntry, RecordView, Work } from "./types.ts";
 import { addDays, datesFrom } from "./dates.ts";
+import { rupees } from "./money.ts";
 import { normalize } from "./text.ts";
 
 export type InEffect = { seq: number; body: BaseBody; entry: Entry };
@@ -97,6 +99,31 @@ export function balances(view: RecordView): { byEmployer: Balance[]; totalOwedPa
   const live = inEffect(view.entries);
   const byEmployer = view.employers.map((e) => balanceOf(e.id, live));
   return { byEmployer, totalOwedPaise: sum(byEmployer.map((b) => b.owedPaise)) };
+}
+
+// A period's days, as in "23 पूरे दिन, 1 आधा दिन".
+export const daysOf = (lang: Lang, { fullDays, halfDays }: Pick<RatePeriod, "fullDays" | "halfDays">): string =>
+  [fullDays > 0 && t(lang, "fullDays", { count: fullDays }), halfDays > 0 && t(lang, "halfDays", { count: halfDays })]
+    .filter(Boolean).join(", ");
+
+// "How this was worked out", in words: one line per rate (with overtime), what was taken off, and the owed line. The
+// employer screen and the agent's balance card show these same lines.
+export type BreakdownLines = { work: string[]; takenOff: string[]; owed: string };
+export function breakdownLines(balance: Balance, lang: Lang): BreakdownLines {
+  const owed = balance.owedPaise;
+  return {
+    work: [
+      ...balance.periods.map((p) => t(lang, "periodLine", { days: daysOf(lang, p), rate: rupees(p.ratePaise), amount: rupees(p.paise) })),
+      ...(balance.overtimePaise > 0 ? [t(lang, "overtimeLine", { amount: rupees(balance.overtimePaise) })] : []),
+    ],
+    takenOff: [
+      balance.paidPaise > 0 && t(lang, "paidLine", { amount: rupees(balance.paidPaise) }),
+      balance.advancePaise > 0 && t(lang, "advanceLine", { amount: rupees(balance.advancePaise) }),
+      balance.deductionPaise > 0 && t(lang, "deductionLine", { amount: rupees(balance.deductionPaise) }),
+    ].filter((line): line is string => typeof line === "string"),
+    owed: owed === 0 ? t(lang, "settled")
+      : owed > 0 ? `${rupees(owed)} ${t(lang, "owed")}` : `${rupees(-owed)} ${t(lang, "moreThanOwed")}`,
+  };
 }
 
 // Each employer's balance in the order Home and the employers screen list them: those who owe money first, the most

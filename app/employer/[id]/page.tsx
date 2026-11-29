@@ -12,16 +12,10 @@ import { BackButton } from "@/components/navigation";
 import { getDb } from "@/lib/db/client";
 import { dateLabel } from "@/lib/engine/dates";
 import { rupees } from "@/lib/engine/money";
-import { balances, type RatePeriod } from "@/lib/engine/projections";
-import type { Lang } from "@/lib/engine/types";
+import { balances, breakdownLines, daysOf } from "@/lib/engine/projections";
 import { t } from "@/lib/i18n";
 import { readRecord } from "@/lib/record/read";
 import { currentWorker } from "@/lib/session";
-
-// A rate period's days, as in "23 पूरे दिन, 1 आधा दिन".
-const daysOf = (lang: Lang, { fullDays, halfDays }: Pick<RatePeriod, "fullDays" | "halfDays">) =>
-  [fullDays > 0 && t(lang, "fullDays", { count: fullDays }), halfDays > 0 && t(lang, "halfDays", { count: halfDays })]
-    .filter(Boolean).join(", ");
 
 // One employer: what they owe, what was paid, the days, the rate and the last payment, and how the owed figure was
 // worked out. A platform shows what was earned there and the days instead.
@@ -37,13 +31,7 @@ export default async function EmployerScreen({ params }: PageProps<"/employer/[i
   if (!employer || !balance) notFound();
   const platform = employer.kind === "platform";
   const owed = balance.owedPaise;
-  const owedLine = owed === 0 ? t(lang, "settled")
-    : owed > 0 ? `${rupees(owed)} ${t(lang, "owed")}` : `${rupees(-owed)} ${t(lang, "moreThanOwed")}`;
-  const takenOff = [
-    balance.paidPaise > 0 && t(lang, "paidLine", { amount: rupees(balance.paidPaise) }),
-    balance.advancePaise > 0 && t(lang, "advanceLine", { amount: rupees(balance.advancePaise) }),
-    balance.deductionPaise > 0 && t(lang, "deductionLine", { amount: rupees(balance.deductionPaise) }),
-  ].filter((line): line is string => typeof line === "string");
+  const { work: workLines, takenOff, owed: owedLine } = breakdownLines(balance, lang);
   const last = balance.lastPayment;
   // A tel: link takes digits and + only.
   const dial = employer.phone?.replace(/[^\d+]/g, "") ?? "";
@@ -142,12 +130,7 @@ export default async function EmployerScreen({ params }: PageProps<"/employer/[i
           <Breakdown summary={t(lang, "howWorkedOut")} after={actions}>
             <h2 className="label dm-2" id="worked">{t(lang, "kind_work")}</h2>
             <ul className="dm-stack" aria-labelledby="worked">
-              {balance.periods.map((period) => (
-                <li key={period.from} className="body">
-                  {t(lang, "periodLine", { days: daysOf(lang, period), rate: rupees(period.ratePaise), amount: rupees(period.paise) })}
-                </li>
-              ))}
-              {balance.overtimePaise > 0 && <li className="body">{t(lang, "overtimeLine", { amount: rupees(balance.overtimePaise) })}</li>}
+              {workLines.map((line) => <li key={line} className="body">{line}</li>)}
             </ul>
             {takenOff.length > 0 && (
               <>

@@ -7,6 +7,7 @@ import type { AnswerCard } from "@/lib/agent/answers";
 import { MAX_DURATION_S, QUIET_END_S, READBACK_FALLBACK } from "@/lib/agent/config";
 import type { Mode } from "@/lib/agent/config";
 import { type Ending, endingOf } from "@/lib/agent/endings";
+import { type NavigationHold, navigationHold } from "@/lib/agent/hold";
 import type { ProcedureName } from "@/lib/agent/procedures";
 import type { ToolContext } from "@/lib/agent/tools";
 import { activityAfterAgentSpeech } from "@/lib/agent/stream";
@@ -163,6 +164,15 @@ export function useAgent(worker: Worker) {
     sheet.onOpenChange(false);
   }, [sheet]);
 
+  // A screen the agent opens waits while an answer card from the same turn is on show (lib/agent/hold.ts). The hold is made
+  // once and goes through the latest leaveSheet.
+  const goRef = useRef<(path: string) => void>(() => {});
+  useEffect(() => {
+    goRef.current = (path) => leaveSheet(() => router.push(path));
+  });
+  const holdRef = useRef<NavigationHold | null>(null);
+  const hold = useCallback((): NavigationHold => (holdRef.current ??= navigationHold((path) => goRef.current(path))), []);
+
   // ---- one place for what is sent to the agent ---------------------------------------------------------------------
   // The live conversation can trail onConnect by a moment, so a send that throws is tried again for two seconds.
   const sendSoon = useCallback((text: string) => {
@@ -200,6 +210,7 @@ export function useAgent(worker: Worker) {
     clearTimeout(connectTimer.current);
     want.current = false;
     stopReadback();
+    hold().turnEnded(); // a screen still held when the conversation ends opens anyway
     dispatch({ type: "ended", at: Date.now() });
     setSpeaking(false);
     setUserSpeaking(false);
@@ -209,7 +220,7 @@ export function useAgent(worker: Worker) {
     setEnding(why);
     setPhaseState("ended");
     // The chat's next message starts a new conversation by itself; voice waits for a tap.
-  }, [dispatch]);
+  }, [dispatch, hold]);
 
   const endNow = useCallback((app: "user" | "quiet") => {
     const my = run.current;
@@ -230,13 +241,14 @@ export function useAgent(worker: Worker) {
     lastUserText: () => lastUser.current,
     now: () => Date.now(),
     sleep,
-    navigate: (path) => {
-      // The sheet shrinks to the pill, and the screen opens behind it.
-      leaveSheet(() => router.push(path));
-    },
+    // The sheet shrinks to the pill, and the screen opens behind it, once the turn's answer card has had its say.
+    navigate: (path) => hold().navigate(path),
     showCard: (card) => setRows((all) => (all.some((r) => r.card?.id === card.id) ? all : [...all, cardRow(card)])),
     readBack,
-    showAnswer: (card) => setRows((all) => [...all, { id: `answer-${card.id}`, kind: "answer", text: card.say, answer: card }]),
+    showAnswer: (card) => {
+      hold().answerShown();
+      setRows((all) => [...all, { id: `answer-${card.id}`, kind: "answer", text: card.say, answer: card }]);
+    },
     contextUpdate: (line) => sendSoon(line),
   });
 
@@ -321,7 +333,10 @@ export function useAgent(worker: Worker) {
         }
         dispatch({ type: "agent_text", text: m.message, at });
         setThinkingSince(null);
-        if (modeRef.current === "chat") setAnnounce(m.message);
+        if (modeRef.current === "chat") {
+          setAnnounce(m.message);
+          hold().turnEnded(); // the reply's last text: in chat the card goes as soon as it lands
+        }
         // The whole message replaces the streamed parts with the same response id.
         setRows((all) => {
           const same = m.response_id !== undefined ? all.findIndex((r) => r.responseId === m.response_id) : -1;
@@ -357,6 +372,7 @@ export function useAgent(worker: Worker) {
           speakingRef.current = false;
           const at = Date.now();
           dispatch({ type: "speech_end", at });
+          hold().turnEnded(); // the change to listening: a screen the answer card held back opens now
           mark(activityAfterAgentSpeech({ now: at, lastActivity: activityRef.current, replyToWorker: !proactiveRef.current }));
           setSpeaking(false);
         }
