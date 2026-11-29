@@ -16,38 +16,38 @@ Coverage rule, used once for every row:
 | 1 | The board form is a Hindi-only scan with 12 fields and six mandatory uploads, filled under the worker's own login | Construction | OR:32, OR:97-106 | B11 tracker, B12 copy sheet and pages to sign, fields tagged by source | Covered |
 | 2 | The 90 days are spread over several contractors, but the portal form holds only the last employer | Construction | OR:108, DR:253 | B12 Self Declaration lists every employer with phone, sites, dates and late-logged days | Covered |
 | 3 | Contractors decline to sign for a short job or from compliance fears | Construction | PA:47, PA:245 | B12 "who will sign" and the Self Declaration; F4 and F12 would add a second voice | Partly |
-| 4 | Boards are moving to checks by someone else (phone calls, video), so a log the worker kept alone may not change a decision | Construction | PA:219, PA:263-267, spec:71 | B4 server time, receipt code, late label; confirmation by others is F12 | Gap |
+| 4 | Boards are moving to checks by someone else (phone calls, video), so a log the worker kept alone may not change a decision | Construction | PA:219, PA:263-267, spec:71 | Co-worker references on the employer screen and in the Self Declaration; B4 server time, receipt code, late label | Covered |
 | 5 | Labour-chowk workers need a union the board accepts, and no list of such unions was found | Construction | OR:278, spec:163 | Pack names no union and tells the worker to ask; F1 helper mode later | Partly |
 | 6 | Forgets days, logs from memory at night (closest evidence: field reps filling reports at 7 pm; vendor source) | Both | VPS:75, spec:77 | B2 ranges and "kal jaisa", B4 late label after 7 days, catch-up procedure (spec:882) | Covered |
 | 7 | Cannot tell what a contractor owes after advances and rate changes | Construction | DR:93, PA:73 | B7 balance with "how this was worked out", B8 settlement check, answer cards | Covered |
 | 8 | The worker's account and the contractor's register differ when a dispute starts | Construction | PA:73 | B4 sealed record, B13 case summary with receipt codes | Covered |
-| 9 | A wage claim needs contractor phone, site, rate, register photos and co-worker names | Construction | DR:93 | B13 case summary holds employer, sites, dates, rate, payments; no photos, no co-worker contacts | Partly |
-| 10 | Does not know whom to call, and the route differs for central and state work | Both | DR:90, DR:261-263 | B13 help numbers with tap to call, procedure 7; the central-or-state question is not in the procedure | Partly |
+| 9 | A wage claim needs contractor phone, site, rate, register photos and co-worker names | Construction | DR:93 | B13 case summary holds employer, sites, dates, rate, payments and co-worker references; photos are still not kept | Partly |
+| 10 | Does not know whom to call, and the route differs for central and state work | Both | DR:90, DR:261-263 | Help asks central or state first, then lists every number, with tap to call (B13) | Covered |
 | 11 | Reads little: about 20.1% of Bihar's migrant workers are illiterate (tender, opened) | Both | PA:131, spec:131 | Mic in the dock, icon plus word plus sound, speaker button on every agent message (spec:486, spec:735) | Covered |
 | 12 | Speaks Hindi mixed with English; dictation tools rewrite words and drop "not" | Both | VPS:17, VPS:50-58 | B3 read-back written by code, numbers checked by code, save only on the worker's own yes | Covered |
 | 13 | Speaks one of the eight languages the agent cannot hear | Both | spec:1062 | Talk opens chat; screens in Claude's translation, marked unchecked (B15) | Partly |
-| 14 | Script forced on the reader: Hinglish readers get Devanagari (a user complaint) | Both | VPS:56 | The design system plans a Roman-script switch (`design/design-system.md:83`) but Settings omits it (spec:385) | Gap |
+| 14 | Script forced on the reader: Hinglish readers get Devanagari (a user complaint) | Both | VPS:56 | A Roman letters option for Hindi in Settings | Covered |
 | 15 | Has a feature phone, not a smartphone: 10.6% to 24.4% of phone owners, by group | Both | PA:111, PA:38 | F3 phone line, Finale only | Gap |
-| 16 | Shares or borrows a phone: about 28% of rural women use a phone that counts as someone else's | Both | PA:115, spec:79 | F11 PIN, switcher and hidden amounts, Finale only; in the prototype anyone holding the phone opens the record | Gap |
-| 17 | Phone lost, replaced, or browser data cleared: the record is cut off | Both | spec:387, spec:303 | Printable record export (B16); restore code is F17, Finale only | Gap |
-| 18 | Slow or no signal on site (thin evidence; planned in the stack notes) | Both | spec:412, spec:952, `research/stack-decision.md:162` | Offline banner and slow-network messages; saving waits and nothing queues; F7 outbox is Finale | Partly |
-| 19 | Fear of officials and tracking (a board tender asks centres to capture biometrics and trace movement) and of the contractor seeing the record | Both | PA:248, PA:246, spec:82, spec:156 | Record goes nowhere unless shared; consent and Privacy screens; no reassurance line on the pack screens | Partly |
+| 16 | Shares or borrows a phone: about 28% of rural women use a phone that counts as someone else's | Both | PA:115, spec:79 | Optional PIN lock and hide amounts in Settings; the restore code is the way back | Covered |
+| 17 | Phone lost, replaced, or browser data cleared: the record is cut off | Both | spec:387, spec:303 | Restore code, the way back after a lost phone or cleared browser data; printable record export (B16) | Covered |
+| 18 | Slow or no signal on site (thin evidence; planned in the stack notes) | Both | spec:412, spec:952, `research/stack-decision.md:162` | Offline banner and slow-network messages; the offline outbox queues entries and syncs them | Covered |
+| 19 | Fear of officials and tracking (a board tender asks centres to capture biometrics and trace movement) and of the contractor seeing the record | Both | PA:248, PA:246, spec:82, spec:156 | Record goes nowhere unless shared; a "stays in your own account, goes nowhere unless you share it" line on the board screens; consent and Privacy screens | Covered |
 | 20 | Middlemen and unions charge for registration or the 90-day page | Construction | PA:229-232, PA:266 | Pack fills the union's page to speed its part; F1 helper mode later | Partly |
 | 21 | Must appear in person with originals and pay cash | Construction | OR:70-71, OR:112 | B12 prints what to bring and where to go; the visit itself cannot be removed | Partly |
 | 22 | Forms and portal keep changing (form printed 2013, new portal with video planned) | Construction | OR:62, OR:119, spec:139 | "As of" line on every pack page and in the deck | Covered |
-| 23 | Registration lapses: 7.3% of Delhi's registered workers had renewed (CAG, as of 14 Jul 2020) | Construction | PA:237 | B11 shows the renewal date; payday reminders are F5, Finale only | Partly |
+| 23 | Registration lapses: 7.3% of Delhi's registered workers had renewed (CAG, as of 14 Jul 2020) | Construction | PA:237 | B11 shows the renewal date; the renewal reminder button is built but shows only once a renewal date is recorded; payday reminders are F5, Finale only | Partly |
 | 24 | Does not know which schemes to check (e-Shram, PM-SYM, board health cover) | Both | DR:125-139, DR:69 | `check_scheme` for the board, answer cards for schemes; e-Shram helper is F9, Finale only | Partly |
 | 25 | Gig: needs a day count of their own, because the platform reports it (90 aggregator-days, or 120 across several, last financial year) | Gig | OR:187-206, spec:119 | B14 tracker per platform, current year plus last year as logged, with a note on the rule | Covered |
 | 26 | Gig: payout and deduction disputes need per-trip earnings and the reason for each deduction | Gig | OR:218, OR:224 | B14 row records whether anything was earned; B2 has a deduction kind; no per-day amount per platform | Partly |
-| 27 | Gig: platform terms are rarely in a language the worker understands (1 of 12 platforms; unverified) | Gig | VPS:83 | Nothing | Gap |
-| 28 | Wants their own voice kept with the entry | Both | DR:176-180, spec:299 | B22 as planned; spec still says "wait for F13" in four places and the recorder next to the SDK is untested | Partly |
-| 29 | A record the worker made is not an official document, and if a case reaches court the electronic-record schedule asks for device details and a hash statement | Both | DR:153-178 | B4 hash chain, B21 documents; no hash manifest in the export | Gap |
+| 27 | Gig: platform terms are rarely in a language the worker understands (1 of 12 platforms; unverified) | Gig | VPS:83 | The chat explains pasted platform terms simply, in the worker's language, and says it is not advice | Covered |
+| 28 | Wants their own voice kept with the entry | Both | DR:176-180, spec:299 | B22 as planned (play button on each entry); the voice is not kept, by design, for privacy | Partly |
+| 29 | A record the worker made is not an official document, and if a case reaches court the electronic-record schedule asks for device details and a hash statement | Both | DR:153-178 | B4 hash chain, B21 documents; record details section at the end of the full record and the case summary (chain head, entry count, first and last times, app version, device) | Covered |
 | 30 | Cannot check pay against the notified minimum (Delhi's current order could not be verified) | Construction | DR:97-119, DR:111 | Nothing; the data cannot be shipped until an official order is opened | Gap |
 | 31 | Injury, threat or distress on site needs a help number, not a refusal | Both | spec:909-910 | Guardrails left open, `get_help` carries Tele-MANAS and helplines | Covered |
-| 32 | Keeping up the habit for weeks (unproven abroad; the pilot measures it) | Both | spec:77, spec:87, PA:83 | B2 one sentence a week, late label, catch-up; reminders are F5 | Partly |
+| 32 | Keeping up the habit for weeks (unproven abroad; the pilot measures it) | Both | spec:77, spec:87, PA:83 | B2 one sentence a week, late label, catch-up; weekly calendar reminder (.ics) from home | Covered |
 | 33 | First-time smartphone user: basic digital skills are low among casual workers (secondary, unverified) | Both | PA:133 | B1 voice-led first run with a guided first entry; about ten steps before it | Partly |
 
-Count: 10 covered, 15 partly, 8 gap (33 rows).
+Count: 20 covered, 11 partly, 2 gap (33 rows).
 
 ## 2. Ease of use for this worker
 
