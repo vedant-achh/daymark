@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { AgentSheet } from "@/components/agent/agent-sheet";
+import { AgentSheetLazy } from "@/components/agent-sheet-lazy";
 import { HideProvider } from "@/components/amount";
 import { AppLock, type LockWords } from "@/components/app-lock";
 import { DeletionBanner } from "@/components/deletion-banner";
@@ -79,7 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     {children}
                   </div>
                   <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
-                  {hasKey && <AgentSheet worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} mark={mark} />}
+                  {hasKey && <AgentSheetLazy worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} mark={mark} />}
                 </MotionShell>
               </OutboxSender>
             </AppLock>

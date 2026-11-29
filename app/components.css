@@ -279,6 +279,10 @@
 .dm-orb[data-state="connecting"] .dm-orb-core { animation: dm-pulse 1.4s var(--ease-in-out) infinite; }
 .dm-orb[data-state="off"] .dm-orb-core { background: var(--sunken); color: var(--ink-2); box-shadow: inset 0 0 0 2px var(--hairline); }
 .dm-orb[data-state="off"] .dm-orb-halo { opacity: 0; }
+/* The WebGL orb (components/agent/voice-orb.tsx) sits over the CSS orb and has room for its own edge. Once it has drawn, the CSS
+   orb fades out and stops animating; until then, and under reduced motion or with no WebGL, the CSS orb is what shows. */
+.dm-orb-gl { inset: -10px; pointer-events: none; }
+.dm-orb[data-gl] > :not(.dm-orb-gl) { opacity: 0; animation: none; transition: opacity 500ms var(--ease-out); }
 @keyframes dm-ripple { from { transform: scale(1); opacity: 0.5; } to { transform: scale(1.5); opacity: 0; } }
 @keyframes dm-turn { to { transform: rotate(360deg); } }
 .dm-voice-state { margin: 0; font-size: 1.625rem; line-height: 1.38; font-weight: 600; text-wrap: balance; min-height: calc(1.625rem * 1.38); }

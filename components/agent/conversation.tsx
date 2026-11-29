@@ -171,9 +171,11 @@ export function VoiceStage({ lang, name, state, word, quiet, rows, read, live }:
   const heard = rows.findLast((r) => r.kind === "user" && r.text !== "");
   const said = rows.findLast((r) => r.kind === "agent" && shownText(r.text, r.lang ?? lang, r.streaming === true) !== "");
   const caps = [heard, said].filter((r): r is Row => r !== undefined).sort((a, b) => rows.indexOf(a) - rows.indexOf(b));
+  // A card on show shrinks the orb (components.css) to make room, and the small CSS orb is enough for that.
+  const tight = rows.some((r) => (r.kind === "card" && r.card) || (r.kind === "answer" && r.answer));
   return (
     <section className="dm-voice">
-      <Orb state={state} read={read} live={live} />
+      <Orb state={state} read={read} live={live} tight={tight} />
       <p className="dm-voice-state" data-quiet={quiet || undefined}>{word}</p>
       <div className="dm-voice-caps">
         {caps.map((r) => (

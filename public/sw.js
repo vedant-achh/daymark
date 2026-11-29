@@ -18,6 +18,8 @@
 
 const CACHE = `dm-${new URLSearchParams(self.location.search).get("v") ?? "dev"}`;
 const NETWORK_TIMEOUT_MS = 4000;
+// The app's icons are the same for everyone and change only with a deploy, which names a new cache.
+const ICONS = /^\/(icon-192\.png|icon-512\.png|icon-maskable-512\.png|apple-touch-icon\.png|icon\.svg)$/;
 
 self.addEventListener("install", () => {
   void self.skipWaiting();
@@ -76,7 +78,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(event));
-  } else if (url.pathname.startsWith("/_next/static/")) {
+  } else if (url.pathname.startsWith("/_next/static/") || ICONS.test(url.pathname)) {
     event.respondWith(cacheFirst(event));
   }
 });

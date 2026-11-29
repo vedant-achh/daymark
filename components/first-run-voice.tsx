@@ -2,7 +2,7 @@
 
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/ssr/Microphone";
 import { type ReactElement, useEffect, useEffectEvent } from "react";
-import { openAgent } from "@/components/agent/use-agent";
+import { openAgent } from "@/lib/open-agent";
 import type { LangCode } from "@/lib/engine/languages";
 import { FIRST_RUN_FIELDS } from "@/lib/first-run";
 import { t } from "@/lib/i18n";

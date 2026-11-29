@@ -9,14 +9,24 @@ const buildId = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMI
 
 const config: NextConfig = {
   output: "standalone",
+  // A second build can run beside a dev server without clobbering .next.
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
   serverExternalPackages: ["@electric-sql/pglite"],
   // The migrations run at start (lib/db/client.ts) and are read from disk, which tracing can't see.
   outputFileTracingIncludes: { "/*": ["./drizzle/**/*"], "/**/*": ["./drizzle/**/*"] },
   // next dev would otherwise write a managed AGENTS.md whenever it detects an AI agent.
   agentRules: false,
+  // The browser's own router cache: a screen visited in the last 30 s (dynamic) comes back with no request, and Back is
+  // instant. It lives in that tab only. Every write calls router.refresh(), which empties it.
+  experimental: { staleTimes: { dynamic: 30, static: 180 } },
   async headers() {
     return [
+      // Icons are not fingerprinted, so a day fresh and a week stale-while-revalidate rather than immutable.
+      {
+        source: "/:file(icon-192.png|icon-512.png|icon-maskable-512.png|apple-touch-icon.png|icon.svg)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
       {
         source: "/:path*",
         headers: [

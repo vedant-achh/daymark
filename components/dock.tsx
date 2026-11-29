@@ -8,7 +8,7 @@ import { type MouseEvent, useRef } from "react";
 import type { Employer, Worker } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
 import { useRendered, useSheet } from "@/lib/use-sheet";
-import { openAgent } from "./agent/use-agent";
+import { openAgent } from "@/lib/open-agent";
 import { HandEntrySheet } from "./hand-entry-sheet";
 import { NoKeySheet } from "./no-key-sheet";
 
