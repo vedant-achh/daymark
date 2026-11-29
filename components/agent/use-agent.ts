@@ -4,8 +4,10 @@ import { type HookCallbacks, type HookOptions, useConversationControls, useConve
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AnswerCard } from "@/lib/agent/answers";
+import { handoffLine, recallToday, rememberMessage } from "@/lib/agent/chat-store";
 import { MAX_DURATION_S, QUIET_END_S, READBACK_FALLBACK } from "@/lib/agent/config";
 import type { Mode } from "@/lib/agent/config";
+import { noisyChip } from "@/lib/agent/suggestions";
 import { type Ending, endingOf } from "@/lib/agent/endings";
 import { type NavigationHold, navigationHold } from "@/lib/agent/hold";
 import type { ProcedureName } from "@/lib/agent/procedures";
@@ -24,6 +26,8 @@ import { playReadback, stopReadback } from "./readback-player";
 export type Phase = "idle" | "starting" | "disclosure" | "mic" | "mic_refused" | "no_key" | "limit" | "offline" | "live" | "ended";
 export type Row = { id: string; kind: "user" | "agent" | "card" | "answer"; text: string; cut?: boolean; interim?: boolean;
   streaming?: boolean;
+  // An agent row's language, for the speaker button; a worker row the agent never got, which can be sent again.
+  lang?: Lang; failed?: boolean;
   responseId?: string; answer?: AnswerCard;
   // A card row: the card, and how the record has since decided it (set by the window's daymark:card events).
   card?: AgentCard; cardState?: "saved" | "crossed" | "undone" };
@@ -122,11 +126,20 @@ export function useAgent(worker: Worker) {
   const guardrail = useRef(false);
   const connectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const vadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const pendingSend = useRef<string | null>(null);
+  const pendingSend = useRef<{ text: string; answer: boolean; id: string } | null>(null);
+  // Text this app sent that the agent will echo back as a user message: the echo is dropped, since the row is already shown
+  // and the turns already have the words (or, for a suggestion, must never have them).
+  const echoes = useRef<string[]>([]);
+  // The line that carries a conversation across a switch of mode, sent once the new session connects.
+  const handoff = useRef("");
   const nextId = useRef(0);
+  const [noisy, setNoisy] = useState(false);
+  const memory = `daymark:agent-chat:${worker.demoSlug ?? "me"}`;
 
   const dispatch = useCallback((event: TurnEvent) => {
-    turns.current = step(turns.current ?? start(modeRef.current, READBACK_FALLBACK[modeRef.current]), event);
+    const next = step(turns.current ?? start(modeRef.current, READBACK_FALLBACK[modeRef.current]), event);
+    turns.current = next;
+    setNoisy(noisyChip(next.slots.at(-1) ?? null, "voice") !== null);
   }, []);
   const phaseRef = useRef<Phase>("idle");
   const openRef = useRef(false);
@@ -186,20 +199,35 @@ export function useAgent(worker: Worker) {
     go(20);
   }, [controls]);
 
-  const sendUser = useCallback((text: string) => {
+  // Hands one typed message to the agent. A throw marks the row, which can then be sent again.
+  const deliver = useCallback((text: string, id: string) => {
     const at = Date.now();
-    lastUser.current = text;
-    dispatch({ type: "user_words", text, at });
-    setRows((all) => [...all, { id: `u${(nextId.current += 1)}`, kind: "user", text }]);
     setThinkingSince(at);
     mark(at);
     pendingRef.current = true;
     try {
       controls.sendUserMessage(text);
+      echoes.current.push(text);
+      setRows((all) => all.map((r) => (r.id === id && r.failed ? { ...r, failed: false } : r)));
     } catch {
+      pendingRef.current = false;
       setThinkingSince(null);
+      setRows((all) => all.map((r) => (r.id === id ? { ...r, failed: true } : r)));
     }
-  }, [controls, dispatch, mark]);
+  }, [controls, mark]);
+
+  // `answer` is false for a suggestion chip: its words are shown and sent, but they are never the worker's answer to a card.
+  // `shown` is the id of a row that already shows the text (a message held while a new conversation connected).
+  const sendUser = useCallback((text: string, answer = true, shown?: string) => {
+    const id = shown ?? `u${(nextId.current += 1)}`;
+    if (answer) {
+      lastUser.current = text;
+      dispatch({ type: "user_words", text, at: Date.now() });
+    }
+    if (!shown) setRows((all) => [...all, { id, kind: "user", text }]);
+    rememberMessage(memory, { role: "worker", text, at: Date.now() });
+    deliver(text, id);
+  }, [deliver, dispatch, memory]);
 
   // ---- an ending ---------------------------------------------------------------------------------------------------
   const finish = useCallback((why: Ending, my: number) => {
@@ -300,9 +328,9 @@ export function useAgent(worker: Worker) {
         }
         if (ticket.current?.context) sendSoon(ticket.current.context);
         if (pendingSend.current !== null) {
-          const text = pendingSend.current;
+          const held = pendingSend.current;
           pendingSend.current = null;
-          setTimeout(() => sendUser(text), 0);
+          setTimeout(() => sendUser(held.text, held.answer, held.id), 0);
         }
       },
       onDisconnect: (details) => {
@@ -322,6 +350,13 @@ export function useAgent(worker: Worker) {
         if (!mine()) return;
         const at = Date.now();
         if (m.role === "user") {
+          // The echo of text this app typed in: its row is shown and its words are already in the turns.
+          const echo = echoes.current.indexOf(m.message);
+          if (echo >= 0) {
+            echoes.current.splice(echo, 1);
+            return;
+          }
+          rememberMessage(memory, { role: "worker", text: m.message, at });
           mark(at);
           pendingRef.current = true;
           lastUser.current = m.message;
@@ -332,6 +367,7 @@ export function useAgent(worker: Worker) {
           return;
         }
         dispatch({ type: "agent_text", text: m.message, at });
+        rememberMessage(memory, { role: "agent", text: m.message, at });
         setThinkingSince(null);
         if (modeRef.current === "chat") {
           setAnnounce(m.message);
@@ -341,7 +377,7 @@ export function useAgent(worker: Worker) {
         setRows((all) => {
           const same = m.response_id !== undefined ? all.findIndex((r) => r.responseId === m.response_id) : -1;
           const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text: m.message,
-            responseId: m.response_id };
+            responseId: m.response_id, lang: lang.current };
           return same >= 0 ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
         });
       },
@@ -355,7 +391,7 @@ export function useAgent(worker: Worker) {
           const same = all.findIndex((r) => r.kind === "agent" && r.responseId === key);
           const text = part.type === "start" ? "" : `${same >= 0 ? (all[same]?.text ?? "") : ""}${part.text}`;
           const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text, responseId: key,
-            streaming: part.type !== "stop" };
+            streaming: part.type !== "stop", lang: lang.current };
           return same >= 0 ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
         });
       },
@@ -505,7 +541,8 @@ export function useAgent(worker: Worker) {
     if (res.status === 200) {
       const body = (await res.json()) as Ticket;
       if (my !== run.current) return;
-      ticket.current = { ...body, context: [body.context, r.opts.context].filter(Boolean).join("\n") };
+      ticket.current = { ...body, context: [body.context, r.opts.context, handoff.current].filter(Boolean).join("\n") };
+      handoff.current = "";
       return afterTicket(my);
     }
     const reason = ((await res.json().catch(() => null)) as { reason?: string; until?: string } | null) ?? {};
@@ -542,6 +579,7 @@ export function useAgent(worker: Worker) {
     want.current = true;
     guardrail.current = false;
     ticket.current = null;
+    echoes.current = [];
     if (turns.current && turns.current.mode !== r.mode) {
       dispatch({ type: "mode", mode: r.mode, fallback: READBACK_FALLBACK[r.mode], at: Date.now() });
     }
@@ -554,7 +592,10 @@ export function useAgent(worker: Worker) {
     setSpeaking(false);
     setUserSpeaking(false);
     setThinkingSince(null);
-    setRows((all) => all.filter((row) => !row.interim));
+    // The first start of a visit brings today's chat back, above whatever this one adds.
+    setRows((all) => (all.length > 0 ? all.filter((row) => !row.interim)
+      : recallToday(memory, new Date()).map((m, i): Row => (m.role === "worker" ? { id: `h${i}`, kind: "user", text: m.text }
+        : { id: `h${i}`, kind: "agent", text: m.text, lang: worker.lang }))));
     sheet.show(null);
     if (!navigator.onLine) {
       setPhaseState("offline");
@@ -594,9 +635,15 @@ export function useAgent(worker: Worker) {
   // ---- the clocks --------------------------------------------------------------------------------------------------
   useEffect(() => {
     if (phase !== "live") return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    // The clock event lets an answer that ran past its 8 seconds leave its card to the tick, so the noisy-site chip can show
+    // while the line is quiet.
+    const timer = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      dispatch({ type: "clock", at });
+    }, 1000);
     return () => clearInterval(timer);
-  }, [phase]);
+  }, [phase, dispatch]);
 
   const working = chips.some((c) => c.state === "run");
   const muted = mode === "voice" && input.isMuted;
@@ -648,6 +695,37 @@ export function useAgent(worker: Worker) {
     };
   }, [dispatch, sendSoon, readBack]);
 
+  // After a drop or the time limit, the chat's next message starts a new conversation without a tap, and goes in once it
+  // connects. `id` is the row that already shows it, if there is one.
+  const resume = (text: string, answer: boolean, id?: string) => {
+    const r = last.current;
+    if (!r || mode !== "chat" || (phase !== "ended" && phase !== "idle")) return;
+    const row = id ?? `u${(nextId.current += 1)}`;
+    if (!id) setRows((all) => [...all, { id: row, kind: "user", text }]);
+    else setRows((all) => all.map((x) => (x.id === id ? { ...x, failed: false } : x)));
+    pendingSend.current = { text, answer, id: row };
+    begin(r);
+  };
+
+  const send = (text: string, answer: boolean) => {
+    const trimmed = text.trim();
+    if (trimmed === "") return;
+    if (phase === "live") return sendUser(trimmed, answer);
+    resume(trimmed, answer);
+  };
+
+  // Talk and Type swap: this session ends and the other starts, with the cards as they are (a `mode` event, never `ended`),
+  // and the new one is told the last turns and the card still open.
+  const switchMode = (to: Mode) => {
+    const r = last.current;
+    if (!r || r.mode === to) return;
+    const text = rows.filter((row) => (row.kind === "user" || row.kind === "agent") && !row.interim && row.text !== "")
+      .map((row) => ({ role: row.kind === "user" ? "worker" as const : "agent" as const, text: row.text }));
+    const t = turns.current;
+    handoff.current = handoffLine(text, t?.slots.find((s) => s.card.id === t.open)?.card ?? null);
+    begin({ ...r, mode: to });
+  };
+
   return {
     phase, mode, ending, limit, announce, rows, chips, speaking, userSpeaking, muted, working, thinkingFor, quietLeft, minutesLeft,
     sheet,
@@ -662,10 +740,16 @@ export function useAgent(worker: Worker) {
       markDisclosed();
       void withMic(run.current);
     },
-    typeInstead: () => {
-      // The mic is refused: the same start in chat, which needs none.
-      const r = last.current;
-      if (r) begin({ ...r, mode: "chat", n: r.n });
+    typeInstead: () => switchMode("chat"),
+    switchMode,
+    noisy: noisy && mode === "voice" && phase === "live",
+    // A suggestion chip: its words go to the agent, and they never answer a card.
+    pick: (text: string) => send(text, false),
+    retry: (id: string) => {
+      const row = rows.find((r) => r.id === id && r.failed);
+      if (!row) return;
+      if (phase === "live") deliver(row.text, id);
+      else resume(row.text, true, id);
     },
     toggleMute: () => {
       if (mode !== "voice") return;
@@ -677,18 +761,7 @@ export function useAgent(worker: Worker) {
       const r = last.current;
       if (r) begin(r);
     },
-    send: (text: string) => {
-      const trimmed = text.trim();
-      if (trimmed === "") return;
-      if (phase === "live") return sendUser(trimmed);
-      // After a drop or the time limit, the chat's next message starts a new conversation without a tap.
-      const r = last.current;
-      if (r && mode === "chat" && (phase === "ended" || phase === "idle")) {
-        setRows((all) => [...all, { id: `u${(nextId.current += 1)}`, kind: "user", text: trimmed }]);
-        pendingSend.current = trimmed;
-        begin(r);
-      }
-    },
+    send: (text: string) => send(text, true),
     // Used by the pill's open button and anything else that brings the sheet back.
     reopen: (opener: HTMLElement | null) => sheet.show(opener),
   };

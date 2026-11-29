@@ -291,6 +291,10 @@
 .dm-agent-input { flex: 1; min-width: 0; min-height: var(--target-min); font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--ink-3); border-radius: var(--radius-pill); padding: 0 var(--space-4); }
 .dm-agent-input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .dm-agent-send { padding: 0; width: var(--target-min); flex: none; }
+/* Chat (plan 02 Task 8): the speaker under a reply, a message that didn't go, and the noisy-site chip at 64 px. */
+.dm-agent-speaker { margin-block-start: var(--space-1); }
+.dm-agent-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: var(--space-1); }
+.dm-agent-noisy { min-height: 64px; align-self: stretch; }
 .dm-agent-steps { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); font-size: 16px; line-height: 24px; }
 .dm-agent-pill { position: fixed; inset-inline: var(--space-4); inset-block-end: calc(var(--dock-h) + env(safe-area-inset-bottom) + var(--space-2)); z-index: 12; max-width: 448px; margin-inline: auto; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow-sheet); border: 1px solid var(--hairline); }
 .dm-agent-pill-open { flex: 1; min-height: var(--target-min); display: flex; align-items: center; gap: var(--space-3); padding-inline: var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer; }

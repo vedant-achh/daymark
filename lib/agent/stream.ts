@@ -17,3 +17,21 @@ export function shownWords(text: string, done: boolean): string {
   const at = text.search(/\s\S*$/);
   return at === -1 ? "" : text.slice(0, at);
 }
+
+const segmenters = new Map<string, Intl.Segmenter>();
+
+// The same, split by Intl.Segmenter's word boundaries in the reply's language: a word still growing at the end of the text
+// is held back, and anything after a finished word (a space, a danda, a full stop) shows. Without Intl.Segmenter (old
+// WebViews) it falls back to shownWords.
+export function settledText(text: string, locale: string, done: boolean): string {
+  if (done) return text;
+  if (typeof Intl.Segmenter !== "function") return shownWords(text, done);
+  let segmenter = segmenters.get(locale);
+  if (!segmenter) {
+    segmenter = new Intl.Segmenter(locale, { granularity: "word" });
+    segmenters.set(locale, segmenter);
+  }
+  let last: Intl.SegmentData | undefined;
+  for (const part of segmenter.segment(text)) last = part;
+  return last?.isWordLike ? text.slice(0, last.index) : text;
+}
