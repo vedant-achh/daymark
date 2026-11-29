@@ -35,12 +35,17 @@ test("intl and speech locales follow the rule", () => {
   assert.equal(languageOf("sat")?.speech, "sat-Olck-IN");
 });
 
-test("every intl locale gives Latin digits", () => {
-  // Digits only: Node's ICU groups kn, ur, sd, doi, mai, mni and sat as 1,234,567 and ks with an Arabic comma, not
-  // 12,34,567, so grouping is left to whoever formats money (see the task report).
+// Node's ICU doesn't give Indian grouping for these eight (ks even uses an Arabic comma). If an ICU update changes
+// one, this list is the thing to edit, so a change in Node shows up here.
+const NOT_INDIAN_GROUPING = ["kn", "ur", "sd", "ks", "doi", "mai", "mni", "sat"];
+
+test("every intl locale gives Latin digits, and Indian grouping except the eight ICU doesn't have", () => {
   for (const l of LANGUAGES) {
     const out = new Intl.NumberFormat(l.intl).format(1234567);
     assert.equal(out.replace(/[^\p{Nd}]/gu, ""), "1234567", `${l.code}: ${out}`);
     assert.match(out, /^[0-9,\u060c]+$/u, l.code);
+    if (NOT_INDIAN_GROUPING.includes(l.code)) assert.notEqual(out, "12,34,567", `${l.code} now groups as Indian: remove it from the list`);
+    else assert.equal(out, "12,34,567", l.code);
   }
+  assert.equal(LANGUAGES.length - NOT_INDIAN_GROUPING.length, 15);
 });

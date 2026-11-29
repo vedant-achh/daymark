@@ -34,3 +34,15 @@ test("text size comes from the prefs cookie", async ({ page, context, baseURL })
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-size", "200");
 });
+
+test("text size doubles the type, not just the root", async ({ page, context, baseURL }) => {
+  const url = baseURL ?? "http://localhost:3109";
+  const size = async (prefs: string) => {
+    await context.addCookies([{ name: "dm_p", value: prefs, url }]);
+    await page.goto("/");
+    return page.locator("p.body").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  };
+  const normal = await size("1.100.1");
+  expect(normal).toBe(18);
+  expect(await size("1.200.1")).toBe(normal * 2);
+});
