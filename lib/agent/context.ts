@@ -13,14 +13,14 @@ function rateOf(view: RecordView, employer: Employer): string {
   const latest = days.reduce<(typeof days)[number] | undefined>((a, b) => (a === undefined || b.seq > a.seq ? b : a), undefined);
   return latest?.body.kind === "work" ? rupees(latest.body.ratePaise) : "none yet";
 }
-// §7.5's start-of-conversation update. Names and rates only: no phone number and no site. Dates are given in full so the
+// §7.5's start-of-conversation update. Names, rates and ids (prepare_entry takes the id from here), no phone number and no site. Dates are given in full so the
 // model never works one out.
 export function contextLine(view: RecordView & { openCards?: readonly { id: string }[] }, screen: string, now: Date,
   lang: Lang): string {
   const today = todayIST(now);
   const week = demoWeek(today);
   const employers = view.employers.map((e) =>
-    `${e.name}${e.aliases.length > 0 ? ` (also: ${e.aliases.join(", ")})` : ""}, rate ${rateOf(view, e)}`).join("; ");
+    `${e.name}${e.aliases.length > 0 ? ` (also: ${e.aliases.join(", ")})` : ""}, rate ${rateOf(view, e)}, id ${e.id}`).join("; ");
   const waiting = view.openCards?.length ? view.openCards.map((c) => c.id).join(", ") : "none";
   const { worker } = view;
   return [

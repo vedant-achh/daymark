@@ -33,7 +33,16 @@ async function open(): Promise<Db> {
     // connect_timeout fails a dead connection in 10 s instead of hanging the request; idle_timeout lets a quiet
     // instance give its connections back to the pooler.
     const db = drizzle(postgres(url, { max: 5, prepare: false, connect_timeout: 10, idle_timeout: 20 }));
-    if (!(await upToDate(db, migrationsFolder))) await migrate(db, { migrationsFolder });
+    if (!(await upToDate(db, migrationsFolder))) {
+      try {
+        await migrate(db, { migrationsFolder });
+      } catch (err) {
+        // Two cold instances can race the same migration; the loser's transaction fails on a duplicate. Give the
+        // winner a moment, then only rethrow if the database is still behind.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (!(await upToDate(db, migrationsFolder))) throw err;
+      }
+    }
     return db;
   }
   const { PGlite } = await import("@electric-sql/pglite");
