@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { conversationIdOf } from "./mint.ts";
+import { conversationIdOf, deviceOf } from "./mint.ts";
 
 const issue = () => "server-issued";
 
@@ -17,4 +17,12 @@ test("a response with neither gets the server-issued id", () => {
   assert.equal(conversationIdOf({ signed_url: "wss://x.test/c?agent_id=a1" }, issue), "server-issued");
   assert.equal(conversationIdOf({ token: "t", conversation_id: "" }, issue), "server-issued");
   assert.equal(conversationIdOf({}, issue), "server-issued");
+});
+
+test("a device cookie is kept only in the shape the server mints", () => {
+  const good = "A".repeat(22);
+  assert.equal(deviceOf(good, issue), good);
+  for (const bad of [undefined, "", "short", `${good}x`, `${"A".repeat(21)}=`, `${"A".repeat(21)}+`, "x".repeat(5000)]) {
+    assert.equal(deviceOf(bad, issue), "server-issued");
+  }
 });

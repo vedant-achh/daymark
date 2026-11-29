@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ramesh, selvi, entry } from "../engine/fixture.ts";
+import { e1, ramesh, selvi, entry } from "../engine/fixture.ts";
 import type { RecordView } from "../engine/types.ts";
 import { contextLine } from "./context.ts";
 
@@ -43,4 +43,15 @@ test("it holds no phone number or site", () => {
 test("it starts with \"Context update:\"", () => {
   assert.ok(contextLine(ramesh, "home", sat, "hi").startsWith("Context update:"));
   void entry;
+});
+
+const work = (rate: number) => ({ kind: "work" as const, employerId: "e1", date: "2026-11-21", part: "full" as const, ratePaise: rate });
+
+test("a corrected rate shows, and a removed day's rate doesn't", () => {
+  const fixed: RecordView = { ...ramesh, employers: [e1], entries: [entry(1, work(70000)),
+    entry(2, { kind: "fix", of: 1, body: work(80000) })] };
+  assert.match(contextLine(fixed, "home", sat, "hi"), /rate ₹800/);
+  const removed: RecordView = { ...ramesh, employers: [e1], entries: [entry(1, work(60000)), entry(2, work(70000)),
+    entry(3, { kind: "removal", of: 2, reason: "wrong day" })] };
+  assert.match(contextLine(removed, "home", sat, "hi"), /rate ₹600/);
 });

@@ -5,6 +5,7 @@ import { addDays, todayIST } from "@/lib/engine/dates";
 import { sameOrigin, readJsonObject } from "@/lib/http";
 import { agentId, mint, procedureIds } from "@/lib/agent/eleven";
 import { contextLine } from "@/lib/agent/context";
+import { deviceOf } from "@/lib/agent/mint";
 import { LIMITS, type Mode } from "@/lib/agent/config";
 import { PROCEDURES, START_PROCEDURES, type ProcedureName } from "@/lib/agent/procedures";
 import { readConsent } from "@/lib/record/privacy";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
 
   const now = new Date();
   const jar = await cookies();
-  const device = jar.get(DEVICE_COOKIE)?.value ?? randomBytes(16).toString("base64url");
+  const device = deviceOf(jar.get(DEVICE_COOKIE)?.value, () => randomBytes(16).toString("base64url"));
   const [byDevice, byApp] = await Promise.all([usedToday(db, { device }, now), usedToday(db, {}, now)]);
   if (byDevice >= LIMITS.sessionsPerDevice || byApp >= LIMITS.sessionsPerApp) {
     // The caps reset at midnight IST.
@@ -59,3 +60,4 @@ export async function POST(request: Request) {
     return refuse({ reason: "provider_error" }, 502);
   }
 }
+

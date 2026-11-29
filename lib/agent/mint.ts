@@ -11,3 +11,9 @@ export function conversationIdOf(response: Record<string, unknown>, issue: () =>
   }
   return issue();
 }
+
+// The device id for the daily count: the cookie's value when it is exactly what the server mints (16 bytes as base64url,
+// 22 characters), otherwise a fresh one. A client value in any other shape is never stored.
+export function deviceOf(cookie: string | undefined, issue: () => string): string {
+  return cookie !== undefined && /^[A-Za-z0-9_-]{22}$/.test(cookie) ? cookie : issue();
+}
