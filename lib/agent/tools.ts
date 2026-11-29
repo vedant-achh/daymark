@@ -131,8 +131,9 @@ export const TOOLS: readonly ToolDecl[] = [
   }, ["form", "field", "value"])),
   tool("make_document", "Builds a document from the record and opens its preview. It changes nothing in the record.",
     fields({
-      kind: text("Which document: a board pack part, the hisaab, a helpline case summary or the full record."),
-      signer: text("Who signs it, for a page to sign."),
+      kind: choice(["sheet", "sign", "affidavit", "record", "declaration"], "sheet: the board form's copy sheet. sign: "
+        + "the page for the signer. affidavit: the age affidavit. record: the full record. declaration: the Self "
+        + "Declaration, which opens its review first and is made only by the worker's own words."),
     }, ["kind"])),
   tool("share_document", "Shows a share card for one document.", fields({
     document_id: text("The document's id."),
