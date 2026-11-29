@@ -131,6 +131,7 @@ export const ta: Record<CoreKey, Message> | null = {
   keptSoon: "நெட் வந்ததும் அனுப்பப்படும்",
   keptTitle: "போனில் உள்ள பதிவுகள்",
   keptNeedsFix: "திருத்தம் தேவை",
+  keptRemoved: "பதிவு நீக்கப்பட்டது",
   notifications: "அறிவிப்புகள்",
   rateLabel: "தினக்கூலி",
   earnedLabel: "வருமானம்",
