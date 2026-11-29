@@ -3,6 +3,7 @@ import { rupees } from "@/lib/engine/money";
 import type { Balance, DayMark } from "@/lib/engine/projections";
 import type { Employer, Lang } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
+import { Amt } from "./amount";
 import { DayStrip } from "./day-strip";
 import { Monogram } from "./employer-chip";
 
@@ -10,7 +11,7 @@ import { Monogram } from "./employer-chip";
 function Figure({ paise, word }: { paise: number; word: string }) {
   return (
     <p>
-      <span className="figure-l">{rupees(paise)}</span> <span className="body dm-2">{word}</span>
+      <span className="figure-l"><Amt>{rupees(paise)}</Amt></span> <span className="body dm-2">{word}</span>
     </p>
   );
 }
@@ -39,7 +40,7 @@ export function BalanceCard({ employer, tint, balance, marks, today, lang }:
           <p className="dm-tag">{t(lang, "daysSoFar", { count: balance.platformDays })}</p>
         </>
       ) : settled ? (
-        <p className="body dm-paid dm-strong">{received > 0 ? t(lang, "settledReceived", { amount: rupees(received) }) : t(lang, "settled")}</p>
+        <p className="body dm-paid dm-strong">{received > 0 ? <Amt>{t(lang, "settledReceived", { amount: rupees(received) })}</Amt> : t(lang, "settled")}</p>
       ) : owed > 0 ? (
         <Figure paise={owed} word={t(lang, "owed")} />
       ) : (

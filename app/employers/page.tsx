@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactElement } from "react";
+import { Amt } from "@/components/amount";
 import { Monogram } from "@/components/employer-chip";
 import { EmployerSheet } from "@/components/employer-sheet";
 import { BackButton, Pending } from "@/components/navigation";
@@ -57,7 +58,7 @@ export default async function Employers(): Promise<ReactElement> {
           <p className="body dm-2">{t(lang, "firstEmployer", { noun: packs[pack].employerNoun[screenLang(lang)] })}</p>
         ) : (
           <>
-            <p className="figure-l">{total}</p>
+            <p className="figure-l"><Amt>{total}</Amt></p>
             <ul className="dm-list" aria-labelledby="employers-title">
               {rows.map(({ employer, tint, balance }) => {
                 // Every line wraps, so a long name, phone or date never ends in an ellipsis on a narrow phone.
@@ -76,9 +77,9 @@ export default async function Employers(): Promise<ReactElement> {
                       <Monogram name={employer.name} tint={tint} />
                       <div>
                         <p className="body dm-strong">{employer.name}</p>
-                        {lines.map((line) => <p key={line} className="dm-tag whitespace-normal text-pretty">{line}</p>)}
+                        {lines.map((line) => <p key={line} className="dm-tag whitespace-normal text-pretty"><Amt>{line}</Amt></p>)}
                       </div>
-                      <span className="dm-amt">{standing(lang, employer, balance)}</span>
+                      <span className="dm-amt"><Amt>{standing(lang, employer, balance)}</Amt></span>
                     </Link>
                   </li>
                 );

@@ -93,6 +93,20 @@ export async function restoreRecord(
   return moved ? { ok: true, workerId: moved.workerId, code: grouped(next) } : { ok: false, reason: "no_match" };
 }
 
+// Whether a typed code is this worker's own, with nothing swapped: the app lock's way back when its PIN is forgotten.
+// "no_code" means there is nothing to check against (no pepper, or the worker has no code), and the lock lets go then.
+export async function codeIsMine(db: Db, workerId: string, typed: string): Promise<"yes" | "no" | "bad_code" | "no_code"> {
+  const pepper = restorePepper();
+  if (pepper === null) return "no_code";
+  const [row] = await db.select({ hash: restoreCodes.hash }).from(restoreCodes).where(eq(restoreCodes.workerId, workerId));
+  if (!row) return "no_code";
+  const digits = restoreCodeDigits(typed);
+  if (digits === null) return "bad_code";
+  const want = Buffer.from(row.hash, "hex");
+  const got = Buffer.from(hashOf(digits, pepper), "hex");
+  return want.length === got.length && timingSafeEqual(want, got) ? "yes" : "no";
+}
+
 // Whether the worker has a code, which Privacy's row reads to name its button.
 export async function hasRestoreCode(db: Db, workerId: string): Promise<boolean> {
   const [row] = await db.select({ workerId: restoreCodes.workerId }).from(restoreCodes).where(eq(restoreCodes.workerId, workerId));

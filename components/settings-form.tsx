@@ -2,10 +2,12 @@
 
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactElement, type ReactNode, useId, useState } from "react";
+import { type ReactElement, type ReactNode, useId, useState, useSyncExternalStore } from "react";
 import { SlowWait, useAbort } from "@/components/slow-wait";
 import { Switch } from "@/components/ui/switch";
+import { hasPin, removePin, setPin as setLockPin, subscribeLock } from "@/lib/app-lock";
 import type { LangCode } from "@/lib/engine/languages";
 import type { Prefs } from "@/lib/prefs";
 import type { Setting, SettingProblem } from "@/lib/engine/setting";
@@ -17,6 +19,12 @@ export type SettingsWords = {
   profile: string; profileNote: string; profileNoPack: string; name: string; dob: string; save: string; saving: string;
   saved: string; failed: string; tryAgain: string; offSaveWaits: string; problems: Record<SettingProblem, string>;
   fields: { fatherName: string; post: string; presentAddress: string; nomineeName: string; nomineeRelation: string };
+  lock: {
+    title: string; note: string; on: string; pin: string; pinAgain: string; set: string; change: string; off: string;
+    bad: string; mismatch: string; notKept: string; needsCode: string; privacy: string;
+  };
+  hide: { title: string; note: string };
+  script: { title: string; deva: string; roman: string; note: string };
 };
 
 type Props = {
@@ -31,6 +39,8 @@ type Props = {
   // The board pack's answers, and whether this worker's pack takes them at all.
   answers: Record<"fatherName" | "post" | "presentAddress" | "nomineeName" | "nomineeRelation", string>;
   hasPackFields: boolean;
+  // Whether the worker has a restore code, which a PIN needs: it is the way back when the PIN is forgotten.
+  canLock: boolean;
   languages: { code: string; name: string; dir: "ltr" | "rtl"; checked: boolean }[];
   states: { code: string; name: string }[];
 };
@@ -102,6 +112,61 @@ async function savePrefs(words: SettingsWords, prefs: Prefs, signal: AbortSignal
   return (await post("/api/prefs", prefs, signal))?.status === 204 ? null : words.failed;
 }
 
+const digitsOnly = (typed: string): string => typed.replace(/\D/g, "").slice(0, 4);
+
+// The app lock (pain point 16). Nothing here goes to the server: the PIN's salted hash stays in this phone's storage.
+function LockSection({ words, canLock, titleId }: { words: SettingsWords; canLock: boolean; titleId: string }): ReactElement {
+  const on = useSyncExternalStore(subscribeLock, hasPin, () => false);
+  const [pin, setPin] = useState("");
+  const [again, setAgain] = useState("");
+  const [line, setLine] = useState<{ kind: "saved" } | { kind: "problem"; text: string } | null>(null);
+  const w = words.lock;
+
+  const keep = async () => {
+    if (pin.length !== 4) return setLine({ kind: "problem", text: w.bad });
+    if (pin !== again) return setLine({ kind: "problem", text: w.mismatch });
+    if (!(await setLockPin(pin))) return setLine({ kind: "problem", text: w.notKept });
+    setPin("");
+    setAgain("");
+    setLine({ kind: "saved" });
+  };
+
+  return (
+    <section className="dm-stack" aria-labelledby={titleId}>
+      <h2 className="title" id={titleId}>{w.title}</h2>
+      <p className="dm-tag">{w.note}</p>
+      {on && <p className="dm-note"><CheckIcon className="dm-i" weight="bold" aria-hidden />{w.on}</p>}
+      {canLock ? (
+        <>
+          <Field label={w.pin}>
+            <input className="dm-input tabular-nums" type="password" inputMode="numeric" name="new-pin" autoComplete="off" maxLength={4}
+              value={pin} onChange={(e) => { setPin(digitsOnly(e.target.value)); setLine(null); }} />
+          </Field>
+          <Field label={w.pinAgain}>
+            <input className="dm-input tabular-nums" type="password" inputMode="numeric" name="new-pin-again" autoComplete="off" maxLength={4}
+              value={again} onChange={(e) => { setAgain(digitsOnly(e.target.value)); setLine(null); }} />
+          </Field>
+          <button type="button" className="dm-btn dm-btn-primary dm-btn-lg dm-press dm-self-start" onClick={() => void keep()}>
+            {on ? w.change : w.set}
+          </button>
+        </>
+      ) : (
+        !on && (
+          <>
+            <p className="dm-tag">{w.needsCode}</p>
+            <Link href="/privacy" className="dm-btn dm-btn-secondary dm-press dm-self-start">{w.privacy}</Link>
+          </>
+        )
+      )}
+      {on && <button type="button" className="dm-btn dm-btn-secondary dm-press dm-self-start" onClick={removePin}>{w.off}</button>}
+      <div role="status" aria-live="polite">
+        {line?.kind === "saved" && <p className="dm-note"><CheckIcon className="dm-i" weight="bold" aria-hidden />{words.saved}</p>}
+        {line?.kind === "problem" && <p className="dm-problem"><WarningCircleIcon className="dm-i shrink-0" weight="fill" aria-hidden />{line.text}</p>}
+      </div>
+    </section>
+  );
+}
+
 function Choice({ on, onPick, className, children }: { on: boolean; onPick: () => void; className: string; children: ReactNode }): ReactElement {
   return (
     <button type="button" className={`${className} dm-press`} aria-pressed={on} onClick={onPick}>
@@ -121,6 +186,8 @@ export function SettingsForm(props: Props): ReactElement {
   const [lang, setLang] = useState<string>(props.lang);
   const [size, setSize] = useState<Prefs["size"]>(prefs.size);
   const [aloud, setAloud] = useState(prefs.aloud);
+  const [hide, setHide] = useState(prefs.hide);
+  const [roman, setRoman] = useState(prefs.roman);
   const [pack, setPack] = useState(props.pack);
   const [state, setState] = useState(props.state);
   const [city, setCity] = useState(props.city);
@@ -167,7 +234,7 @@ export function SettingsForm(props: Props): ReactElement {
         </div>
         {/* The sentence is sized against the page's own size, so it shows what the chosen size will look like. */}
         <p className="set-preview" style={{ fontSize: `${(size / prefs.size) * 1.125}rem` }}>{words.preview}</p>
-        <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { size, aloud: prefs.aloud }, s)} />
+        <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { ...prefs, size }, s)} />
       </section>
 
       <section className="dm-stack" aria-labelledby={`${ids}-aloud`}>
@@ -180,8 +247,36 @@ export function SettingsForm(props: Props): ReactElement {
           </span>
         </label>
         <p className="dm-tag">{words.aloudNote}</p>
-        <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { size: prefs.size, aloud }, s)} />
+        <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { ...prefs, aloud }, s)} />
       </section>
+
+      {/* The script switch is for Hindi only: Roman letters read from the hi-Latn table, Devanagari where a key is missing. */}
+      {lang === "hi" && (
+        <section className="dm-stack" aria-labelledby={`${ids}-script`}>
+          <h2 className="title" id={`${ids}-script`}>{words.script.title}</h2>
+          <div className="dm-chips" role="group" aria-labelledby={`${ids}-script`}>
+            <Choice on={!roman} onPick={() => setRoman(false)} className="dm-chip dm-chip-plain">{words.script.deva}</Choice>
+            <Choice on={roman} onPick={() => setRoman(true)} className="dm-chip dm-chip-plain">{words.script.roman}</Choice>
+          </div>
+          <p className="dm-tag">{words.script.note}</p>
+          <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { ...prefs, roman }, s)} />
+        </section>
+      )}
+
+      <section className="dm-stack" aria-labelledby={`${ids}-hide`}>
+        <h2 className="title" id={`${ids}-hide`}>{words.hide.title}</h2>
+        <label className="dm-switchrow w-full">
+          <span className="body dm-strong">{words.hide.title}</span>
+          <span className="dm-row-h">
+            <span className="label dm-2" aria-hidden>{hide ? words.on : words.off}</span>
+            <Switch checked={hide} onCheckedChange={setHide} />
+          </span>
+        </label>
+        <p className="dm-tag">{words.hide.note}</p>
+        <SaveRow words={words} lang={props.lang} run={(s) => savePrefs(words, { ...prefs, hide }, s)} />
+      </section>
+
+      <LockSection words={words} canLock={props.canLock} titleId={`${ids}-lock`} />
 
       <section className="dm-stack" aria-labelledby={`${ids}-work`}>
         <h2 className="title" id={`${ids}-work`}>{words.work}</h2>

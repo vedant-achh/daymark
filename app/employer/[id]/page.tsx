@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactElement } from "react";
+import { Amt } from "@/components/amount";
 import { Breakdown } from "@/components/breakdown";
 import { EmployerSheet, HandEntryButton } from "@/components/employer-sheet";
 import { Money } from "@/components/figures";
@@ -16,6 +17,7 @@ import { settlementOf } from "@/lib/agent/say/settlement";
 import { getDb } from "@/lib/db/client";
 import { dateLabel } from "@/lib/engine/dates";
 import { rupees } from "@/lib/engine/money";
+import { MASK } from "@/lib/mask";
 import { balances, breakdownLines, daysOf } from "@/lib/engine/projections";
 import { t } from "@/lib/i18n";
 import { readRecord } from "@/lib/record/read";
@@ -81,12 +83,12 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
         <section className={!platform && owed === 0 ? "dm-card dm-card-paid" : "dm-card"} aria-labelledby="standing">
           {platform ? (
             <>
-              <p id="standing"><Money paise={balance.earnedPaise} className="figure-l" /> <span className="body dm-2">{t(lang, "earned")}</span></p>
+              <p id="standing"><Amt masked={MASK}><Money paise={balance.earnedPaise} className="figure-l" /></Amt> <span className="body dm-2">{t(lang, "earned")}</span></p>
               <p className="dm-tag">{t(lang, "daysSoFar", { count: balance.platformDays })}</p>
             </>
           ) : (
-            <p id="standing">{owed === 0 ? <span className="title dm-paid">{owedLine}</span> : (
-              <><Money paise={Math.abs(owed)} className="figure-l" /> <span className="body dm-2">{t(lang, owed > 0 ? "owed" : "moreThanOwed")}</span></>
+            <p id="standing">{owed === 0 ? <span className="title dm-paid"><Amt>{owedLine}</Amt></span> : (
+              <><Amt masked={MASK}><Money paise={Math.abs(owed)} className="figure-l" /></Amt> <span className="body dm-2">{t(lang, owed > 0 ? "owed" : "moreThanOwed")}</span></>
             )}</p>
           )}
           {/* The bar fills from its start as the screen opens. */}
@@ -103,7 +105,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
             {!platform && (
               <div>
                 <dt className="label dm-2">{t(lang, "paidLabel")}</dt>
-                <dd className="body dm-strong"><Money paise={balance.paidPaise} /></dd>
+                <dd className="body dm-strong"><Amt masked={MASK}><Money paise={balance.paidPaise} /></Amt></dd>
               </div>
             )}
             {!platform && days !== "" && (
@@ -115,7 +117,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
             {!platform && balance.ratePaise !== null && (
               <div>
                 <dt className="label dm-2">{t(lang, "rateLabel")}</dt>
-                <dd className="body dm-strong">{rupees(balance.ratePaise)}</dd>
+                <dd className="body dm-strong"><Amt>{rupees(balance.ratePaise)}</Amt></dd>
               </div>
             )}
             {/* A platform's earnings arrive with its days, so "nothing received" there would read as unpaid work. */}
@@ -123,7 +125,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
               <div>
                 <dt className="label dm-2">{t(lang, "lastPaidLabel")}</dt>
                 <dd className="body dm-strong">
-                  {lastLine}
+                  <Amt>{lastLine}</Amt>
                 </dd>
               </div>
             )}
@@ -149,17 +151,17 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
           <Breakdown summary={t(lang, "howWorkedOut")} after={actions}>
             <h2 className="label dm-2" id="worked">{t(lang, "kind_work")}</h2>
             <ul className="dm-stack" aria-labelledby="worked">
-              {workLines.map((line) => <li key={line} className="body">{line}</li>)}
+              {workLines.map((line) => <li key={line} className="body"><Amt>{line}</Amt></li>)}
             </ul>
             {takenOff.length > 0 && (
               <>
                 <h2 className="label dm-2 mbs-4" id="taken-off">{t(lang, "takenOff")}</h2>
                 <ul className="dm-stack" aria-labelledby="taken-off">
-                  {takenOff.map((line) => <li key={line} className="body">{line}</li>)}
+                  {takenOff.map((line) => <li key={line} className="body"><Amt>{line}</Amt></li>)}
                 </ul>
               </>
             )}
-            <p className="body dm-strong mbs-4">{owedLine}</p>
+            <p className="body dm-strong mbs-4"><Amt>{owedLine}</Amt></p>
           </Breakdown>
         ) : actions}
       </main>
