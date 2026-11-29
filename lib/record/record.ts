@@ -46,6 +46,12 @@ async function cardRow(db: Db, workerId: string, cardId: string) {
   return row;
 }
 
+// The worker's card made for this client key, in whatever state it is now.
+async function cardByKey(db: Db, workerId: string, clientKey: string) {
+  const [row] = await db.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.clientKey, clientKey)));
+  return row;
+}
+
 // The body with every string in NFC, so the body column holds the text the canonical string covers.
 const nfc = (body: EntryBody): EntryBody =>
   JSON.parse(JSON.stringify(body), (_key, value: unknown) => (typeof value === "string" ? value.normalize("NFC") : value));
@@ -87,7 +93,8 @@ export async function preview(db: Db, workerId: string, input: unknown, now: Dat
   return made.ok ? { ok: true, text: made.text, say: made.say, draft: made.draft } : made;
 }
 
-type Making = { now: Date; source: Source; lang: Lang; conversationId?: string; transcript?: string };
+// clientKey is the key a phone gave an entry it kept offline: a worker's card with that key is made once.
+type Making = { now: Date; source: Source; lang: Lang; conversationId?: string; transcript?: string; clientKey?: string };
 
 // Hand entry's आगे. One locked step makes the new card and crosses the card it replaces. A replaced card that was
 // saved meanwhile makes nothing, and a retried आगे gets back the open card its input already made.
@@ -96,6 +103,9 @@ export async function make(db: Db, workerId: string, input: unknown, opts: Makin
   return locked(db, workerId, async (tx) => {
     const old = opts.replaces === undefined ? undefined : await cardRow(tx, workerId, opts.replaces);
     if (old?.status === "saved") return { ok: false, reason: "replaced_saved" };
+    // A resend of an entry kept on the phone gets its card back, whatever became of it, before any limit is checked.
+    const sent = opts.clientKey === undefined ? undefined : await cardByKey(tx, workerId, opts.clientKey);
+    if (sent) return { ok: true, card: cardOf(sent) };
     // ponytail: a retry is matched by its input among the open cards; a request id column would tie it to one form.
     const open = (await tx.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open"))))
       .filter((c) => c.id !== old?.id);
@@ -114,11 +124,13 @@ export async function prepare(db: Db, workerId: string, input: unknown, opts: Ma
   const made = draftCard(await readRecord(db, workerId), input, opts.now, opts.lang);
   if (!made.ok) return made;
   const { draft, text, say, verb, numbers, hash } = made;
+  // The unique index on (worker, clientKey) settles a race: the loser reads the card the winner made.
   const [row] = await db.insert(cards).values({ workerId, status: "open", draft, text, say, hash, verb, numbers,
     source: opts.source, conversationId: opts.conversationId, transcript: opts.transcript, lang: opts.lang,
-    createdAt: opts.now }).returning();
-  if (!row) throw new Error("prepare: the card insert returned no row");
-  return { ok: true, card: cardOf(row) };
+    clientKey: opts.clientKey, createdAt: opts.now }).onConflictDoNothing({ target: [cards.workerId, cards.clientKey] }).returning();
+  const stored = row ?? (opts.clientKey === undefined ? undefined : await cardByKey(db, workerId, opts.clientKey));
+  if (!stored) throw new Error("prepare: the card insert returned no row");
+  return { ok: true, card: cardOf(stored) };
 }
 
 export async function confirm(db: Db, workerId: string,

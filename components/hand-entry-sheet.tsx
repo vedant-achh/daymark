@@ -5,23 +5,28 @@ import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { type CSSProperties, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { toast } from "@/components/ui/toast";
 import { todayIST } from "@/lib/engine/dates";
 import { parseRupees } from "@/lib/engine/money";
 import { carried } from "@/lib/engine/projections";
 import { asciiDigits } from "@/lib/engine/text";
 import type { BaseBody, Employer, Entry, Lang, Worker } from "@/lib/engine/types";
-import { type BaseItem, type Draft, type ItemInput, NEW_EMPLOYER, type Problem, type ProblemCode } from "@/lib/engine/validate";
+import { type BaseItem, type CardInput, type Draft, type ItemInput, NEW_EMPLOYER, type Problem, type ProblemCode } from "@/lib/engine/validate";
 import { problemLine, screenLang, t } from "@/lib/i18n";
+import { drop, keep } from "@/lib/outbox";
 import { packs } from "@/lib/packs";
 import type { Card } from "@/lib/record/record";
+import { outboxStore, useMark, useOnline } from "@/lib/use-outbox";
 import { type Sheet, useRefresh } from "@/lib/use-sheet";
 import { CardFlow, type Closed, cards } from "./card-flow";
 import { Monogram } from "./employer-chip";
 
 // What opens hand entry: a fix of an entry, a kind and employer to start from, a range of days, or a card's own input.
-// With `card`, that card shows first, over the closed form, as if आगे had made it.
+// With `card`, that card shows first, over the closed form, as if आगे had made it. With `keptKey`, the form is an entry
+// kept on the phone, and it goes up again under that key.
 export type HandEntryPreset = {
   fixOf?: Pick<Entry, "seq" | "body">; kind?: BaseBody["kind"]; employerId?: string; range?: boolean; item?: ItemInput; card?: Card;
+  keptKey?: string;
 };
 
 type Form = {
@@ -38,8 +43,10 @@ type Form = {
   amount: string; // the amount, or a platform day's earnings
 };
 
-// A preview that failed, offline or on a server fault, has no problems to show and says so.
-type Preview = { body: string; ok: true; text: string; draft: Draft } | { body: string; ok: false; problems: Problem[]; failed?: true };
+// A preview that failed, on the network or on a server fault, has no problems to show and says so. A network failure
+// also lets the entry be kept on the phone.
+type Preview = { body: string; ok: true; text: string; draft: Draft }
+  | { body: string; ok: false; problems: Problem[]; failed?: true; network?: true };
 // The rate the card would use for an employer when the form sends none.
 type Usual = { employer: string | null; paise: number | null };
 
@@ -143,6 +150,8 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const id = useId();
   const today = useToday();
   const refresh = useRefresh();
+  const online = useOnline();
+  const mark = useMark();
   const [form, setForm] = useState(() => formOf(preset, kinds[0] ?? "work"));
   const set = (patch: Partial<Form>) => setForm((was) => ({ ...was, ...patch }));
   // The latest preview, and the rate the card would use, from the last preview that sent no rate.
@@ -156,14 +165,15 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const [tries, setTries] = useState(0);
   // The card the form would make, asked for 300 ms after the last change.
   useEffect(() => {
-    if (!sheet.open || body === null) return;
+    if (!sheet.open || body === null || !online) return;
     const controller = new AbortController();
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       void cards.preview(body, controller.signal).then((response) => {
         if (controller.signal.aborted) return;
         if (response === null || (response.status !== 200 && response.status !== 422)) {
-          setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: [], failed: true } }));
+          setPreviewed((was) => ({ ...was,
+            preview: { body, ok: false, problems: [], failed: true, ...(response === null ? { network: true as const } : {}) } }));
           retry = setTimeout(() => setTries((n) => n + 1), 3000);
           return;
         }
@@ -179,8 +189,10 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
       clearTimeout(retry);
       controller.abort();
     };
-  }, [body, sheet.open, rate, employer, tries]);
+  }, [body, sheet.open, rate, employer, tries, online]);
   const current = body === null ? null : preview;
+  // With no network, the entry can be kept on the phone instead. The server checks its fields when the card is made.
+  const offline = !online || (current?.ok === false && current.network === true);
 
   const problems = current?.ok === false ? current.problems : [];
   const filled: Record<string, boolean> = {
@@ -213,10 +225,12 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
     setMaking(true);
     setNotMade(false);
     setAlreadySaved(false);
-    // The server crosses the card this one replaces in the same step that makes it.
-    const response = await cards.make(
-      replacing ? { ...(JSON.parse(body) as object), replaces: replacing.id } : body);
+    // The server crosses the card this one replaces in the same step that makes it. An entry kept on the phone goes up
+    // under its own key, so it makes one card however often it is sent.
+    const extra = { ...(replacing ? { replaces: replacing.id } : {}), ...(preset.keptKey ? { clientKey: preset.keptKey } : {}) };
+    const response = await cards.make(Object.keys(extra).length > 0 ? { ...(JSON.parse(body) as object), ...extra } : body);
     if (response?.status === 200 && response.data.card) {
+      if (preset.keptKey) drop(outboxStore, preset.keptKey);
       setReplacing(null);
       setCrossed(false);
       setCard(response.data.card);
@@ -232,6 +246,25 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
       setNotMade(true);
     }
     setMaking(false);
+  };
+
+  // With no network the entry stays on the phone and goes up when the network is back. Its fields are checked then.
+  const [keepError, setKeepError] = useState<"full" | "no_storage" | null>(null);
+  const canKeep = item !== null && body !== null && filled.employer === true;
+  const keepOnPhone = () => {
+    if (!canKeep || item === null) return;
+    // The form's own input, as the worker filled it. The server's validate reads it when the card is made.
+    const input = { items: [item] } as CardInput;
+    const kept = mark === null ? ({ ok: false, reason: "no_storage" } as const) : keep(outboxStore, mark, input, new Date(), preset.keptKey);
+    if (!kept.ok) {
+      setKeepError(kept.reason);
+      return;
+    }
+    setKeepError(null);
+    setForm(formOf(preset, kinds[0] ?? "work"));
+    setPreviewed({ preview: null, usual: null });
+    sheet.onOpenChange(false);
+    toast.add({ title: t(lang, "keptOnPhone"), type: "saved" });
   };
 
   const cardClosed = (how: Closed, closed: Card) => {
@@ -261,7 +294,8 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
       <DrawerContent finalFocus={sheet.finalFocus}>
         <form className="dm-sheet-body" onSubmit={(event) => {
           event.preventDefault();
-          void make();
+          if (offline) keepOnPhone();
+          else void make();
         }}>
           <span className="dm-grab" aria-hidden="true" />
           <DrawerTitle className="title">{t(lang, crossed ? "whatsWrong" : "addByHand")}</DrawerTitle>
@@ -376,15 +410,18 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
             )}
             <section className="dm-preview dm-rise" aria-label={t(lang, "previewLabel")} aria-live="polite" style={order(5)}>
               <p className="label dm-2">{t(lang, "previewLabel")}</p>
-              {current?.ok ? <p className="readback">{current.text}</p>
+              {offline ? <p className="body dm-2">{t(lang, "offlinePreview")}</p>
+                : current?.ok ? <p className="readback">{current.text}</p>
                 : current?.failed ? <p className="dm-problem" role="status">{t(lang, "previewFailed")}</p>
                 : <p className="body dm-2">{t(lang, problems.length > 0 ? "previewFix" : "previewEmpty")}</p>}
               {elsewhere.map((code) => <FieldProblem key={code} id={`${id}${code}`} code={code} lang={lang} />)}
             </section>
             <div className="dm-field dm-rise" style={order(6)}>
-              <button type="submit" className="dm-btn dm-btn-primary dm-btn-lg dm-btn-block dm-press" disabled={!ready || making}>
-                {t(lang, making ? "making" : "next")}
+              <button type="submit" className="dm-btn dm-btn-primary dm-btn-lg dm-btn-block dm-press"
+                disabled={offline ? !canKeep : !ready || making}>
+                {offline ? t(lang, "keepOnPhone") : t(lang, making ? "making" : "next")}
               </button>
+              {keepError !== null && <p className="dm-problem" role="alert">{t(lang, keepError === "full" ? "keepFull" : "keepFailed")}</p>}
               {notMade && <p className="dm-problem" role="alert">{t(lang, "notMade")}</p>}
               {alreadySaved && <p className="dm-problem" role="alert">{t(lang, "dayAlreadySaved")}</p>}
             </div>

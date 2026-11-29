@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { isStorable, metaProblems } from "@/lib/engine/validate";
 import { readJsonObject } from "@/lib/http";
 import type { Lang } from "@/lib/engine/types";
+import { uuidShape } from "@/lib/record/read";
 import { make, preview } from "@/lib/record/record";
 import { mintedFor } from "@/lib/record/usage";
 import { currentWorker } from "@/lib/session";
@@ -17,9 +18,10 @@ export async function POST(request: NextRequest) {
   const now = new Date();
   const body = await readJsonObject(request);
   if (!body) return Response.json({ reason: "bad_request" }, { status: 400 });
-  const { items, conversationId, transcript, replaces, lang } = body;
+  const { items, conversationId, transcript, replaces, lang, clientKey } = body;
   if (!isOptionalText(conversationId) || !isOptionalText(transcript)
-    || (replaces !== undefined && typeof replaces !== "string") || (lang !== undefined && !LANGS.includes(lang as Lang))) {
+    || (replaces !== undefined && typeof replaces !== "string") || (lang !== undefined && !LANGS.includes(lang as Lang))
+    || (clientKey !== undefined && (typeof clientKey !== "string" || !uuidShape.test(clientKey)))) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }
   // The agent's conversation id and transcript are capped before anything reads the record.
@@ -37,7 +39,7 @@ export async function POST(request: NextRequest) {
   // The card's own input goes to the record as it came, and the record says what's wrong with it.
   const { ok, ...rest } = request.nextUrl.searchParams.get("preview") === "1"
     ? await preview(db, worker.id, { items }, now, cardLang)
-    : await make(db, worker.id, { items }, { now, source: fromAgent ? "agent" : "hand", lang: cardLang, conversationId, transcript, replaces });
+    : await make(db, worker.id, { items }, { now, source: fromAgent ? "agent" : "hand", lang: cardLang, conversationId, transcript, replaces, clientKey });
   // A card that replaced one saved meanwhile is the server's answer (409); input the record refuses is the worker's (422).
   return Response.json(rest, { status: ok ? 200 : "reason" in rest ? 409 : 422 });
 }
