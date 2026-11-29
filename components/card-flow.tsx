@@ -8,9 +8,9 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
 import type { Answer } from "@/lib/engine/answer";
 import { languageOf } from "@/lib/engine/languages";
-import type { Lang } from "@/lib/engine/types";
+import type { Employer, Lang } from "@/lib/engine/types";
 import type { Problem } from "@/lib/engine/validate";
-import { problemLine, screenLang, t } from "@/lib/i18n";
+import { problemLine, t } from "@/lib/i18n";
 import type * as record from "@/lib/record/record";
 import type { Card } from "@/lib/record/record";
 import { speak } from "@/lib/speak";
@@ -77,7 +77,9 @@ const hasVoice = (bcp47: string) => {
 // A card on its own sheet: its words, read aloud where the browser has a voice for them, the tick that saves it, the
 // cross, and बदलें. A save offers Undo for 8 seconds, and Undo brings the card back waiting for its tick. The flow stays
 // mounted with its sheet closed after a save, so its caller keys it by card and keeps it until the next card.
-export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onClosed: (how: Closed, card: Card) => void }) {
+export function CardFlow({ card, lang, employers, onClosed }: {
+  card: Card; lang: Lang; employers: Pick<Employer, "id" | "name">[]; onClosed: (how: Closed, card: Card) => void;
+}) {
   const sheet = useSheet(`card-${useId().replace(/\W/g, "")}`);
   const refresh = useRefresh();
   // The card on screen. A stale card comes back rewritten, and Undo brings back a new one.
@@ -91,8 +93,8 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
   const undoing = useRef(false);
   const closedBy = useRef<Closed | null>(null);
   const toastId = useRef<string | null>(null);
-  // A card is spoken in the language its screen is written in, which is English until the worker's own table is complete.
-  const voiceLang = languageOf(screenLang(lang))?.speech ?? "en-IN";
+  // The card is spoken in the language it is written in, whatever language the screens are in.
+  const voiceLang = languageOf(shown.lang)?.speech ?? "en-IN";
   const voice = useSyncExternalStore(subscribeVoices, () => hasVoice(voiceLang), () => false);
 
   // The card opens as it arrives, and closes with its toast when the flow goes.
@@ -236,7 +238,7 @@ export function CardFlow({ card, lang, onClosed }: { card: Card; lang: Lang; onC
       <DrawerContent finalFocus={sheet.finalFocus}>
         <div className="dm-sheet-body">
           <span className="dm-grab" aria-hidden="true" />
-          <ReadbackCard card={shown} lang={lang} Title={DrawerTitle}>
+          <ReadbackCard card={shown} lang={lang} employers={employers} Title={DrawerTitle}>
             {voice && (
               <button type="button" className="dm-btn dm-btn-quiet dm-press dm-self-start" onClick={() => {
                 setSpeechFailed(false);

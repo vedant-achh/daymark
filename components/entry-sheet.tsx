@@ -308,7 +308,7 @@ export function EntrySheet({ worker, employers, open, children }: {
             </div>
           )}
         </DrawerContent>
-        {removal && <CardFlow key={removal.n} card={removal.card} lang={lang} onClosed={removalClosed} />}
+        {removal && <CardFlow key={removal.n} card={removal.card} lang={lang} employers={employers} onClosed={removalClosed} />}
       </Drawer>
       {fixing && (
         <HandEntrySheet key={fixing.n} worker={worker} employers={employers} preset={{ fixOf: fixing.fixOf }} sheet={fixSheet} />

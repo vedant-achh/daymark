@@ -70,6 +70,8 @@ function spokenDay(day: number, lang: Lang): string {
 export function whenPhrase(date: string, today: string, lang: Lang, spoken: boolean): string {
   const ago = daysBetween(date, today);
   if (spoken && lang === "en" && ago === 2) return `${numberWords(2, "en")} days ago`;
+  // Tamil's relative words are written out, so the read-back doesn't depend on a browser's CLDR copy.
+  if (lang === "ta" && ago >= 0 && ago <= 2) return ["இன்று", "நேற்று", "நேற்று முன்தினம்"][ago] ?? "";
   if (ago >= 0 && ago <= 2) return new Intl.RelativeTimeFormat(LOCALE[lang], { numeric: "auto" }).format(-ago, "day");
   const label = dateParts(date, lang)
     .map((p) => (spoken && (lang === "hi" || lang === "en") && p.type === "day" ? spokenDay(Number(p.value), lang) : p.value))
@@ -77,8 +79,9 @@ export function whenPhrase(date: string, today: string, lang: Lang, spoken: bool
   return lang === "hi" ? `${label} को` : lang === "en" ? `on ${label}` : label;
 }
 
-// A range, as "23 से 28 नवंबर तक" or "from 23 to 28 November". The month is said once when both dates share it.
-export function rangePhrase(from: string, to: string, lang: "hi" | "en", spoken: boolean): string {
+// A range, as "23 से 28 नवंबर तक", "from 23 to 28 November" or "23 முதல் 28 நவம்பர் வரை". The month is said once when
+// both dates share it.
+export function rangePhrase(from: string, to: string, lang: Lang, spoken: boolean): string {
   const dayMonth = (date: string, month: boolean) =>
     new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", ...(month ? { month: "long" as const } : {}), timeZone: "UTC" })
       .formatToParts(toMs(date))
@@ -86,5 +89,5 @@ export function rangePhrase(from: string, to: string, lang: "hi" | "en", spoken:
       .join("");
   const start = dayMonth(from, from.slice(0, 7) !== to.slice(0, 7));
   const end = dayMonth(to, true);
-  return lang === "hi" ? `${start} से ${end} तक` : `from ${start} to ${end}`;
+  return lang === "hi" ? `${start} से ${end} तक` : lang === "ta" ? `${start} முதல் ${end} வரை` : `from ${start} to ${end}`;
 }

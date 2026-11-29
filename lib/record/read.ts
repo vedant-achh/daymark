@@ -24,8 +24,8 @@ export async function listEmployers(db: Db, workerId: string): Promise<Employer[
 }
 
 export function cardOf(row: typeof cards.$inferSelect): Card {
-  const { id, status, text, say, hash, verb, numbers, draft, source, createdAt, decidedAt } = row;
-  return { id, status, text, say, hash, verb, numbers, draft, source, createdAt: createdAt.toISOString(), decidedAt: decidedAt?.toISOString() ?? null };
+  const { id, status, text, say, lang, hash, verb, numbers, draft, source, createdAt, decidedAt } = row;
+  return { id, status, text, say, lang, hash, verb, numbers, draft, source, createdAt: createdAt.toISOString(), decidedAt: decidedAt?.toISOString() ?? null };
 }
 
 function entryOf(row: typeof entries.$inferSelect): Entry {
