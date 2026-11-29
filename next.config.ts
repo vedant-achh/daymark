@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 // Report-Only first (S16). connect-src is 'self' alone until the SDK's origins are measured in the browser (agent spike, Step 7).
-const csp = "connect-src 'self'";
+// media-src: the read-back's audio is fetched from our own route and played from a blob.
+const csp = "connect-src 'self'; media-src 'self' blob:";
 
 const config: NextConfig = {
   output: "standalone",
