@@ -38,6 +38,10 @@ export const LANGUAGES: readonly Language[] = [
   { code: "sat", name: "ᱥᱟᱱᱛᱟᱲᱤ", english: "Santali", intl: "sat-Olck-IN-u-nu-latn", speech: "sat-Olck-IN", script: "Olck", dir: "ltr", voice: "chat", checked: false, font: "Noto Sans Ol Chiki" },
 ];
 
+// Each language's Intl locale, Latin digits. Here and not in lib/i18n.ts so the engine can read it without the strings;
+// lib/i18n.ts re-exports it. The cast is safe because LANGUAGES holds every LangCode (languages.test.ts pins the 23).
+export const LOCALE = Object.fromEntries(LANGUAGES.map((l) => [l.code, l.intl])) as Record<LangCode, string>;
+
 export function languageOf(code: string): Language | null {
   return LANGUAGES.find((l) => l.code === code) ?? null;
 }

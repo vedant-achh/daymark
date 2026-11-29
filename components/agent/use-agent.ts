@@ -43,6 +43,9 @@ const DISCLOSED = "daymark:agent-disclosed";
 const CONNECT_TIMEOUT_MS = 15_000;
 const LANGS: readonly string[] = ["hi", "en", "ta"];
 const isLang = (code: unknown): code is Lang => typeof code === "string" && LANGS.includes(code);
+// The languages the agent's language override is set for. Any other language starts with the agent's own default.
+const OVERRIDE_LANGS = ["hi", "en", "ta"] as const;
+const overrideLang = (code: Lang) => OVERRIDE_LANGS.find((l) => l === code);
 // A flag in localStorage, in try/catch: private windows and cleared data can make it throw. Plan 03's consent stays
 // the real gate.
 const wasDisclosed = () => {
@@ -405,7 +408,7 @@ export function useAgent(worker: Worker) {
       ...callbacksFor(my),
       clientTools: clientToolsFor(t.conversationId),
       startProcedureIds: t.startProcedureIds,
-      overrides: { agent: { language: lang.current }, ...(chat ? { conversation: { textOnly: true } } : {}) },
+      overrides: { agent: { language: overrideLang(lang.current) }, ...(chat ? { conversation: { textOnly: true } } : {}) },
       ...(chat ? { textOnly: true } : {}),
     };
     if (t.token) controls.startSession({ ...base, conversationToken: t.token, connectionType: "webrtc" });
