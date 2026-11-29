@@ -26,7 +26,7 @@ export default async function Documents(): Promise<ReactElement> {
   const rows = docs.map((doc): DocRow => {
     const made = new Date(doc.createdAt);
     return {
-      id: doc.id, title: doc.title, share: doc.share,
+      id: doc.id, title: doc.title,
       covers: doc.coversFrom && doc.coversTo ? rangePhrase(doc.coversFrom, doc.coversTo, screen, false) : null,
       made: `${day.format(made)}, ${time.format(made)}`,
       receipt: doc.lastReceipt ? t(lang, "docsReceipt", { code: doc.lastReceipt }) : null,

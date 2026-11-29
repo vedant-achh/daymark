@@ -7,7 +7,7 @@ import { uuidShape } from "./read.ts";
 const MAX_DOCUMENTS = 200;
 
 export type Doc = DocDraft & { id: string; createdAt: string };
-export type DocListRow = Omit<Doc, "model"> & { share: string };
+export type DocListRow = Omit<Doc, "model">;
 
 // A document saves as it was made and is never changed. The worker's row is locked while the count is read, so two
 // saves at 199 can't both get in.
@@ -35,14 +35,22 @@ export async function getDocument(db: Db, workerId: string, id: string): Promise
   return { id: row.id, kind, lang, title, coversFrom, coversTo, lastReceipt, model, createdAt: createdAt.toISOString() };
 }
 
-// Newest first, each with its share text and not its model.
+// Newest first, with neither the model nor the share text: a list of 200 shouldn't carry 200 whole records.
 export async function listDocuments(db: Db, workerId: string): Promise<DocListRow[]> {
   const rows = await db.select({
     id: documents.id, kind: documents.kind, title: documents.title, lang: documents.lang,
     coversFrom: documents.coversFrom, coversTo: documents.coversTo, lastReceipt: documents.lastReceipt,
-    createdAt: documents.createdAt, share: sql<string>`${documents.model}->>'share'`,
+    createdAt: documents.createdAt,
   }).from(documents).where(eq(documents.workerId, workerId)).orderBy(desc(documents.createdAt), desc(documents.id));
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+}
+
+// One document's share text, read when Send is tapped. Null for another worker's id or one that isn't a uuid.
+export async function documentShare(db: Db, workerId: string, id: string): Promise<string | null> {
+  if (!uuidShape.test(id)) return null;
+  const [row] = await db.select({ share: sql<string>`${documents.model}->>'share'` }).from(documents)
+    .where(and(eq(documents.id, id), eq(documents.workerId, workerId)));
+  return row?.share ?? null;
 }
 
 // A hard delete: a document is a copy made from the record, not the record. False when it isn't the worker's.
