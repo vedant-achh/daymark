@@ -3,11 +3,13 @@ import type { ReactElement } from "react";
 import { ConsentSwitch } from "@/components/consent-switch";
 import { DeleteSheet } from "@/components/delete-sheet";
 import { BackButton } from "@/components/navigation";
+import { RestoreCodeSheet } from "@/components/restore-code-sheet";
 import { TakeRecord } from "@/components/take-record";
 import { getDb } from "@/lib/db/client";
 import { t } from "@/lib/i18n";
 import { noticeConfig, noticeContact, noticeHash, noticeRows } from "@/lib/privacy-notice";
 import { pendingDeletion, readConsent } from "@/lib/record/privacy";
+import { hasRestoreCode, ownRecord } from "@/lib/record/restore";
 import { currentWorker } from "@/lib/session";
 
 // Privacy (§6.5, §6.9): who hears what, the consent switch, the record to take and the account to delete. It reads the
@@ -18,7 +20,9 @@ export default async function PrivacyPage(): Promise<ReactElement> {
   const worker = await currentWorker(db);
   const { lang } = worker;
   const config = noticeConfig(process.env);
-  const [on, pending] = await Promise.all([readConsent(db, worker.id), pendingDeletion(db, worker.id)]);
+  const [on, pending, hasCode] = await Promise.all([
+    readConsent(db, worker.id), pendingDeletion(db, worker.id), hasRestoreCode(db, worker.id),
+  ]);
 
   return (
     <>
@@ -52,7 +56,17 @@ export default async function PrivacyPage(): Promise<ReactElement> {
         <section className="dm-stack" aria-labelledby="priv-take">
           <h2 className="title" id="priv-take">{t(lang, "privTake")}</h2>
           <TakeRecord label={t(lang, "privTakePdf")} making={t(lang, "privMaking")} failed={t(lang, "notSent")} primary />
-          <p className="dm-tag">{t(lang, "privTakeNote")}</p>
+          <p className="dm-tag">{t(lang, "privTakeNote")} {t(lang, "restTakeNote")}</p>
+        </section>
+
+        <section className="dm-stack" aria-labelledby="priv-restore">
+          <h2 className="title" id="priv-restore">{t(lang, "restRow")}</h2>
+          {ownRecord(worker) ? (
+            <>
+              <RestoreCodeSheet lang={lang} label={t(lang, hasCode ? "restNew" : "restMake")} />
+              {hasCode && <p className="dm-tag">{t(lang, "restOldStops")}</p>}
+            </>
+          ) : <p className="body dm-2">{t(lang, "restDemo")}</p>}
         </section>
 
         <section className="dm-stack" aria-labelledby="priv-delete">

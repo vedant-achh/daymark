@@ -44,6 +44,10 @@ An entry that cancels an earlier one, with a reason.
 **Receipt code**:
 The short code that identifies an entry's place in the record's chain.
 
+**Restore code** (रिकॉर्ड वापस लाने का कोड):
+The 16 digits that bring a worker's record back to a phone that has lost it, after a new phone or a cleared browser. Making a new code or using this one retires it.
+_Avoid_: password, PIN, recovery key
+
 **Late label** (देर से लिखा):
 The mark on an entry saved more than 7 days after the work or payment it describes.
 
