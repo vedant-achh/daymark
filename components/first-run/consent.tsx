@@ -8,8 +8,8 @@ import { t } from "@/lib/i18n";
 export type ConsentPhase = "idle" | "saving" | "changed" | "busy" | "failed";
 
 // The privacy notice, one line for each service, with the word being said lit; the switch, which only a tap turns on;
-// and the button that ends the step. On the live link a line says the record goes in 24 hours.
-export function Consent({ lang, plan, rowCount, active, on, phase, live, onToggle, onFinish }: {
+// and the button that ends the step. A record made here is kept; only demo copies expire.
+export function Consent({ lang, plan, rowCount, active, on, phase, onToggle, onFinish }: {
   lang: LangCode;
   plan: ReadPlan; // the notice's lines as words, the services first and then where to ask
   rowCount: number; // how many of the lines are services
@@ -46,7 +46,6 @@ export function Consent({ lang, plan, rowCount, active, on, phase, live, onToggl
         </span>
       </label>
       {!on && <p className="dm-tag">{t(lang, "privOffNote")}</p>}
-      {live && <p className="dm-banner body">{t(lang, "startDemo")}</p>}
       <div role="alert">
         {problem && (
           <p className="dm-problem">
