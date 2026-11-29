@@ -54,9 +54,12 @@ type Ticket = { mode: Mode; token?: string; signedUrl?: string; conversationId: 
 const DISCLOSED = "daymark:agent-disclosed";
 const CONNECT_TIMEOUT_MS = 15_000;
 const isLang = (code: unknown): code is Lang => typeof code === "string" && languageOf(code) !== null;
-// The languages the agent's language override is set for. Any other language starts with the agent's own default.
-const OVERRIDE_LANGS = ["hi", "en", "ta"] as const;
-const overrideLang = (code: Lang) => OVERRIDE_LANGS.find((l) => l === code);
+// Every language with a voice is a preset on the agent (lib/agent/body.ts), so it can start in it. A chat-only language
+// starts with the agent's default, and the context line names the worker's language. The cast is there because the SDK's
+// type leaves out codes the API takes, such as "or".
+type OverrideLang = NonNullable<NonNullable<NonNullable<HookOptions["overrides"]>["agent"]>["language"]>;
+const overrideLang = (code: Lang): OverrideLang | undefined =>
+  languageOf(code)?.voice === "agent" ? (code as OverrideLang) : undefined;
 // A flag in localStorage, in try/catch: private windows and cleared data can make it throw. Plan 03's consent stays
 // the real gate.
 const wasDisclosed = () => {
