@@ -1,0 +1,17 @@
+/* The Self Declaration review (plan 03 Task 4). Tokens only; every target is 48 px or more, 8 px apart. Only transform and opacity animate. */
+.dm-decl-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.dm-decl-row { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: baseline; padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-s); overflow-wrap: anywhere; }
+.dm-decl-add { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--target-min); color: var(--gap); font-weight: 600; text-decoration: none; }
+.dm-decl-sum { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-block-size: var(--target-min); font-weight: 600; cursor: pointer; list-style: none; }
+.dm-decl-sum::-webkit-details-marker { display: none; }
+.dm-decl-late[open] .dm-caret { transform: rotate(90deg); }
+.dm-decl-entry { display: flex; align-items: center; min-block-size: var(--target-min); padding: var(--space-2) var(--space-4); color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-s); }
+.dm-decl-warning { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); background: var(--gap-soft); color: var(--ink); border-radius: var(--radius-l); }
+.dm-decl-warning > .dm-i { color: var(--gap); flex: none; }
+.dm-decl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.dm-decl-actions [aria-disabled="true"] { opacity: 0.5; }
+.dm-decl-tick { animation: dm-decl-tick 320ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes dm-decl-tick { from { opacity: 0; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .dm-decl-tick { animation: none; }
+}
