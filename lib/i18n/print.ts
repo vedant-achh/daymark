@@ -36,11 +36,11 @@ export const hi = {
   printSend: "भेजें",
   printSaveHint: "Save as PDF चुनें, फिर Files से भेजें",
   printCopied: "कॉपी हो गया, अब किसी को भी चिपकाकर भेजें",
-  printIntTitle: "रिकॉर्ड की जाँच",
+  printIntTitle: "रिकॉर्ड का ब्योरा",
   printIntHead: "आखिरी एंट्री का हैश: {hash}",
   printIntCount: "कुल एंट्री: {count}। पहली: {first}। आखिरी: {last}।",
   printIntApp: "Daymark {version}। छापते समय का डिवाइस: {agent}",
-  printIntHow: "जाँच: इस हैश के पहले 8 अक्षर आखिरी रसीद कोड हैं, जो Daymark के लॉग में भी दिखते हैं। हर एंट्री का हैश पिछली एंट्री से बनता है, इसलिए कोई भी एंट्री बदलने पर यह हैश बदल जाता है।",
+  printIntHow: "इस हैश के पहले 8 अक्षर आखिरी रसीद कोड हैं, जो Daymark के लॉग में भी दिखते हैं। हर एंट्री का हैश पिछली एंट्री से बनता है, इसलिए कोई भी एंट्री बदलने पर यह हैश बदल जाता है।",
 } satisfies Record<string, Message>;
 
 export const en: Record<keyof typeof hi, Message> = {
@@ -77,11 +77,11 @@ export const en: Record<keyof typeof hi, Message> = {
   printSend: "Send",
   printSaveHint: "Choose Save as PDF, then send it from Files",
   printCopied: "Copied. Paste it to anyone to send it.",
-  printIntTitle: "Record integrity",
+  printIntTitle: "Record details",
   printIntHead: "Hash of the newest entry: {hash}",
   printIntCount: "Entries: {count}. First: {first}. Last: {last}.",
   printIntApp: "Daymark {version}. Device when printed: {agent}",
-  printIntHow: "To check: the first 8 characters of this hash are the last receipt code, which the Daymark log shows too. Each entry's hash is built from the one before it, so changing any entry changes this hash.",
+  printIntHow: "The first 8 characters of this hash are the last receipt code, which the Daymark log shows too. Each entry's hash is built from the one before it, so changing any entry changes this hash.",
 };
 
 export const ta: Record<keyof typeof hi, Message> = {
@@ -118,11 +118,11 @@ export const ta: Record<keyof typeof hi, Message> = {
   printSend: "அனுப்பு",
   printSaveHint: "Save as PDF தேர்ந்தெடுங்கள், பிறகு Files-இலிருந்து அனுப்புங்கள்",
   printCopied: "நகலெடுக்கப்பட்டது, யாருக்கு வேண்டுமானாலும் ஒட்டி அனுப்புங்கள்",
-  printIntTitle: "பதிவேட்டின் சரிபார்ப்பு",
+  printIntTitle: "பதிவேட்டின் விவரங்கள்",
   printIntHead: "கடைசிப் பதிவின் ஹாஷ்: {hash}",
   printIntCount: "மொத்தப் பதிவுகள்: {count}. முதல்: {first}. கடைசி: {last}.",
   printIntApp: "Daymark {version}. அச்சிடும்போது சாதனம்: {agent}",
-  printIntHow: "சரிபார்க்க: இந்த ஹாஷின் முதல் 8 எழுத்துகள் கடைசி ரசீது குறியீடு, இது Daymark பதிவிலும் தெரியும். ஒவ்வொரு பதிவின் ஹாஷும் அதற்கு முந்தைய பதிவிலிருந்து உருவாகிறது, அதனால் எந்தப் பதிவை மாற்றினாலும் இந்த ஹாஷ் மாறும்.",
+  printIntHow: "இந்த ஹாஷின் முதல் 8 எழுத்துகள் கடைசி ரசீது குறியீடு, இது Daymark பதிவிலும் தெரியும். ஒவ்வொரு பதிவின் ஹாஷும் அதற்கு முந்தைய பதிவிலிருந்து உருவாகிறது, அதனால் எந்தப் பதிவை மாற்றினாலும் இந்த ஹாஷ் மாறும்.",
 };
 
 // A document's own strings, in the language of the page it's written for. A page's language isn't always the screen's

@@ -12,7 +12,7 @@ import { PREFS_COOKIE, parsePrefs } from "./prefs.ts";
 import { pendingDeletion } from "./record/privacy.ts";
 import { getWorker, uuidShape } from "./record/read.ts";
 import { cookieSecret } from "./record/settings.ts";
-import { copyDemo, expireVisitors, makeRoom, remapIds } from "./record/visitors.ts";
+import { copyDemo, demoIdMap, expireVisitors, makeRoom, remapIds } from "./record/visitors.ts";
 
 // The browser's worker: `<workerId>.<epoch>.<sig>`, sig the base64url HMAC-SHA256 of `<workerId>.<epoch>`. A restore bumps
 // the worker's epoch, which retires every cookie signed before it. The old `<workerId>.<sig>` form (sig over the id alone)
@@ -75,23 +75,32 @@ export const ownWorker = cache(async (db: Db): Promise<Worker | null> => {
   return worker && worker.slug === null ? worker : null;
 });
 
-// Drops expired visitors, then says whether there is room for one more. Every route that makes a visitor's worker asks
-// this first, so a first run's worker counts against the cap the way a copy does.
+// Drops expired demo copies, then says whether there is room for one more. A real worker's record is never counted or
+// purged here: only a copy of a demo is a visitor.
 export async function roomForVisitor(db: Db, now: Date): Promise<boolean> {
-  const live = process.env.VERCEL === "1";
   const hooks = process.env.ELEVENLABS_API_KEY ? { deleteConversations } : undefined;
-  await expireVisitors(db, now, { live, hooks });
-  return (await makeRoom(db, now, { live, hooks })).ok;
+  await expireVisitors(db, now, { hooks });
+  return (await makeRoom(db, now, { hooks })).ok;
 }
 
-type Writer ={ ok: true; worker: Worker; body: Record<string, unknown> }
-  | { ok: false; status: 401; reason: "session" } | { ok: false; status: 503; reason: "copies_full" };
+// A route's own check of a request that would make a copy, run against the shared demo before anything is copied: null when
+// the request is fine, else the refusal to answer with.
+export type Refusal = { status: 404 | 422; body: Record<string, unknown> };
+export type Check = (shared: Worker, body: Record<string, unknown>) => Promise<Refusal | null>;
+// For a write about a card: a copy has no cards, so a visitor with no worker of their own has none to act on.
+export const noCard: Check = async () => ({ status: 404, body: { reason: "not_found" } });
+
+type Writer = { ok: true; worker: Worker; body: Record<string, unknown>; copied: boolean }
+  | { ok: false; status: 401; reason: "session" } | { ok: false; status: 503; reason: "copies_full" }
+  | ({ ok: false; reason: "refused" } & Refusal);
 
 // The worker a write is for, and the body to use. A cookie that is present but bad, or names no worker, is a 401 and is
-// cleared. A visitor's own worker is used as it is. No cookie, or a cookie on a shared demo, makes the visitor a copy of
-// that demo (Ramesh when there's no cookie), points the cookie at it and maps the demo's employer ids in the body to the
-// copy's. Reads never come here, so a visit alone makes nothing (B18).
-export async function writer(db: Db, body: Record<string, unknown>, { now }: { now: Date }): Promise<Writer> {
+// cleared. A real worker's own record is used as it is. A demo copy is the visitor's own too, and demo employer ids still
+// in the body (a stale tab, the outbox) are mapped to the copy's. No cookie, or a cookie on a shared demo, makes the
+// visitor a copy of that demo (Ramesh when there's no cookie) after `check` has passed the request against the demo, so a
+// request that can't succeed makes nothing; the cookie then points at the copy and the body's ids are mapped to it.
+// Reads never come here, so a visit alone makes nothing (B18).
+export async function writer(db: Db, body: Record<string, unknown>, { now, check }: { now: Date; check?: Check }): Promise<Writer> {
   const jar = await cookies();
   const hasCookie = jar.get(WORKER_COOKIE.name) !== undefined;
   const signed = hasCookie ? await sessionWorker(db) : null;
@@ -99,16 +108,21 @@ export async function writer(db: Db, body: Record<string, unknown>, { now }: { n
     jar.set({ ...WORKER_COOKIE, value: "", maxAge: 0 });
     return { ok: false, status: 401, reason: "session" };
   }
-  if (signed && signed.slug === null) return { ok: true, worker: signed, body };
+  if (signed && signed.slug === null) {
+    const idMap = signed.demo ? await demoIdMap(db, signed.id, body) : new Map<string, string>();
+    return { ok: true, worker: signed, body: idMap.size > 0 ? remapIds(body, idMap) : body, copied: false };
+  }
 
-  if (!(await roomForVisitor(db, now))) return { ok: false, status: 503, reason: "copies_full" };
   const shared = signed ?? await getWorker(db, "ramesh");
   if (!shared) throw new Error("writer: the ramesh demo worker is missing");
+  const refusal = await check?.(shared, body);
+  if (refusal) return { ok: false, reason: "refused", ...refusal };
+  if (!(await roomForVisitor(db, now))) return { ok: false, status: 503, reason: "copies_full" };
   const { workerId, idMap } = await copyDemo(db, shared.id, { now });
   const worker = await getWorker(db, workerId);
   if (!worker) throw new Error(`writer: the copy ${workerId} is missing right after it was made`);
   jar.set({ ...WORKER_COOKIE, value: await workerCookie(db, workerId) });
-  return { ok: true, worker, body: remapIds(body, idMap) };
+  return { ok: true, worker, body: remapIds(body, idMap), copied: true };
 }
 
 // The worker this request is for. A missing, bad or unknown cookie gives the ramesh demo worker. Cached per request,

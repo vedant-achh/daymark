@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { isStorable, metaProblems } from "@/lib/engine/validate";
 import { languageOf } from "@/lib/engine/languages";
 import { readJsonObject, sameOrigin } from "@/lib/http";
-import type { Lang } from "@/lib/engine/types";
+import type { Lang, Worker } from "@/lib/engine/types";
 import { uuidShape } from "@/lib/record/read";
 import { make, preview } from "@/lib/record/record";
 import { mintedFor } from "@/lib/record/usage";
@@ -30,8 +30,13 @@ export async function POST(request: NextRequest) {
   const problems = metaProblems(conversationId, transcript);
   if (problems.length > 0) return Response.json({ problems }, { status: 422 });
   const db = await getDb();
-  const made = await writer(db, body, { now });
-  if (!made.ok) return Response.json({ reason: made.reason }, { status: made.status });
+  // Input the demo's own record would refuse makes no copy (a copy is the demo's record, ids and all).
+  const check = async (shared: Worker) => {
+    const seen = await preview(db, shared.id, { items: body.items }, now, (lang as Lang | undefined) ?? shared.lang);
+    return seen.ok ? null : { status: 422, body: { problems: seen.problems } } as const;
+  };
+  const made = await writer(db, body, { now, check });
+  if (!made.ok) return Response.json("body" in made ? made.body : { reason: made.reason }, { status: made.status });
   const { worker } = made;
   // The server sets the provenance (S5): a card is the agent's only when this worker minted the conversation. A transcript
   // is a claim, kept only with a conversation that passes.

@@ -3,12 +3,13 @@ import { isPlainObject } from "./engine/validate.ts";
 const MAX_BODY_BYTES = 32 * 1024;
 
 // False for a request another site sent: an Origin whose host isn't this request's Host, an Origin that isn't a URL
-// (a sandboxed frame sends "null"), or a fetch the browser marks cross-site. A request with no Origin passes. A route
-// that changes state answers 403 { reason: "cross_site" } when this is false.
+// (a sandboxed frame sends "null"), a fetch the browser marks cross-site, or no Origin at all. A browser always sends an
+// Origin on a POST, so a missing one is a script. A route that changes state answers 403 { reason: "cross_site" } when
+// this is false.
 export function sameOrigin(request: Request): boolean {
   if (request.headers.get("sec-fetch-site") === "cross-site") return false;
   const origin = request.headers.get("origin");
-  if (origin === null) return true;
+  if (origin === null) return false;
   if (!URL.canParse(origin)) return false;
   return new URL(origin).host === request.headers.get("host")?.toLowerCase();
 }

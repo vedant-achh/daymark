@@ -56,7 +56,13 @@ export function caseSummary(view: RecordView, employerId: string, worker: Pick<W
 
   const earned = balance.workedPaise + balance.overtimePaise;
   const owed = balance.owedPaise;
-  const dayCount = balance.fullDays + balance.halfDays + balance.platformDays;
+  // A half day counts as half, as the document's own line says "4 full, 1 half".
+  const dayCount = balance.fullDays + balance.halfDays / 2 + balance.platformDays;
+  // The head is the whole record's newest hash, which is the receipt code; the count and times are this employer's rows,
+  // the ones the table lists.
+  const whole = integrityOf(view);
+  const times = rows.map((r) => r.entry.receivedAt).toSorted();
+  const integrity = whole && times.length > 0 ? { ...whole, count: rows.length, first: times[0] ?? whole.first, last: times.at(-1) ?? whole.last } : whole;
   const record = (label: string, value: string) => ({ label, value, tag: "record" as const });
 
   const dayRows = [
@@ -96,6 +102,6 @@ export function caseSummary(view: RecordView, employerId: string, worker: Pick<W
   return {
     kind: "case", lang, title, coversFrom: from, coversTo: to, lastReceipt: receipt,
     model: { asOf: t(lang, "caseAsOf", { date: dayLabel(todayIST(now), lang) }), note: null,
-      pages: [{ lang, heading: title, blocks }], footer: t(lang, "printFooter"), share, integrity: integrityOf(view) },
+      pages: [{ lang, heading: title, blocks }], footer: t(lang, "printFooter"), share, integrity },
   };
 }

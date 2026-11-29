@@ -5,7 +5,7 @@ import { answerOf } from "@/lib/engine/answer";
 import { readJsonObject, sameOrigin } from "@/lib/http";
 import { maybeSweep } from "@/lib/record/privacy";
 import { confirm } from "@/lib/record/record";
-import { writer } from "@/lib/session";
+import { noCard, writer } from "@/lib/session";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ reason: "cross_site" }, { status: 403 });
@@ -18,8 +18,8 @@ export async function POST(request: Request) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }
   const db = await getDb();
-  const made = await writer(db, body, { now });
-  if (!made.ok) return Response.json({ reason: made.reason }, { status: made.status });
+  const made = await writer(db, body, { now, check: noCard }); // a card is always a worker's own: a copy has none
+  if (!made.ok) return Response.json("body" in made ? made.body : { reason: made.reason }, { status: made.status });
   const { worker } = made;
   const { ok, ...rest } = await confirm(db, worker.id, { cardId, hash, answer }, { now });
   // Accounts whose wait has ended go after the response, at most once a minute. Without a key there are no
