@@ -113,9 +113,10 @@ export function CardFlow({ card, lang, employers, onClosed }: {
     return () => leave();
   }, []);
 
-  // The card is read out as it opens, and again when its words change.
+  // The card is read out as it opens, and again when its words change, unless the reader turned read-backs off in
+  // Settings (the layout puts that on <html>). Hear again below is a tap, so it always speaks.
   useEffect(() => {
-    if (!sheet.open || !voice) return;
+    if (!sheet.open || !voice || document.documentElement.dataset.aloud === "0") return;
     speak(shown.say, voiceLang, () => setSpeechFailed(true));
     return () => speechSynthesis.cancel();
   }, [sheet.open, voice, shown.say, voiceLang]);
