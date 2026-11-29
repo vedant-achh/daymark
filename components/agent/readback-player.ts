@@ -4,20 +4,28 @@ import { speak } from "@/lib/speak";
 // What the player needs from the conversation: the mic, and what to do when the card has been read.
 type Deps = { bcp47: string; isMuted(): boolean; setMuted(muted: boolean): void; onEnd(): void };
 
-let cancel: (() => void) | null = null;
+// The read-back playing now: whether the worker had the mic muted before the first read-back of a run began, and how to
+// stop it. A read-back that replaces another inherits wasMuted, since the mic value the page sees is our own mute.
+let active: { wasMuted: boolean; cancel: (unmute: boolean) => void } | null = null;
 
-// A newer read-back or the conversation ending stops the one playing. It doesn't call its onEnd, so the card stays shut.
+// The conversation ending stops the read-back playing. It doesn't call its onEnd, so the card stays shut.
 export function stopReadback(): void {
-  cancel?.();
+  active?.cancel(true);
 }
 
+const AUDIO_WAIT_MS = 20_000;
+// The phone's voice sometimes fires neither end nor error, so it gets the time its words need, and no more.
+const speechWait = (text: string) => 8_000 + 80 * text.length;
+const hasVoice = (bcp47: string) => "speechSynthesis" in window
+  && speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(bcp47.slice(0, 2).toLowerCase()));
+
 // Reads a card's `say` aloud while the agent's mic is muted: first in the agent's voice from /api/agent/readback, then
-// in the phone's own voice if the route or the audio fails. When it ends, or both voices fail, the mic is back as the
-// worker had it and onEnd runs, so the card opens at once with its caption showing whole.
+// in the phone's own voice if the route or the audio fails. When it ends, or both voices fail or go quiet, the mic is
+// back as the worker had it and onEnd runs, so the card opens at once with its caption showing whole.
 // ponytail: the whole clip downloads before it plays. A card's say is a sentence or two; stream it if clips get long.
 export function playReadback(card: AgentCard, d: Deps): void {
-  stopReadback();
-  const wasMuted = d.isMuted();
+  const wasMuted = active?.wasMuted ?? d.isMuted();
+  active?.cancel(false);
   const mute = (on: boolean) => {
     try {
       d.setMuted(on);
@@ -30,29 +38,39 @@ export function playReadback(card: AgentCard, d: Deps): void {
   let audio: HTMLAudioElement | null = null;
   let url: string | null = null;
   let over = false;
-  const close = () => {
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  const close = (unmute: boolean) => {
     over = true;
-    cancel = null;
+    clearTimeout(watchdog);
+    if (active === me) active = null;
     audio?.pause();
     if (url) URL.revokeObjectURL(url);
-    if (!wasMuted) mute(false);
+    if (unmute && !wasMuted) mute(false);
   };
   const finish = () => {
     if (over) return;
-    close();
+    close(true);
     d.onEnd();
   };
-  cancel = () => {
+  const arm = (ms: number) => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(finish, ms);
+  };
+  const me = { wasMuted, cancel: (unmute: boolean) => {
     if (over) return;
     request.abort();
     if ("speechSynthesis" in window) speechSynthesis.cancel();
-    close();
-  };
+    close(unmute);
+  } };
+  active = me;
+  arm(AUDIO_WAIT_MS);
+
   const phone = () => {
     if (over) return;
     audio?.pause();
-    if ("speechSynthesis" in window) speak(card.say, d.bcp47, finish, finish);
-    else finish();
+    if (!hasVoice(d.bcp47)) return finish();
+    arm(speechWait(card.say));
+    speak(card.say, d.bcp47, finish, finish);
   };
 
   void (async () => {

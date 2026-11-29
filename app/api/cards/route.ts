@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { isStorable, metaProblems } from "@/lib/engine/validate";
+import { languageOf } from "@/lib/engine/languages";
 import { readJsonObject } from "@/lib/http";
 import type { Lang } from "@/lib/engine/types";
 import { uuidShape } from "@/lib/record/read";
@@ -12,7 +13,7 @@ import { currentWorker } from "@/lib/session";
 const isOptionalText = (value: unknown): value is string | undefined =>
   value === undefined || (typeof value === "string" && isStorable(value));
 
-const LANGS: readonly Lang[] = ["hi", "en", "ta"];
+const isLang = (value: unknown): value is Lang => typeof value === "string" && languageOf(value) !== null;
 
 export async function POST(request: NextRequest) {
   const now = new Date();
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
   if (!body) return Response.json({ reason: "bad_request" }, { status: 400 });
   const { items, conversationId, transcript, replaces, lang, clientKey } = body;
   if (!isOptionalText(conversationId) || !isOptionalText(transcript)
-    || (replaces !== undefined && typeof replaces !== "string") || (lang !== undefined && !LANGS.includes(lang as Lang))
+    || (replaces !== undefined && typeof replaces !== "string") || (lang !== undefined && !isLang(lang))
     || (clientKey !== undefined && (typeof clientKey !== "string" || !uuidShape.test(clientKey)))) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }

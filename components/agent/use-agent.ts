@@ -12,7 +12,7 @@ import type { ToolContext } from "@/lib/agent/tools";
 import { activityAfterAgentSpeech } from "@/lib/agent/stream";
 import { type AgentCard, type Turns, start, step, type TurnEvent } from "@/lib/agent/turns";
 import type { Lang } from "@/lib/engine/types";
-import { LOCALE, screenLang } from "@/lib/i18n";
+import { languageOf } from "@/lib/engine/languages";
 import type { Card } from "@/lib/record/record";
 import { useRefresh, useSheet } from "@/lib/use-sheet";
 import { toolHandlers } from "./handlers";
@@ -48,8 +48,7 @@ type Ticket = { mode: Mode; token?: string; signedUrl?: string; conversationId: 
   startProcedureIds: string[] };
 const DISCLOSED = "daymark:agent-disclosed";
 const CONNECT_TIMEOUT_MS = 15_000;
-const LANGS: readonly string[] = ["hi", "en", "ta"];
-const isLang = (code: unknown): code is Lang => typeof code === "string" && LANGS.includes(code);
+const isLang = (code: unknown): code is Lang => typeof code === "string" && languageOf(code) !== null;
 // The languages the agent's language override is set for. Any other language starts with the agent's own default.
 const OVERRIDE_LANGS = ["hi", "en", "ta"] as const;
 const overrideLang = (code: Lang) => OVERRIDE_LANGS.find((l) => l === code);
@@ -144,7 +143,7 @@ export function useAgent(worker: Worker) {
   const readBack = useCallback((card: AgentCard) => {
     const end = () => dispatch({ type: "readback_end", cardId: card.id, at: Date.now() });
     if (modeRef.current === "chat") return end();
-    playReadback(card, { bcp47: LOCALE[screenLang(lang.current)], isMuted: () => inputRef.current.isMuted,
+    playReadback(card, { bcp47: languageOf(lang.current)?.speech ?? "en-IN", isMuted: () => inputRef.current.isMuted,
       setMuted: (muted) => inputRef.current.setMuted(muted), onEnd: end });
   }, [dispatch]);
 
