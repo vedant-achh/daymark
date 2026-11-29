@@ -208,7 +208,7 @@ function templatedPhrase(t: ReadbackTemplates, { body, dates, employer, remember
         ...(body.overtimePaise === undefined ? [] : [daily(fill(t.workOvertime, { money: s.money(body.overtimePaise) }))])].join(", ");
     }
     case "platform_day":
-      return [fill(t.platformDay, { when, employer, n: s.count(days) }),
+      return [days > 1 ? fill(t.platformDay, { when, employer, n: s.count(days) }) : fill(t.platformOne, { when, employer }),
         ...(body.earnedPaise === undefined ? [] : [daily(fill(t.platformEarned, { money: s.money(body.earnedPaise) }))])].join(", ");
     case "payment":
       return fill(t.payment, { when, employer, money: s.money(body.amountPaise) });

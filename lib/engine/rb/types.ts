@@ -13,7 +13,8 @@ export type ReadbackTemplates = {
   daily: string; // follows a figure that repeats on every day of a range
   fullDay: string;
   halfDay: string;
-  platformDay: string; // {when} {employer} {n}
+  platformOne: string; // one day on a platform, with no count: {when} {employer}
+  platformDay: string; // several days on a platform: {when} {employer} {n}
   platformEarned: string; // {money}
   payment: string; // {when} {employer} {money}
   advance: string; // {when} {employer} {money}
@@ -45,6 +46,7 @@ export const REFERENCE = {
   daily: [],
   fullDay: [],
   halfDay: [],
+  platformOne: ["when", "employer"],
   platformDay: ["when", "employer", "n"],
   platformEarned: ["money"],
   payment: ["when", "employer", "money"],
