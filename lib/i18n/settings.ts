@@ -32,7 +32,7 @@ export const hi = {
   setSavedLine: "सहेज लिया",
   setProblemBad: "यह इस रूप में नहीं सहेजा जा सकता। इसे दोबारा लिखिए।",
   setProblemNumber: "इतने अंकों का नंबर यहाँ नहीं रखा जाता। इसे हटाइए।",
-  setProblemAge: "तारीख देखिए। उम्र 18 से 100 साल के बीच होनी चाहिए।",
+  setProblemAge: "तारीख देखिए। उम्र 14 से 100 साल के बीच होनी चाहिए।",
   setProblemNoPack: "यह जानकारी दिल्ली के निर्माण बोर्ड पैक में ही रखी जाती है।",
   setLine: "{field} बदलकर {value} करें?",
 } satisfies Record<string, Message>;
@@ -68,7 +68,7 @@ export const en: Record<keyof typeof hi, Message> = {
   setSavedLine: "Saved",
   setProblemBad: "That can't be saved as written. Write it again.",
   setProblemNumber: "A number this long isn't kept here. Take it out.",
-  setProblemAge: "Check the date. Your age must be between 18 and 100.",
+  setProblemAge: "Check the date. Your age must be between 14 and 100.",
   setProblemNoPack: "These details are only kept for the Delhi construction board pack.",
   setLine: "Change {field} to {value}?",
 };
@@ -105,7 +105,7 @@ export const ta: Record<keyof typeof hi, Message> = {
   setSavedLine: "சேமிக்கப்பட்டது",
   setProblemBad: "இதை இப்படிச் சேமிக்க முடியாது. மீண்டும் எழுதுங்கள்.",
   setProblemNumber: "இவ்வளவு நீளமான எண் இங்கே வைக்கப்படாது. அதை நீக்குங்கள்.",
-  setProblemAge: "தேதியைப் பாருங்கள். வயது 18 முதல் 100 வரை இருக்க வேண்டும்.",
+  setProblemAge: "தேதியைப் பாருங்கள். வயது 14 முதல் 100 வரை இருக்க வேண்டும்.",
   setProblemNoPack: "இந்த விவரங்கள் தில்லி கட்டுமான வாரிய தொகுப்பில் மட்டுமே வைக்கப்படும்.",
   setLine: "{field} என்பதை {value} ஆக மாற்றவா?",
 };

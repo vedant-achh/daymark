@@ -19,6 +19,12 @@ const CLIENT_EVENTS = ["conversation_initiation_metadata", "ping", "audio", "use
   "interruption", "client_tool_call", "agent_tool_request", "agent_tool_response", "agent_tool_response_full_payload",
   "guardrail_triggered"];
 
+// Work and pay words and rupee amounts in Hindi number words, which Scribe tends to split or misspell.
+const ASR_KEYWORDS = ["दिहाड़ी", "मज़दूरी", "एडवांस", "पेशगी", "हिसाब", "बाकी", "ठेकेदार", "मालिक", "आधा दिन", "पूरा दिन",
+  "रोज़", "कटौती", "ओवरटाइम", "डेढ़ सौ", "दो सौ", "ढाई सौ", "तीन सौ", "चार सौ", "पाँच सौ", "छह सौ", "सात सौ", "आठ सौ",
+  "नौ सौ", "हज़ार", "डेढ़ हज़ार", "ढाई हज़ार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार",
+  "कल", "परसों", "Daymark", "hisaab", "advance", "dihadi"] as const;
+
 // A built-in tool. It has no description, so ElevenLabs uses the tool's own.
 const system = (name: "language_detection" | "end_call", params: object = {}) =>
   ({ type: "system", name, params: { system_tool_type: name, ...params } });
@@ -26,9 +32,13 @@ const system = (name: "language_detection" | "end_call", params: object = {}) =>
 const build = (toolId: (name: ToolName) => string) => ({
   name: AGENT_NAME,
   conversation_config: {
-    asr: { provider: "scribe_v3_live" },
-    // At 10 seconds of quiet the agent asks once whether the worker is still there (§7.4).
-    turn: { turn_timeout: 10, speculative_turn: true, spelling_patience: "auto", soft_timeout_config: { timeout_seconds: -1 } },
+    // Boost words for recognition (asr.keywords, create-agent reference). A per-worker employer list would go in the
+    // session's `overrides.asr.keywords` (up to 50); that needs the platform's override flag, which no doc read here names.
+    asr: { provider: "scribe_v3_live", keywords: [...ASR_KEYWORDS] },
+    // At 10 seconds of quiet the agent asks once whether the worker is still there (§7.4). "patient" waits longer
+    // before it takes a turn, so a pause in "सात सौ... नहीं आठ सौ" isn't cut off.
+    turn: { turn_timeout: 10, turn_eagerness: "patient", speculative_turn: true, spelling_patience: "auto",
+      soft_timeout_config: { timeout_seconds: -1 } },
     tts: { model_id: "eleven_v4_turbo", voice_id: VOICE_ID, expressive_mode: false, text_normalisation_type: "elevenlabs" },
     conversation: { text_only: false, max_duration_seconds: MAX_DURATION_S, client_events: [...CLIENT_EVENTS],
       file_input: { enabled: false } },

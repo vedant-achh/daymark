@@ -45,6 +45,8 @@ export default async function SettingsPage(): Promise<ReactElement> {
         <SettingsForm
           lang={worker.lang} pack={worker.pack} state={worker.state} city={worker.city} name={worker.name} dob={worker.dob ?? ""}
           prefs={prefs} hasPackFields={hasPackFields} canLock={hasCode} skill={answers.skill ?? ""}
+          details={{ gender: worker.gender ?? "", district: worker.district ?? "", pincode: worker.pincode ?? "", phone: worker.phone ?? "",
+            yearsInWork: worker.yearsInWork === null || worker.yearsInWork === undefined ? "" : String(worker.yearsInWork) }}
           answers={{ fatherName: field("fatherName"), post: field("post"), presentAddress: field("presentAddress"),
             nomineeName: field("nomineeName"), nomineeRelation: field("nomineeRelation") }}
           languages={LANGUAGES.map(({ code, name, dir, checked }) => ({ code, name, dir, checked }))}
@@ -67,7 +69,16 @@ export default async function SettingsPage(): Promise<ReactElement> {
             hide: { title: t(lang, "lkHideTitle"), note: t(lang, "lkHideNote") },
             script: { title: t(lang, "lkScript"), deva: t(lang, "lkScriptDeva"), roman: t(lang, "lkScriptRoman"), note: t(lang, "lkScriptNote") },
             problems: { setProblemBad: t(lang, "setProblemBad"), setProblemNumber: t(lang, "setProblemNumber"),
-              setProblemAge: t(lang, "setProblemAge"), setProblemNoPack: t(lang, "setProblemNoPack") },
+              setProblemAge: t(lang, "setProblemAge"), setProblemNoPack: t(lang, "setProblemNoPack"),
+              setProblemPhone: t(lang, "setProblemPhone"), setProblemPincode: t(lang, "setProblemPincode"),
+              setProblemYears: t(lang, "setProblemYears") },
+            personal: { title: t(lang, "perTitle"), note: t(lang, "perNote"), later: t(lang, "perNoteLater"), age: t(lang, "perAge", { age: "{age}" }),
+              gender: t(lang, "perGender"),
+              genders: { female: t(lang, "perGenderFemale"), male: t(lang, "perGenderMale"), other: t(lang, "perGenderOther") },
+              district: t(lang, "perDistrict"), pincode: t(lang, "perPincode"), phone: t(lang, "perPhone"), phoneNote: t(lang, "perPhoneNote"),
+              years: t(lang, "perYears"), locate: t(lang, "perLocate"), locating: t(lang, "perLocating"), located: t(lang, "perLocated"),
+              locDenied: t(lang, "perLocDenied"), locFailed: t(lang, "perLocFailed"), locNone: t(lang, "perLocNone"),
+              locNote: t(lang, "perLocNote") },
             fields: { fatherName: t(lang, "packField_fatherName"), post: t(lang, "packField_post"),
               presentAddress: t(lang, "packField_presentAddress"), nomineeName: t(lang, "packField_nomineeName"),
               nomineeRelation: t(lang, "packField_nomineeRelation") },

@@ -21,7 +21,8 @@ export async function readPack(db: Db, workerId: string, now: Date): Promise<{ v
   const view = await readRecord(db, workerId);
   const board = view.worker.pack === "construction" ? boardPackFor(view.worker.state) : null;
   if (!board) return null;
-  const answers = await readAnswers(db, workerId);
+  // The district in the worker's personal details is the affidavit's district until they say another there.
+  const answers = { ...(view.worker.district ? { permDistrict: view.worker.district } : {}), ...(await readAnswers(db, workerId)) };
   return { view, pack: boardPack(view, answers, todayIST(now), board), answers };
 }
 

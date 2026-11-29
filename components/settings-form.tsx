@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
+import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,7 @@ import type { LangCode } from "@/lib/engine/languages";
 import { SKILLS, type Skill } from "@/lib/engine/min-wage";
 import type { Prefs } from "@/lib/prefs";
 import type { Setting, SettingProblem } from "@/lib/engine/setting";
+import { GENDERS } from "@/lib/engine/setting-ids";
 import { useOnline } from "@/lib/use-outbox";
 
 export type SettingsWords = {
@@ -21,6 +23,11 @@ export type SettingsWords = {
   profile: string; profileNote: string; profileNoPack: string; name: string; dob: string; save: string; saving: string;
   saved: string; failed: string; tryAgain: string; offSaveWaits: string; problems: Record<SettingProblem, string>;
   fields: { fatherName: string; post: string; presentAddress: string; nomineeName: string; nomineeRelation: string };
+  personal: {
+    title: string; note: string; later: string; age: string; gender: string; genders: Record<Gender, string>; district: string;
+    pincode: string; phone: string; phoneNote: string; years: string; locate: string; locating: string; located: string;
+    locDenied: string; locFailed: string; locNone: string; locNote: string;
+  };
   lock: {
     title: string; note: string; on: string; pin: string; pinAgain: string; set: string; change: string; off: string;
     bad: string; mismatch: string; notKept: string; needsCode: string; privacy: string;
@@ -39,6 +46,8 @@ type Props = {
   city: string;
   name: string;
   dob: string;
+  // The personal details held on the worker's row, each empty when not given.
+  details: { gender: string; district: string; pincode: string; phone: string; yearsInWork: string };
   // The board pack's answers, and whether this worker's pack takes them at all.
   answers: Record<"fatherName" | "post" | "presentAddress" | "nomineeName" | "nomineeRelation", string>;
   hasPackFields: boolean;
@@ -51,7 +60,9 @@ type Props = {
 };
 
 const SIZES = [100, 125, 150, 200] as const;
-const ANSWER_KEYS = ["fatherName", "post", "presentAddress", "nomineeName", "nomineeRelation"] as const;
+// The board pack's own answers. Father's name and the address are in Personal details, which every worker has.
+const ANSWER_KEYS = ["post", "nomineeName", "nomineeRelation"] as const;
+type Gender = (typeof GENDERS)[number];
 
 // A POST of JSON. Null when the network failed; otherwise the status and the body when it is a plain object.
 async function post(path: string, body: object, signal: AbortSignal): Promise<{ status: number; data: Record<string, unknown> } | null> {
@@ -62,7 +73,52 @@ async function post(path: string, body: object, signal: AbortSignal): Promise<{ 
   return { status: response.status, data: typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {} };
 }
 
-const PROBLEM_KEYS: readonly SettingProblem[] = ["setProblemBad", "setProblemNumber", "setProblemAge", "setProblemNoPack"];
+const PROBLEM_KEYS: readonly SettingProblem[] = ["setProblemBad", "setProblemNumber", "setProblemAge", "setProblemNoPack",
+  "setProblemPhone", "setProblemPincode", "setProblemYears"];
+
+type Place = { pincode: string | null; district: string | null; state: string | null };
+const wholeYears = (dob: string, today: Date): number => {
+  const [y = 0, m = 0, d = 0] = dob.split("-").map(Number);
+  return today.getFullYear() - y - (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d) ? 1 : 0);
+};
+
+// "Fill from my location": one tap, one reading of the position, which goes to our own route and is not kept anywhere. What
+// comes back fills the fields for the worker to check; nothing is saved until the section's Save.
+function Locate({ words, onFill }: { words: SettingsWords["personal"]; onFill: (place: Place) => void }): ReactElement {
+  const [line, setLine] = useState<{ kind: "busy" | "done" } | { kind: "problem"; text: string } | null>(null);
+  const find = () => {
+    if (line?.kind === "busy") return;
+    if (!("geolocation" in navigator)) return setLine({ kind: "problem", text: words.locFailed });
+    setLine({ kind: "busy" });
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const reply = await post("/api/location", { lat: coords.latitude, lon: coords.longitude }, new AbortController().signal);
+        if (reply?.status === 200) {
+          const { pincode, district, state } = reply.data;
+          onFill({ pincode: typeof pincode === "string" ? pincode : null, district: typeof district === "string" ? district : null,
+            state: typeof state === "string" ? state : null });
+          return setLine({ kind: "done" });
+        }
+        setLine({ kind: "problem", text: reply?.status === 404 ? words.locNone : words.locFailed });
+      },
+      (error) => setLine({ kind: "problem", text: error.code === error.PERMISSION_DENIED ? words.locDenied : words.locFailed }),
+      { timeout: 10000, maximumAge: 0 },
+    );
+  };
+  return (
+    <div className="dm-stack">
+      <button type="button" className="dm-btn dm-btn-secondary dm-press dm-self-start" aria-disabled={line?.kind === "busy"} onClick={find}>
+        <MapPinIcon className="dm-i" weight="bold" aria-hidden />
+        {line?.kind === "busy" ? words.locating : words.locate}
+      </button>
+      <p className="dm-tag">{words.locNote}</p>
+      <div role="status" aria-live="polite">
+        {line?.kind === "done" && <p className="dm-note"><CheckIcon className="dm-i" weight="bold" aria-hidden />{words.located}</p>}
+        {line?.kind === "problem" && <p className="dm-problem"><WarningCircleIcon className="dm-i shrink-0" weight="fill" aria-hidden />{line.text}</p>}
+      </div>
+    </div>
+  );
+}
 
 // Each section's own save button, which is the yes. `run` returns the problem line to show, or null once it all saved;
 // the page is read again after a save, so a new language or size shows at once.
@@ -198,15 +254,28 @@ export function SettingsForm(props: Props): ReactElement {
   const [dob, setDob] = useState(props.dob);
   const [answers, setAnswers] = useState(props.answers);
   const [skill, setSkill] = useState(props.skill);
+  const [details, setDetails] = useState(props.details);
+  const [located, setLocated] = useState(false);
+  const detail = (key: keyof typeof details) => (value: string) => setDetails((d) => ({ ...d, [key]: value }));
+  const age = /^\d{4}-\d{2}-\d{2}$/.test(dob) ? wholeYears(dob, new Date()) : null;
+
+  // The personal details: each one the worker gave and changed. A place found from the location brings its state too.
+  const personal = (): [Setting, string][] => {
+    const was: Record<string, string> = { dob: props.dob, ...props.details, ...props.answers };
+    const now: Record<string, string> = { dob, ...details, fatherName: answers.fatherName, presentAddress: answers.presentAddress };
+    const changes = (Object.keys(now) as Setting[]).map((key): [Setting, string] => [key, (now[key] ?? "").trim()])
+      .filter(([key, value]) => value !== "" && value !== (was[key] ?? ""));
+    return [...changes, ...(located && state !== props.state ? [["state", state] as [Setting, string]] : [])];
+  };
 
   const place = (): [Setting, string][] => [
     ...(state !== props.state ? [["state", state] as [Setting, string]] : []),
     ...(city.trim() !== "" && city !== props.city ? [["city", city] as [Setting, string]] : []),
   ];
   const profile = (): [Setting, string][] => {
-    const base: [Setting, string][] = [["name", name], ["dob", dob]];
+    const base: [Setting, string][] = [["name", name]];
     const packed = ANSWER_KEYS.map((key): [Setting, string] => [key, answers[key]]);
-    const was: Record<string, string> = { name: props.name, dob: props.dob, skill: props.skill, ...props.answers };
+    const was: Record<string, string> = { name: props.name, skill: props.skill, ...props.answers };
     const level: [Setting, string][] = skill !== "" ? [["skill", skill]] : [];
     return [...base, ...(props.hasPackFields ? [...packed, ...level] : [])]
       .filter(([key, value]) => value.trim() !== "" && value !== was[key]);
@@ -307,14 +376,61 @@ export function SettingsForm(props: Props): ReactElement {
         <SaveRow words={words} lang={props.lang} run={(s) => saveSettings(words, place(), s)} />
       </section>
 
+      <section className="dm-stack" aria-labelledby={`${ids}-personal`}>
+        <h2 className="title" id={`${ids}-personal`}>{words.personal.title}</h2>
+        <p className="dm-tag">{words.personal.note}</p>
+        <p className="dm-tag">{words.personal.later}</p>
+        <Field label={words.dob}>
+          <input className="dm-input" type="date" name="dob" value={dob} autoComplete="bday" onChange={(e) => setDob(e.target.value)} />
+        </Field>
+        {age !== null && age >= 0 && <p className="dm-tag">{words.personal.age.replace("{age}", String(age))}</p>}
+        <div className="dm-stack" role="group" aria-labelledby={`${ids}-gender`}>
+          <span className="label" id={`${ids}-gender`}>{words.personal.gender}</span>
+          <div className="dm-chips">
+            {GENDERS.map((g) => (
+              <Choice key={g} on={details.gender === g} onPick={() => detail("gender")(g)} className="dm-chip dm-chip-plain">
+                {words.personal.genders[g]}
+              </Choice>
+            ))}
+          </div>
+        </div>
+        <Field label={words.fields.fatherName}>
+          <input className="dm-input" name="fatherName" value={answers.fatherName} maxLength={200} autoComplete="off"
+            onChange={(e) => setAnswers((a) => ({ ...a, fatherName: e.target.value }))} />
+        </Field>
+        <Locate words={words.personal} onFill={(place) => {
+          setDetails((d) => ({ ...d, pincode: place.pincode ?? d.pincode, district: place.district ?? d.district }));
+          if (place.state) { setState(place.state); setLocated(true); }
+        }} />
+        <Field label={words.personal.pincode}>
+          <input className="dm-input tabular-nums" name="pincode" inputMode="numeric" maxLength={6} autoComplete="postal-code"
+            value={details.pincode} onChange={(e) => detail("pincode")(e.target.value.replace(/\D/g, ""))} />
+        </Field>
+        <Field label={words.personal.district}>
+          <input className="dm-input" name="district" value={details.district} maxLength={60} autoComplete="address-level2"
+            onChange={(e) => detail("district")(e.target.value)} />
+        </Field>
+        <Field label={words.fields.presentAddress}>
+          <input className="dm-input" name="presentAddress" value={answers.presentAddress} maxLength={200} autoComplete="street-address"
+            onChange={(e) => setAnswers((a) => ({ ...a, presentAddress: e.target.value }))} />
+        </Field>
+        <Field label={words.personal.years}>
+          <input className="dm-input tabular-nums" name="yearsInWork" inputMode="numeric" maxLength={2} autoComplete="off"
+            value={details.yearsInWork} onChange={(e) => detail("yearsInWork")(e.target.value.replace(/\D/g, ""))} />
+        </Field>
+        <Field label={words.personal.phone}>
+          <input className="dm-input tabular-nums" name="phone" type="tel" inputMode="tel" maxLength={16} autoComplete="tel"
+            value={details.phone} onChange={(e) => detail("phone")(e.target.value)} />
+        </Field>
+        <p className="dm-tag">{words.personal.phoneNote}</p>
+        <SaveRow words={words} lang={props.lang} run={(s) => saveSettings(words, personal(), s)} />
+      </section>
+
       <section className="dm-stack" aria-labelledby={`${ids}-profile`}>
         <h2 className="title" id={`${ids}-profile`}>{words.profile}</h2>
         <p className="dm-tag">{words.profileNote}</p>
         <Field label={words.name}>
           <input className="dm-input" name="name" value={name} maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label={words.dob}>
-          <input className="dm-input" type="date" name="dob" value={dob} autoComplete="bday" onChange={(e) => setDob(e.target.value)} />
         </Field>
         {props.hasPackFields ? (
           <>

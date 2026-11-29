@@ -24,7 +24,9 @@ const at = (i: number) => ({ "--i": i }) as CSSProperties;
 // Saving by tap goes through the same confirm as the card's own sheet, so the window's daymark:card events tell the
 // conversation, and a save shows the same Undo toast. How the record has decided the card comes from those events, so a
 // save by words shows here too.
-export function CardRow({ lang, row, chat }: { lang: Lang; row: Row; chat: boolean }) {
+// `superseded`: a newer card is on screen and this one was never answered. It stays as it was said, muted, with no buttons
+// (nothing is crossed or saved for it), so two cards never ask for a yes at once.
+export function CardRow({ lang, row, chat, superseded = false }: { lang: Lang; row: Row; chat: boolean; superseded?: boolean }) {
   const { card, draft, cardState: state } = row;
   const sheet = useSheet("agent");
   const [pending, setPending] = useState<"save" | "cross" | null>(null);
@@ -58,7 +60,8 @@ export function CardRow({ lang, row, chat }: { lang: Lang; row: Row; chat: boole
       { key: "~amount", text: draft?.amount ?? null, figure: true }].map((line) => (line.text === null ? line : { ...line, key: line.text }));
 
   return (
-    <div className="dm-entry" data-state={waiting ? "waiting" : (state ?? "open")} aria-busy={waiting || undefined}>
+    <div className="dm-entry" data-state={waiting ? "waiting" : superseded && state === undefined ? "superseded" : (state ?? "open")}
+      aria-busy={waiting || undefined} style={superseded && state === undefined ? { opacity: 0.55 } : undefined}>
       <ul className="dm-fields">
         {lines.map((line, i) => (
           <li key={line.key} className="dm-field" data-figure={line.figure || undefined} data-wait={line.text === null || undefined} style={at(i)}>
@@ -79,6 +82,8 @@ export function CardRow({ lang, row, chat }: { lang: Lang; row: Row; chat: boole
         </div>
       ) : state !== undefined ? (
         <p className="dm-note" role="status">{t(lang, state === "undone" ? "undone" : "no")}</p>
+      ) : superseded ? (
+        <p className="dm-note">{t(lang, "agentSheetCardReplaced")}</p>
       ) : (
         <div className="dm-entry-actions">
           <button type="button" className="dm-btn dm-btn-lg dm-btn-primary dm-btn-block dm-press dm-entry-save" aria-disabled={waiting || pending !== null}

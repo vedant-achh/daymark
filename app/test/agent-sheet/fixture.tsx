@@ -29,6 +29,8 @@ const answered: Row[] = [
   agent("a1", "सुनीता मैडम से आपको कुल मिलाकर सात सौ रुपये लेने हैं।"),
   user("u2", "ठीक है, धन्यवाद"),
 ];
+const entry = (id: string, text: string): Row => ({ id: `card-${id}`, kind: "card", text,
+  card: { id, kind: "entry", say: text, text, numbers: [700], hash: "h" } });
 const done: Chip = { id: "t1", tool: "get_balance", state: "done", after: "u1" };
 
 type View = { rows: Row[]; chips: Chip[]; busy: boolean; orb: OrbState; word: string };
@@ -36,6 +38,11 @@ const VIEWS: Record<string, View> = {
   chat: { rows: [...answered, agent("a2", "आपका स्वागत है। कुछ और हो तो बताइए।")], chips: [done], busy: false, orb: "still", word: "" },
   "chat-typing": { rows: answered, chips: [done, { id: "t2", tool: "get_balance", state: "run", after: "u2" }], busy: true, orb: "still", word: "" },
   "chat-thinking": { rows: answered, chips: [done], busy: true, orb: "still", word: "" },
+  // An older unanswered card is muted under a newer one; the scheme answer has no drawing, so voice must not show an empty avatar.
+  "chat-superseded": { rows: [user("u1", "आज 700"), entry("c1", "आज शर्मा जी के यहाँ पूरा दिन, ₹700। लिख दूँ?"), user("u2", "700 नहीं, 800"),
+    entry("c2", "आज शर्मा जी के यहाँ पूरा दिन, ₹800। लिख दूँ?")], chips: [], busy: false, orb: "still", word: "" },
+  "voice-scheme": { rows: [user("u1", "योजना बताओ"), { id: "answer-s", kind: "answer", text: "योजना का जवाब", answer: { ...card, id: "scheme-1", kind: "scheme" } as unknown as AnswerCard }],
+    chips: [], busy: false, orb: "listening", word: t(lang, "agentSheetListening") },
   "chat-empty": { rows: [], chips: [], busy: false, orb: "still", word: "" },
   "voice-try": { rows: [], chips: [], busy: false, orb: "listening", word: t(lang, "agentSheetListening") },
   "voice-noisy": { rows: [], chips: [], busy: false, orb: "listening", word: t(lang, "agentSheetListening") },

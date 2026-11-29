@@ -21,10 +21,12 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return refuse({ reason: "cross_site" }, 403);
   if (!sarvamConfigured()) return refuse({ reason: "no_key" }, 503);
   const url = new URL(request.url);
-  const lang = SARVAM_STT_LANGS[url.searchParams.get("lang") ?? ""];
+  // Own keys only: "constructor" or "__proto__" in the query or the content type would otherwise find Object's own members.
+  const asked = url.searchParams.get("lang") ?? "";
+  const lang = Object.hasOwn(SARVAM_STT_LANGS, asked) ? SARVAM_STT_LANGS[asked] : undefined;
   const seconds = Math.ceil(Number(url.searchParams.get("s")));
   const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-  if (!lang || !(seconds >= 1 && seconds <= STT_MAX_S) || !TYPES[type] || !request.body) return refuse({ reason: "bad_request" }, 400);
+  if (!lang || !(seconds >= 1 && seconds <= STT_MAX_S) || !Object.hasOwn(TYPES, type) || !request.body) return refuse({ reason: "bad_request" }, 400);
 
   // Reading stops past the limit, so a long body costs the server only that much.
   const parts: Uint8Array[] = [];

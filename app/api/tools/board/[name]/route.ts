@@ -5,6 +5,8 @@ import { type PackView, checkPackAnswer, fieldText } from "@/lib/engine/board-pa
 import { todayIST } from "@/lib/engine/dates";
 import { sha256Hex } from "@/lib/engine/hash";
 import { languageOf } from "@/lib/engine/languages";
+import { isSetting, settingCard } from "@/lib/engine/setting";
+import { FORMS } from "@/lib/agent/tools";
 import { ageOf, boardConditions, lastMonthEarned, schemeConditions } from "@/lib/engine/schemes";
 import { canonical, digitsIn } from "@/lib/engine/text";
 import type { Lang, Worker } from "@/lib/engine/types";
@@ -35,7 +37,7 @@ const MAX_FIELDS = 20;
 const TOPICS: readonly HelpTopic[] = ["wages", "board", "eshram", "distress", "general"];
 const STATEMENTS: readonly StatementKind[] = ["form", "declaration", "consent", "delete"];
 const say = (ctx: Ctx, key: Parameters<typeof t>[1], vars?: Record<string, string | number>) => t(ctx.lang, key, vars);
-const WRITES = new Set(["confirm", "make_document", "export_record", "prepare_consent", "prepare_delete"]);
+const WRITES = new Set(["confirm", "make_document", "export_record", "prepare_consent", "prepare_delete", "prepare_setting"]);
 const reply = (data: Record<string, unknown>, status = 200) => Response.json(data, { status });
 const refuse = (ctx: Ctx, key: Parameters<typeof t>[1], status = 200) => reply({ say: say(ctx, key) }, status);
 const badRequest = () => reply({ reason: "bad_request" }, 400);
@@ -129,6 +131,7 @@ const actions: Record<string, (ctx: Ctx) => Promise<Response>> = {
   },
 
   async fill_form(ctx) {
+    if (!FORMS.some((f) => f === ctx.body.form)) return refuse(ctx, "agentBoardNotYet"); // the board pack is the only form
     const pv = await readBoardPack(ctx.db, ctx.worker.id, ctx.now);
     if (!pv) return refuse(ctx, "agentBoardNoPack");
     const next = needs(pv, {})[0];
@@ -140,6 +143,7 @@ const actions: Record<string, (ctx: Ctx) => Promise<Response>> = {
   },
 
   async set_form_field(ctx) {
+    if (!FORMS.some((f) => f === ctx.body.form)) return refuse(ctx, "agentBoardNotYet");
     const field = bounded(ctx.body.field, 40);
     const value = bounded(ctx.body.value, 200);
     if (typeof field !== "string" || typeof value !== "string") return badRequest();
@@ -198,6 +202,17 @@ const actions: Record<string, (ctx: Ctx) => Promise<Response>> = {
     if (!row || row.dial === null) return refuse(ctx, "agentBoardNotYet");
     const one = { say: say(ctx, "agentBoardCallReady"), numbers: [{ id: row.id, label: `${row.name} ${row.shown}` }] };
     return reply({ say: one.say, card: helpCard(one, [row], ctx.lang) });
+  },
+
+  // A setting card, signed so the confirm route can work it out again. Code checks the value; a refused one comes back as
+  // the line to say. The save happens only on the worker's yes, through /api/settings/confirm.
+  async prepare_setting(ctx) {
+    const setting = bounded(ctx.body.setting, 40);
+    const value = bounded(ctx.body.value, 400);
+    if (typeof setting !== "string" || typeof value !== "string" || !isSetting(setting)) return badRequest();
+    const made = await settingCard(ctx.db, ctx.worker.id, setting, value, ctx.lang, { now: ctx.now });
+    if ("problem" in made) return reply({ say: say(ctx, made.problem) });
+    return reply({ say: made.say, card: made });
   },
 
   async prepare_consent(ctx) {

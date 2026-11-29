@@ -3,21 +3,17 @@ import type { AgentCard } from "../agent/turns.ts";
 import type { MessageKey } from "../i18n.ts";
 import { t } from "../i18n.ts";
 import { cookieSecret } from "../record/settings.ts";
-import { checkPackAnswer } from "./board-pack.ts";
+import { checkPackAnswer, DOB_AGES } from "./board-pack.ts";
 import { addDays, todayIST } from "./dates.ts";
 import { type LangCode, LOCALE, languageOf } from "./languages.ts";
 import { isSkill, skillLabel } from "./min-wage.ts";
+import { GENDERS, type Setting, SETTINGS } from "./setting-ids.ts";
 import { signCard } from "./signed-card.ts";
 import { asciiDigits, digitsIn } from "./text.ts";
 import { isStorable } from "./validate.ts";
 
-export type Setting = "lang" | "pack" | "state" | "city" | "name" | "dob" | "fatherName" | "post" | "presentAddress"
-  | "nomineeName" | "nomineeRelation" | "skill";
-
-// The settings a worker column holds, and the ones the board pack's answers hold.
-export const COLUMN_SETTINGS = ["lang", "pack", "state", "city", "name", "dob"] as const;
-export const PROFILE_SETTINGS = ["fatherName", "post", "presentAddress", "nomineeName", "nomineeRelation", "skill"] as const;
-export const SETTINGS: readonly Setting[] = [...COLUMN_SETTINGS, ...PROFILE_SETTINGS];
+export { COLUMN_SETTINGS, GENDERS, PERSONAL_ANSWERS, PROFILE_SETTINGS, SETTINGS } from "./setting-ids.ts";
+export type { Setting } from "./setting-ids.ts";
 export const isSetting = (value: unknown): value is Setting => SETTINGS.some((s) => s === value);
 
 // The 36 states and union territories, by two-letter code; each one's name is the string `st` + its code.
@@ -26,12 +22,13 @@ export const STATES = ["AN", "AP", "AR", "AS", "BR", "CH", "CG", "DD", "DL", "GA
 export type StateCode = (typeof STATES)[number];
 export const stateKey = (code: StateCode): MessageKey => `st${code}`;
 
-export type SettingProblem = Extract<MessageKey, "setProblemBad" | "setProblemNumber" | "setProblemAge" | "setProblemNoPack">;
+export type SettingProblem = Extract<MessageKey, "setProblemBad" | "setProblemNumber" | "setProblemAge" | "setProblemNoPack"
+  | "setProblemPhone" | "setProblemPincode" | "setProblemYears">;
 export type Checked = { ok: true; value: string } | { ok: false; problem: SettingProblem };
 
 const MAX_CITY = 60;
 const MAX_NAME = 80;
-const AGES = { min: 18, max: 100 };
+const MAX_YEARS = 70;
 const CONTROLS = /[\u0000-\u001F\u007F-\u009F]/u;
 
 const bad = (problem: SettingProblem = "setProblemBad"): Checked => ({ ok: false, problem });
@@ -45,9 +42,25 @@ const wholeYears = (dob: string, today: string): number =>
 export function checkSetting(setting: Setting, value: string, today: string = todayIST(new Date())): Checked {
   const text = value.trim().normalize("NFC");
   if (text === "" || !isStorable(text) || CONTROLS.test(text)) return bad();
+  if (setting === "phone") {
+    // A +91 or 0 in front of 10 digits comes off first, as for an employer's phone. A bare 12-digit run stays refused.
+    const typed = asciiDigits(text).replace(/[\s-]/g, "").replace(/^(?:\+91|0)(?=\d{10}$)/, "");
+    if (hasLongNumber(typed)) return bad("setProblemNumber");
+    return /^[6-9]\d{9}$/.test(typed) ? { ok: true, value: typed } : bad("setProblemPhone");
+  }
   if (hasLongNumber(text)) return bad("setProblemNumber");
   const ok: Checked = { ok: true, value: text };
   switch (setting) {
+    case "gender": return GENDERS.some((g) => g === text) ? ok : bad();
+    case "district": return text.length <= MAX_CITY ? ok : bad();
+    case "pincode": {
+      const pin = asciiDigits(text).replace(/\s/g, "");
+      return /^[1-9]\d{5}$/.test(pin) ? { ok: true, value: pin } : bad("setProblemPincode");
+    }
+    case "yearsInWork": {
+      const years = asciiDigits(text);
+      return /^\d{1,2}$/.test(years) && Number(years) <= MAX_YEARS ? { ok: true, value: String(Number(years)) } : bad("setProblemYears");
+    }
     case "lang": return languageOf(text) ? ok : bad();
     case "pack": return text === "construction" || text === "gig" ? ok : bad();
     case "state": return STATES.some((s) => s === text) ? ok : bad();
@@ -62,7 +75,7 @@ export function checkSetting(setting: Setting, value: string, today: string = to
         real = false;
       }
       const age = real ? wholeYears(text, today) : -1;
-      return age >= AGES.min && age <= AGES.max ? ok : bad("setProblemAge");
+      return age >= DOB_AGES.min && age <= DOB_AGES.max ? ok : bad("setProblemAge");
     }
     default: {
       // The board pack's own fields keep the pack's rules.
@@ -74,6 +87,7 @@ export function checkSetting(setting: Setting, value: string, today: string = to
 
 const FIELD_KEYS: Record<Setting, MessageKey> = {
   lang: "setLang", pack: "setWork", state: "setState", city: "setCity", name: "setName", dob: "setDob",
+  gender: "perGender", district: "perDistrict", pincode: "perPincode", phone: "perPhone", yearsInWork: "perYears",
   fatherName: "packField_fatherName", post: "packField_post", presentAddress: "packField_presentAddress",
   nomineeName: "packField_nomineeName", nomineeRelation: "packField_nomineeRelation", skill: "mwSkillLabel",
 };
@@ -87,6 +101,7 @@ function shown(setting: Setting, value: string, lang: LangCode): string {
     return code ? t(lang, stateKey(code)) : value;
   }
   if (setting === "skill") return isSkill(value) ? skillLabel(lang, value) : value;
+  if (setting === "gender") return t(lang, value === "female" ? "perGenderFemale" : value === "male" ? "perGenderMale" : "perGenderOther");
   if (setting === "dob") {
     return new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
       .format(Date.parse(`${value}T00:00:00Z`)).replaceAll("॰", "");

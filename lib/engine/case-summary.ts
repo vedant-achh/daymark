@@ -20,7 +20,7 @@ const dayLabel = (date: string, lang: Lang): string =>
 // for that employer in date order with its receipt (a changed or removed one stays, and says so), and the state's numbers.
 // Null for an employer with no entries.
 // With the worker's level of work, a Delhi construction case also carries the notified minimum wage next to the rate.
-export function caseSummary(view: RecordView, employerId: string, worker: Pick<Worker, "name" | "state">, now: Date, lang: Lang,
+export function caseSummary(view: RecordView, employerId: string, worker: Pick<Worker, "name" | "state" | "phone">, now: Date, lang: Lang,
   skill: string | null = null): DocDraft | null {
   const employer = view.employers.find((e) => e.id === employerId);
   const balance = balances(view).byEmployer.find((b) => b.employerId === employerId);
@@ -84,6 +84,7 @@ export function caseSummary(view: RecordView, employerId: string, worker: Pick<W
   const blocks: DocBlock[] = [
     { kind: "fields", rows: [
       record(t(lang, "printName"), worker.name),
+      ...(worker.phone ? [record(t(lang, "perCasePhone"), worker.phone)] : []),
       record(t(lang, "caseEmployer"), employer.name),
       ...(employer.phone ? [record(t(lang, "casePhone"), employer.phone)] : []),
       ...(employer.site ? [record(t(lang, "caseSite"), employer.site)] : []),

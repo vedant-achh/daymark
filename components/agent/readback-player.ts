@@ -2,7 +2,9 @@ import type { AgentCard } from "@/lib/agent/turns";
 import { speak } from "@/lib/speak";
 
 // What the player needs from the conversation: the mic, and what to do when the card has been read.
-type Deps = { bcp47: string; isMuted(): boolean; setMuted(muted: boolean): void; onEnd(): void };
+// `duck` silences the agent's own voice while the card is read: it often says the card in its words as well (live check: its
+// speech began about a second into the read-back), and the two voices over each other can't be followed.
+type Deps = { bcp47: string; isMuted(): boolean; setMuted(muted: boolean): void; duck(on: boolean): void; onEnd(): void };
 
 // The read-back playing now: whether the worker had the mic muted before the first read-back of a run began, and how to
 // stop it. A read-back that replaces another inherits wasMuted, since the mic value the page sees is our own mute.
@@ -34,6 +36,14 @@ export function playReadback(card: AgentCard, d: Deps): void {
     }
   };
   mute(true);
+  const duck = (on: boolean) => {
+    try {
+      d.duck(on);
+    } catch {
+      // No conversation to turn down.
+    }
+  };
+  duck(true);
   const request = new AbortController();
   let audio: HTMLAudioElement | null = null;
   let url: string | null = null;
@@ -45,6 +55,7 @@ export function playReadback(card: AgentCard, d: Deps): void {
     if (active === me) active = null;
     audio?.pause();
     if (url) URL.revokeObjectURL(url);
+    duck(false);
     if (unmute && !wasMuted) mute(false);
   };
   const finish = () => {
@@ -65,8 +76,11 @@ export function playReadback(card: AgentCard, d: Deps): void {
   active = me;
   arm(AUDIO_WAIT_MS);
 
+  // A clip that fails to load and then fails to play reaches here twice; the phone's voice reads the card once.
+  let fellBack = false;
   const phone = () => {
-    if (over) return;
+    if (over || fellBack) return;
+    fellBack = true;
     audio?.pause();
     if (!hasVoice(d.bcp47)) return finish();
     arm(speechWait(card.say));

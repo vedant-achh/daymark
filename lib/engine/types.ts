@@ -18,6 +18,8 @@ export type Entry = { seq: number; body: EntryBody; cardId: string | null; sourc
   lateByDays: number; prevHash: string; hash: string };
 export type Employer = { id: string; name: string; aliases: string[]; phone: string | null; site: string | null; kind: EmployerKind };
 export type Worker = { id: string; slug: string | null; name: string; lang: Lang; pack: PackId;
-  state: string; city: string; dob: string | null; demo: boolean };
+  state: string; city: string; dob: string | null; demo: boolean;
+  // Optional personal details. Left off in fixtures; a worker row always has them, null when not given.
+  gender?: string | null; district?: string | null; pincode?: string | null; phone?: string | null; yearsInWork?: number | null };
 export type RecordView = { worker: Worker; employers: Employer[]; entries: Entry[] };
 export const LATE_AFTER_DAYS = 7;

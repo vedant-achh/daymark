@@ -6,7 +6,8 @@ import { TOOL_FIRST } from "./tool-first.ts";
 export const boardDays: ProcedureDecl = {
   name: "board_days",
   trigger: "The worker says they need to finish or add their days for the construction board, or asks how many more days "
-    + "they need, such as 'बोर्ड के लिए दिन पूरे करने हैं', 'board ke liye din kam pad rahe hain' or 'कितने दिन और चाहिए?'.",
+    + "they need, such as 'बोर्ड के लिए दिन पूरे करने हैं', 'board ke liye din kam pad rahe hain' or 'कितने दिन और चाहिए?'. "
+    + "Only when the board is meant; days worked this week or this month are a money question.",
   content: `Count the days from the record, then offer a co-worker's word for the days the record is thin on. Say nothing about whether the worker will get anything from the board.
 
 1. Call \`count_days\` with scope "board" and say its \`say\` word for word. Its card shows the days counted and the days still needed.

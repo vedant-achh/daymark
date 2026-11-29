@@ -16,7 +16,7 @@ const post: board.Post = async (name, body): Promise<Reply> => {
 type Tool = (params: unknown, ctx: ToolContext, post: board.Post) => Promise<Record<string, unknown>>;
 const wired = (tool: Tool): Handler => (params, ctx) => tool(params, ctx, post);
 
-// The tools for schemes, help, forms, documents, calls, export and the settings cards. The logic is in lib/agent/board-tools.ts.
+// The tools for schemes, help, forms, documents, calls, export and the setting cards. The logic is in lib/agent/board-tools.ts.
 export const boardHandlers = {
   check_scheme: wired(board.checkScheme),
   get_help: wired(board.getHelp),

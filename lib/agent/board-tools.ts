@@ -1,5 +1,4 @@
-import { isPlainObject } from "../engine/validate.ts";
-import { t } from "../i18n.ts";
+import { isPlainObject } from "../engine/validate.ts";import { t } from "../i18n.ts";
 import type { AnswerCard } from "./answers.ts";
 import { FALLBACK_NOTE } from "./card-tools.ts";
 import type { Reply } from "./card-tools.ts";
@@ -16,7 +15,7 @@ type Result = Promise<Record<string, unknown>>;
 type Answers = Record<string, string>;
 type Got = { data: Record<string, unknown> } | { out: Record<string, unknown> };
 
-const STATEMENTS: readonly CardKind[] = ["form", "declaration", "consent", "delete"];
+const STATEMENTS: readonly CardKind[] = ["form", "declaration", "consent", "delete", "setting"];
 const MAX_REMEMBERED = 20;
 
 // The form's answers heard so far, sent back to the route each time, since the route keeps nothing between calls. A form
@@ -129,7 +128,7 @@ export async function shareDocument(params: unknown, ctx: ToolContext, post: Pos
   return { say };
 }
 
-// A help number's call card, from the help list's id. An employer's number isn't covered yet.
+// A help number's call card, from the help list's id.
 export async function callNumber(params: unknown, ctx: ToolContext, post: Post): Result {
   const id = text(params, "help_id");
   if (id === "") return notYet(ctx);
@@ -139,8 +138,23 @@ export async function callNumber(params: unknown, ctx: ToolContext, post: Post):
   return { say: got.data.say };
 }
 
+// The CSV is fetched and handed to the browser as a download, as the CSV button on the log does.
+async function downloadCsv(ctx: ToolContext): Result {
+  const response = await fetch("/api/export/csv").catch(() => null);
+  const blob = response?.ok ? await response.blob().catch(() => null) : null;
+  if (!response || !blob) return { say: t(ctx.lang, "agentBoardFailed") };
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "daymark.csv";
+  link.click();
+  URL.revokeObjectURL(link.href);
+  return { say: t(ctx.lang, "csvSay") };
+}
+
 export async function exportRecord(params: unknown, ctx: ToolContext, post: Post): Result {
-  if (text(params, "as") !== "print") return notYet(ctx);
+  const as = text(params, "as");
+  if (as === "csv") return downloadCsv(ctx);
+  if (as !== "print") return notYet(ctx);
   const got = await ask("export_record", { as: "print" }, ctx, post);
   if ("out" in got) return got.out;
   const { id, say } = got.data;
@@ -148,7 +162,14 @@ export async function exportRecord(params: unknown, ctx: ToolContext, post: Post
   return { say };
 }
 
-export const prepareSetting = async (_params: unknown, ctx: ToolContext): Result => notYet(ctx);
+// A setting card, made by the route from the setting and its value, which code checks there. The worker's yes saves it
+// through /api/settings/confirm. A value the code refuses comes back as the line to say.
+export async function prepareSetting(params: unknown, ctx: ToolContext, post: Post): Result {
+  const got = await ask("prepare_setting", { setting: text(params, "setting"), value: text(params, "value") }, ctx, post);
+  if ("out" in got) return got.out;
+  const card = showStatement(got.data.card, ctx);
+  return card ? present(card, ctx) : { say: got.data.say };
+}
 
 async function statement(name: "prepare_consent" | "prepare_delete", ctx: ToolContext, post: Post): Result {
   const got = await ask(name, {}, ctx, post);

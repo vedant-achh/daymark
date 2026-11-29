@@ -129,7 +129,8 @@ export function boardPack(view: RecordView, answers: Answers, today: string, pac
 // C0 and C1 controls and the Bidi controls, which make text show one way and read another. ZWNJ and ZWJ, which Indian
 // scripts need, are allowed. The same set as an employer's fields (lib/record/record.ts).
 const HIDDEN = /[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/u;
-const DOB_AGES = { min: 14, max: 80 };
+// The ages a date of birth may give, here and in Settings (lib/engine/setting.ts).
+export const DOB_AGES = { min: 14, max: 100 };
 
 export const wholeYears = (dob: string, today: string): number =>
   Number(today.slice(0, 4)) - Number(dob.slice(0, 4)) - (today.slice(5) < dob.slice(5) ? 1 : 0);

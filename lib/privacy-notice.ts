@@ -23,6 +23,8 @@ export function noticeRows(config: NoticeConfig, lang: Lang): { who: string; wha
     ? [{ who: voices, what: t(lang, "privWhatEleven") }]
     : [{ who: "", what: t(lang, "privNothingLeaves") }];
   if (config.elevenlabs) rows.push({ who: "Claude (Anthropic)", what: t(lang, "privWhatClaude") });
+  // The "fill from my location" tap sends a rounded position to OpenStreetMap, whatever else this copy is set up with.
+  rows.push({ who: "OpenStreetMap", what: t(lang, "privWhatLocation") });
   if (config.database === "pglite") rows.push({ who: t(lang, "privWhoServer"), what: t(lang, "privKeepsOne") });
   else if (config.vercel) rows.push({ who: "Vercel, Neon", what: t(lang, "privKeepsMany") });
   else rows.push({ who: t(lang, "privWhoOwn"), what: t(lang, "privKeepsOne") });

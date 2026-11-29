@@ -37,6 +37,17 @@ export type Row = { id: string; kind: "user" | "agent" | "card" | "answer"; text
   pending?: boolean; draft?: Draft };
 // A card in the transcript, once for each card id.
 const cardRow = (card: AgentCard): Row => ({ id: `card-${card.id}`, kind: "card", text: card.text, card });
+// A conversation that ends or is replaced leaves no reply streaming: a row still marked so would hide its last word and
+// keep the typing dots up for good.
+const settled = (all: Row[]): Row[] => (all.some((r) => r.streaming) ? all.map((r) => (r.streaming ? { ...r, streaming: false } : r)) : all);
+// The worker's final words take the place of the line that showed them tentatively, so a reply that began streaming first
+// does not end up above the question. A tentative line with anything but replies after it is stale, and just goes.
+const withFinal = (all: Row[], row: Row): Row[] => {
+  const at = all.findIndex((r) => r.interim);
+  if (at < 0) return [...all, row];
+  if (all.slice(at + 1).every((r) => r.kind === "agent")) return [...all.slice(0, at), row, ...all.slice(at + 1)];
+  return [...all.filter((r) => !r.interim), row];
+};
 // `after` is the row the chip came after, so the transcript can show it in time order, before the answer it produced.
 export type Chip = { id: string; tool: string; state: "run" | "done" | "other"; after: string | null };
 export type Worker = { name: string; lang: Lang; demoSlug: "ramesh" | "selvi" | null };
@@ -58,6 +69,8 @@ type Ticket = { mode: Mode; token?: string; signedUrl?: string; conversationId: 
   startProcedureIds: string[] };
 const DISCLOSED = "daymark:agent-disclosed";
 const CONNECT_TIMEOUT_MS = 15_000;
+// The agent's own limit on a client tool is 20 seconds (tools.ts); the card's slow path (card-tools) goes to 20 as well.
+const TOOL_TIMEOUT_MS = 25_000;
 const isLang = (code: unknown): code is Lang => typeof code === "string" && languageOf(code) !== null;
 // Every language with a voice is a preset on the agent (lib/agent/body.ts), so it can start in it. A chat-only language
 // starts with the agent's default, and the context line names the worker's language. The cast is there because the SDK's
@@ -191,18 +204,43 @@ export function useAgent(worker: Worker, workerMark: string) {
 
   // The app reads a card back itself while READBACK_FALLBACK is on. In chat nothing is played: the caption shows under
   // the agent's reply and the card opens at once. In voice the player mutes the mic, speaks, and opens the card when it ends.
+  // In voice, speech of the agent's own that is still going (its "one moment" before a tool call) finishes first: the read-back
+  // starts when it stops, or after 6 seconds if the line never says so.
+  const afterSpeech = useRef<(() => void) | null>(null);
   const readBack = useCallback((card: AgentCard) => {
     const end = () => dispatch({ type: "readback_end", cardId: card.id, at: Date.now() });
     if (modeRef.current === "chat") return end();
-    playReadback(card, { bcp47: languageOf(lang.current)?.speech ?? "en-IN", isMuted: () => inputRef.current.isMuted,
-      setMuted: (muted) => inputRef.current.setMuted(muted), onEnd: end });
-  }, [dispatch]);
+    const play = () => playReadback(card, { bcp47: languageOf(lang.current)?.speech ?? "en-IN", isMuted: () => inputRef.current.isMuted,
+      setMuted: (muted) => inputRef.current.setMuted(muted), duck: (on) => controls.setVolume({ volume: on ? 0 : 1 }), onEnd: end });
+    if (!speakingRef.current) return play();
+    const go = () => {
+      if (afterSpeech.current !== go) return;
+      afterSpeech.current = null;
+      play();
+    };
+    afterSpeech.current = go;
+    setTimeout(go, 6000);
+  }, [dispatch, controls]);
 
   // A screen the agent opens waits while an answer card from the same turn is on show (lib/agent/hold.ts). The hold is made
   // once and goes through the latest sheet and router.
+  // Two screens asked for in one turn leave the sheet once and open the last, not a push for each. A screen that is already
+  // showing is not pushed again.
   const goRef = useRef<(path: string) => void>(() => {});
+  const leaving = useRef<string | null>(null);
   useEffect(() => {
-    goRef.current = (path) => leaveSheet(sheet, () => router.push(path));
+    goRef.current = (path) => {
+      if (leaving.current !== null) {
+        leaving.current = path;
+        return;
+      }
+      leaving.current = path;
+      leaveSheet(sheet, () => {
+        const to = leaving.current;
+        leaving.current = null;
+        if (to !== null && to !== `${window.location.pathname}${window.location.search}`) router.push(to);
+      });
+    };
   });
   const holdRef = useRef<NavigationHold | null>(null);
   const hold = useCallback((): NavigationHold => (holdRef.current ??= navigationHold((path) => goRef.current(path))), []);
@@ -258,6 +296,7 @@ export function useAgent(worker: Worker, workerMark: string) {
     endedRun.current = my;
     clearTimeout(connectTimer.current);
     want.current = false;
+    afterSpeech.current = null;
     stopReadback();
     hold().turnEnded(); // a screen still held when the conversation ends opens anyway
     dispatch({ type: "ended", at: Date.now() });
@@ -265,7 +304,7 @@ export function useAgent(worker: Worker, workerMark: string) {
     setUserSpeaking(false);
     setThinkingSince(null);
     setChips((all) => all.map((c) => (c.state === "run" ? { ...c, state: "other" } : c)));
-    setRows((all) => all.filter((row) => !row.interim));
+    setRows((all) => settled(all.filter((row) => !row.interim)));
     setEnding(why);
     setPhaseState("ended");
     // The chat's next message starts a new conversation by itself; voice waits for a tap.
@@ -317,8 +356,12 @@ export function useAgent(worker: Worker, workerMark: string) {
       // A card is coming. It takes its place now, with what the call already says, instead of after the record's answer.
       const draftId = tool === "prepare_entry" ? `draft-${chip}` : undefined;
       if (draftId) setRows((all) => [...all, { id: draftId, kind: "card", text: "", pending: true, draft: draftOf(params, lang.current) }]);
+      let cutoff: ReturnType<typeof setTimeout> | undefined;
       try {
-        const result = await handler(params, contextFor(conversationId, draftId));
+        // A call that never comes back would leave the chip and the quiet clock stuck, and the agent waiting: it is answered
+        // as failed after TOOL_TIMEOUT_MS.
+        const result = await Promise.race([handler(params, contextFor(conversationId, draftId)),
+          new Promise<never>((_, reject) => { cutoff = setTimeout(() => reject(new Error("tool timeout")), TOOL_TIMEOUT_MS); })]);
         setChips((all) => all.map((c) => (c.id === chip ? { ...c, state: "error" in result ? "other" : "done" } : c)));
         setThinkingSince(Date.now());
         return JSON.stringify(result);
@@ -326,6 +369,7 @@ export function useAgent(worker: Worker, workerMark: string) {
         setChips((all) => all.map((c) => (c.id === chip ? { ...c, state: "other" } : c)));
         return JSON.stringify({ error: "failed" });
       } finally {
+        clearTimeout(cutoff);
         // No card came (the record refused, or the call failed): the placeholder goes.
         if (draftId) setRows((all) => all.filter((r) => r.id !== draftId || !r.pending));
       }
@@ -334,6 +378,8 @@ export function useAgent(worker: Worker, workerMark: string) {
   // ---- the SDK's callbacks -----------------------------------------------------------------------------------------
   const callbacksFor = (my: number): HookCallbacks => {
     const mine = () => my === run.current;
+    // A response id belongs to its conversation: rows outlive a conversation, and a later one may reuse an id.
+    const scoped = (id: string | undefined) => (id === undefined ? undefined : `${my}:${id}`);
     return {
       onConnect: () => {
         if (!mine()) return;
@@ -389,13 +435,22 @@ export function useAgent(worker: Worker, workerMark: string) {
             echoes.current.splice(echo, 1);
             return;
           }
+          // Silence and noise come back as "..." (live check). That is no turn of the worker's: it must not show as their words,
+          // replace what they last said, or reach the turns and the saved chat. It counts as a turn that gave nothing.
+          if (!/[\p{L}\p{N}]/u.test(m.message)) {
+            hear(false);
+            setRows((all) => all.filter((r) => !r.interim));
+            setUserSpeaking(false);
+            return;
+          }
           hear(m.message.trim().length >= 2);
           rememberMessage(memory, { role: "worker", text: m.message, at });
           mark(at);
           pendingRef.current = true;
           lastUser.current = m.message;
           dispatch({ type: "user_words", text: m.message, at });
-          setRows((all) => [...all.filter((r) => !r.interim), { id: `u${(nextId.current += 1)}`, kind: "user", text: m.message }]);
+          const id = `u${(nextId.current += 1)}`;
+          setRows((all) => withFinal(all, { id, kind: "user", text: m.message }));
           setUserSpeaking(false);
           setThinkingSince(at);
           return;
@@ -407,11 +462,13 @@ export function useAgent(worker: Worker, workerMark: string) {
           setAnnounce(m.message);
           hold().turnEnded(); // the reply's last text: in chat the card goes as soon as it lands
         }
-        // The whole message replaces the streamed parts with the same response id.
+        // The whole message replaces the streamed parts of the same response. With no id on it, the reply still streaming is
+        // the one it completes.
+        const key = scoped(m.response_id);
+        const fresh = `a${(nextId.current += 1)}`;
         setRows((all) => {
-          const same = m.response_id !== undefined ? all.findIndex((r) => r.responseId === m.response_id) : -1;
-          const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text: m.message,
-            responseId: m.response_id, lang: lang.current };
+          const same = all.findLastIndex((r) => r.kind === "agent" && (key !== undefined ? r.responseId === key : r.streaming === true));
+          const row: Row = { id: same >= 0 ? (all[same]?.id ?? fresh) : fresh, kind: "agent", text: m.message, responseId: key, lang: lang.current };
           return same >= 0 ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
         });
       },
@@ -420,13 +477,17 @@ export function useAgent(worker: Worker, workerMark: string) {
         setThinkingSince(null);
         // A reply grows a word at a time, so a conjunct is never split: the row keeps all the text, and the transcript
         // shows it up to the last space while it streams (shownWords).
+        const key = scoped(part.response_id);
+        const fresh = `a${(nextId.current += 1)}`;
         setRows((all) => {
-          const key = part.response_id ?? "stream";
-          const same = all.findIndex((r) => r.kind === "agent" && r.responseId === key);
-          const text = part.type === "start" ? "" : `${same >= 0 ? (all[same]?.text ?? "") : ""}${part.text}`;
-          const row: Row = { id: same >= 0 ? (all[same]?.id ?? "a") : `a${(nextId.current += 1)}`, kind: "agent", text, responseId: key,
-            streaming: part.type !== "stop", lang: lang.current };
-          return same >= 0 ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
+          const same = part.type === "start" && key === undefined ? -1
+            : all.findLastIndex((r) => r.kind === "agent" && (key !== undefined ? r.responseId === key : r.streaming === true));
+          const prev = same >= 0 ? all[same] : undefined;
+          // A part that arrives after the whole message has replaced its row, or a stop for no reply, adds nothing.
+          if (part.type !== "start" && (prev === undefined ? part.type === "stop" : prev.streaming !== true)) return all;
+          const text = part.type === "start" ? "" : `${prev?.text ?? ""}${part.text}`;
+          const row: Row = { id: prev?.id ?? fresh, kind: "agent", text, responseId: key, streaming: part.type !== "stop", lang: lang.current };
+          return prev ? all.map((r, i) => (i === same ? row : r)) : [...all, row];
         });
       },
       onModeChange: ({ mode: next }) => {
@@ -441,6 +502,7 @@ export function useAgent(worker: Worker, workerMark: string) {
         } else if (speakingRef.current) {
           speakingRef.current = false;
           const at = Date.now();
+          afterSpeech.current?.(); // a card's read-back that waited for the agent to finish
           dispatch({ type: "speech_end", at });
           // The agent's own words into a silent line (not the first thing it says) count as a turn that gave nothing.
           if (proactiveRef.current && agentSpoke.current) hear(false);
@@ -467,10 +529,14 @@ export function useAgent(worker: Worker, workerMark: string) {
       },
       onAgentResponseCorrection: (fix) => {
         if (!mine()) return;
-        // The agent's row keeps only the words it said.
+        // The row of the reply that was cut keeps only the words it said: found by its response id, then by the words it was
+        // sent with, and the latest reply only when neither names it.
+        const key = scoped(fix.response_id);
         setRows((all) => {
-          const at = all.findLastIndex((r) => r.kind === "agent");
-          return all.map((r, i) => (i === at ? { ...r, text: fix.corrected_agent_response, cut: true } : r));
+          const named = key !== undefined ? all.findLastIndex((r) => r.kind === "agent" && r.responseId === key)
+            : all.findLastIndex((r) => r.kind === "agent" && r.text.trim() === fix.original_agent_response.trim());
+          const at = named >= 0 ? named : all.findLastIndex((r) => r.kind === "agent");
+          return all.map((r, i) => (i === at ? { ...r, text: fix.corrected_agent_response, cut: true, streaming: false } : r));
         });
       },
       onAgentToolRequest: (req) => {
@@ -610,7 +676,10 @@ export function useAgent(worker: Worker, workerMark: string) {
   const begin = (r: Request) => {
     run.current += 1;
     const my = run.current;
-    // The old run's finish() is skipped now that the run has moved on, so a screen it still holds opens here.
+    // The old run's finish() is skipped now that the run has moved on, so a screen it still holds opens here, and a read-back
+    // it started stops (and gives the mic back) instead of speaking into the new conversation.
+    afterSpeech.current = null;
+    stopReadback();
     hold().turnEnded();
     try {
       controls.endSession();
@@ -641,7 +710,7 @@ export function useAgent(worker: Worker, workerMark: string) {
     setUserSpeaking(false);
     setThinkingSince(null);
     // The first start of a visit brings today's chat back, above whatever this one adds.
-    setRows((all) => (all.length > 0 ? all.filter((row) => !row.interim)
+    setRows((all) => (all.length > 0 ? settled(all.filter((row) => !row.interim))
       : recallToday(memory, new Date()).map((m, i): Row => (m.role === "worker" ? { id: `h${i}`, kind: "user", text: m.text }
         : { id: `h${i}`, kind: "agent", text: m.text, lang: worker.lang }))));
     sheet.show(null);
@@ -653,17 +722,9 @@ export function useAgent(worker: Worker, workerMark: string) {
     void getTicket(my, r);
   };
 
-  // A tap on Talk or Type, or any other caller of openAgent. The latest begin is kept in a ref for the effect.
-  const beginRef = useRef(begin);
-  useEffect(() => {
-    beginRef.current = begin;
-  });
+  // A tap on Talk or Type, or any other caller of openAgent: askedRef (set below, once switchMode exists) decides what it does.
+  const askedRef = useRef<(r: Request) => void>(() => {});
   const seen = useRef(0);
-  useEffect(() => {
-    if (!asked || asked.n === seen.current) return;
-    seen.current = asked.n;
-    beginRef.current(asked);
-  }, [asked]);
 
   // The sheet closing before a conversation is live cancels the start (a start that connects later is ended at once).
   // A live conversation shrinks to the pill instead.
@@ -672,6 +733,8 @@ export function useAgent(worker: Worker, workerMark: string) {
     if (!closedEarly || !want.current) return;
     run.current += 1;
     want.current = false;
+    afterSpeech.current = null;
+    stopReadback();
     clearTimeout(connectTimer.current);
     try {
       controls.endSession();
@@ -731,9 +794,11 @@ export function useAgent(worker: Worker, workerMark: string) {
       const { was, card } = (event as CustomEvent<{ was: string; card: Card }>).detail;
       if (!turns.current?.slots.some((s) => s.card.id === was)) return;
       const next: AgentCard = { id: card.id, kind: "entry", say: card.say, text: card.text, numbers: card.numbers, hash: card.hash };
+      // The same Undo can report twice, and a conversation that has ended has no voice to read the card in.
+      if (rowsRef.current.some((r) => r.card?.id === next.id)) return;
       dispatch({ type: "card", card: next, reread: false, at: Date.now() });
-      setRows((all) => [...all, cardRow(next)]);
-      if (READBACK_FALLBACK[modeRef.current]) readBack(next);
+      setRows((all) => (all.some((r) => r.card?.id === next.id) ? all : [...all, cardRow(next)]));
+      if (READBACK_FALLBACK[modeRef.current] && phaseRef.current === "live") readBack(next);
     };
     window.addEventListener("daymark:card", onCard);
     window.addEventListener("daymark:card-again", onAgain);
@@ -773,6 +838,24 @@ export function useAgent(worker: Worker, workerMark: string) {
     handoff.current = handoffLine(text, t?.slots.find((s) => s.card.id === t.open)?.card ?? null);
     begin({ ...r, mode: to });
   };
+
+  // Talk or Type tapped again while that conversation is live or still connecting (a double tap, the dock under the pill)
+  // brings the sheet back instead of ending it and asking for a second ticket. The other mode swaps, as its own button does.
+  // A request that names a procedure (the first run) always starts its own.
+  useEffect(() => {
+    askedRef.current = (r) => {
+      const going = want.current && (phaseRef.current === "live" || phaseRef.current === "starting") && last.current !== null;
+      if (!going || r.opts.procedures !== undefined) return begin(r);
+      if (last.current?.mode === r.mode) sheet.show(null);
+      else switchMode(r.mode);
+    };
+  });
+  // After the effect above in the same commit, so a request made before the sheet mounted is read by the latest.
+  useEffect(() => {
+    if (!asked || asked.n === seen.current) return;
+    seen.current = asked.n;
+    askedRef.current(asked);
+  }, [asked]);
 
   return {
     phase, mode, ending, limit, announce, rows, chips, speaking, userSpeaking, muted, working, thinkingFor, quietLeft, minutesLeft,

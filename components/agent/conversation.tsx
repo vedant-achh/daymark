@@ -17,6 +17,8 @@ import type { Chip, Row, Worker } from "./use-agent";
 
 type Lang = Worker["lang"];
 
+const DRAWN: ReadonlySet<string> = new Set(["balance", "count", "entries"]);
+
 const toolWord = (lang: Lang, tool: string) =>
   tool in toolHandlers ? t(lang, `agentSheetTool_${tool as ToolName}`) : t(lang, "agentSheetToolWork");
 
@@ -95,6 +97,7 @@ export function Transcript({ lang, name, rows, chips, chat, busy, slow, onRetry,
   const waitingForWords = tail?.kind === "agent" && tail.streaming === true && shownText(tail.text, tail.lang ?? lang, true) === "";
   const typing = chat && ((busy && !working) || waitingForWords);
 
+  const newest = rows.findLast((r) => r.kind === "card" && (r.card !== undefined || r.pending))?.id;
   const draw = (item: Item) => {
     // The entry card is the trace of prepare_entry (waiting, then filled), so the tool's pill would say it twice. A failure keeps its pill.
     if (item.kind === "chip") return item.chip.tool === "prepare_entry" && item.chip.state !== "other" ? null : <TraceChip key={item.key} lang={lang} chip={item.chip} />;
@@ -117,17 +120,26 @@ export function Transcript({ lang, name, rows, chips, chat, busy, slow, onRetry,
       );
     }
     if (row.kind === "card" && (row.card || row.pending)) {
+      // Only the newest card asks for a yes. An older one nobody answered is muted, and a tap on it goes to the newest.
+      const latest = row.id === newest;
+      const superseded = !latest && row.card !== undefined && row.cardState === undefined;
       return (
-        <div key={item.key} className="dm-msg" data-who="agent">
+        <div key={item.key} className="dm-msg" data-who="agent" data-latest-card={latest || undefined}>
           <Avatar />
-          <div className="dm-msg-col"><div className="dm-cardbox"><CardRow lang={lang} row={row} chat={chat} /></div></div>
+          <div className="dm-msg-col">
+            <div className="dm-cardbox" onClick={superseded ? () => log.current?.querySelector("[data-latest-card]")
+              ?.scrollIntoView({ block: "nearest", behavior: "smooth" }) : undefined}>
+              <CardRow lang={lang} row={row} chat={chat} superseded={superseded} />
+            </div>
+          </div>
         </div>
       );
     }
     // An answer with no reply after it: the card's own line is the sentence, but only once the agent has stopped working,
     // since a reply is probably on its way and would replace it.
     const alone = row.kind === "answer";
-    const answers = alone && row.answer ? [row] : cards;
+    // The scheme and help cards have no drawing (answer-card.tsx), so in voice they would leave an avatar with nothing beside it.
+    const answers = (alone && row.answer ? [row] : cards).filter((a) => a.answer !== undefined && DRAWN.has(a.answer.kind));
     const words = alone ? (!busy || slow ? row.text : "") : shownText(row.text, row.lang ?? lang, row.streaming === true);
     const bubble = chat && words !== "";
     if (!bubble && answers.length === 0) return null;

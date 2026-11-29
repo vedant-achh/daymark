@@ -27,11 +27,23 @@ export const workers = pgTable("workers", {
   state: text("state").notNull(),
   city: text("city").notNull(),
   dob: date("dob", { mode: "string" }),
+  // Personal details, all optional and used by every pack. Father's name and the address are the board pack's answers.
+  gender: text("gender"),
+  district: text("district"),
+  pincode: text("pincode"),
+  phone: text("phone"),
+  yearsInWork: integer("years_in_work"),
   demo: boolean("demo").notNull().default(false),
   // Bumped when a restore code is used, so cookies signed before it stop working.
   sessionEpoch: integer("session_epoch").notNull().default(0),
   createdAt: createdAt(),
-});
+}, (t) => [
+  check("workers_gender", sql`${t.gender} is null or ${t.gender} in ('female', 'male', 'other')`),
+  check("workers_district", sql`${t.district} is null or char_length(${t.district}) between 1 and 60`),
+  check("workers_pincode", sql`${t.pincode} is null or ${t.pincode} ~ '^[1-9][0-9]{5}$'`),
+  check("workers_phone", sql`${t.phone} is null or ${t.phone} ~ '^[6-9][0-9]{9}$'`),
+  check("workers_years", sql`${t.yearsInWork} is null or ${t.yearsInWork} between 0 and 70`),
+]);
 
 export const employers = pgTable("employers", {
   id: uuid("id").primaryKey().defaultRandom(),

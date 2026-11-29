@@ -69,9 +69,10 @@ export function metaProblems(conversationId: string | undefined, transcript: str
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isBaseKind = (value: unknown): value is BaseBody["kind"] => BASE_KINDS.has(value);
-// A real YYYY-MM-DD date. Date.parse rolls 30 Feb over to 2 Mar, so the date must also survive the round trip.
+// A real YYYY-MM-DD date. Date.parse rolls 30 Feb over to 2 Mar, so the date must also survive the round trip. Nothing
+// before 2000 is a day anyone worked: 0000-01-01 is a valid JS date that Postgres's date column refuses (a 500 at confirm).
 const isDate = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && addDays(value, 0) === value;
+  /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= "2000-01-01" && !Number.isNaN(Date.parse(value)) && addDays(value, 0) === value;
 
 // The dates a work or platform item covers, read from its date and its `to` as given: the date alone when `to` is
 // absent, else every date from one to the other. validate expands a range with it and readBack groups the draft's

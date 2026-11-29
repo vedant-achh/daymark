@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { readJsonObject, sameOrigin } from "@/lib/http";
-import { uuidShape } from "@/lib/record/read";
+import { listEmployers, uuidShape } from "@/lib/record/read";
 import { makeVouch, MAX_DAYS } from "@/lib/record/vouch";
 import { writer } from "@/lib/session";
 
@@ -16,8 +16,11 @@ export async function POST(request: Request): Promise<Response> {
   }
   const db = await getDb();
   const now = new Date();
-  // A visitor on a shared demo gets their own copy first; the demo's employer id is mapped to the copy's.
-  const own = await writer(db, { employerId }, { now });
+  // A visitor on a shared demo gets their own copy first; the demo's employer id is mapped to the copy's. An employer that
+  // isn't the demo's makes no copy.
+  const check = async (shared: { id: string }) =>
+    (await listEmployers(db, shared.id)).some((e) => e.id === employerId) ? null : { status: 404, body: { reason: "no_employer" } } as const;
+  const own = await writer(db, { employerId }, { now, check });
   if (!own.ok) return Response.json("body" in own ? own.body : { reason: own.reason }, { status: own.status });
   const mapped = typeof own.body.employerId === "string" ? own.body.employerId : employerId;
   // sameOrigin has passed, so the Origin header is this site's own: the link the co-worker opens is built on it.

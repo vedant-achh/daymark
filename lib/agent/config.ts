@@ -7,8 +7,8 @@ export const AGENT_NAME = "Daymark";
 // Defaults until they're measured: the agent spike and the model trial set these.
 export const MODEL = "claude-haiku-5-5";
 export const BACKUP_MODELS: readonly string[] = ["claude-sonnet-5-5"];
-export const REASONING_EFFORT: string | null = "low";
-export const CASCADE_TIMEOUT_S = 4;
+export const REASONING_EFFORT: string | null = "high";
+export const CASCADE_TIMEOUT_S = 6;
 export const ITEMS_PER_CALL: 1 | 8 = 8;
 export const FIRST_MESSAGE = "";
 // Whether the app reads each card back itself, rather than the agent.

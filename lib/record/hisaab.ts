@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { documents, hisaabAnswers, hisaabLinks } from "../db/schema.ts";
+import { documents, hisaabAnswers, hisaabLinks, workers } from "../db/schema.ts";
 import { demoWeek, todayIST } from "../engine/dates.ts";
 import type { DocModel } from "../engine/document.ts";
 import { weeklyHisaab, withReplyLink } from "../engine/hisaab.ts";
@@ -30,6 +30,15 @@ export async function makeHisaab(db: Db, workerId: string, employerId: string,
   const draft = origin === undefined ? made : withReplyLink(made, `${origin}/h/${token}`);
   // The document and its link go in together, so a hisaab with no link to answer on can't be left behind.
   return db.transaction(async (tx) => {
+    // A second tap, or a retry, on a record that hasn't changed gets the hisaab the first one made, with its link, not a
+    // twin. The worker's row is locked first so two taps at once see each other.
+    await tx.select({ id: workers.id }).from(workers).where(eq(workers.id, workerId)).for("update");
+    const held = await tx.select({ id: documents.id, share: sql<string>`${documents.model}->>'share'`, lang: documents.lang,
+      from: documents.coversFrom, to: documents.coversTo, receipt: documents.lastReceipt })
+      .from(documents).innerJoin(hisaabLinks, eq(hisaabLinks.documentId, documents.id))
+      .where(and(eq(documents.workerId, workerId), eq(hisaabLinks.employerId, employerId)));
+    const same = held.find((d) => d.lang === draft.lang && d.from === draft.coversFrom && d.to === draft.coversTo && d.receipt === draft.lastReceipt);
+    if (same) return { ok: true, id: same.id, share: same.share } as const;
     const saved = await saveDocument(tx, workerId, draft, { now });
     if (!saved.ok) return saved;
     await tx.insert(hisaabLinks).values({ token, documentId: saved.id, workerId, employerId, createdAt: now });

@@ -34,8 +34,22 @@ function useDictation(lang: Lang, onText: (words: string) => void) {
     };
   }, [chatOnly]);
 
-  // Leaving the screen mid-recording lets the mic go.
-  useEffect(() => () => take.current?.stream.getTracks().forEach((track) => track.stop()), []);
+  // Leaving the screen mid-recording lets the mic go, and what was recorded is dropped, not sent off to be transcribed.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      const open = take.current;
+      if (!open) return;
+      open.recorder.onstop = null;
+      if (open.recorder.state === "recording") open.recorder.stop();
+      open.stream.getTracks().forEach((track) => track.stop());
+      take.current = null;
+    };
+  }, []);
+  // The mic is asked for before `state` shows it, so a second tap in that moment would open a second recording and lose the first.
+  const opening = useRef(false);
 
   const stop = useCallback(() => {
     if (take.current?.recorder.state === "recording") take.current.recorder.stop();
@@ -73,12 +87,21 @@ function useDictation(lang: Lang, onText: (words: string) => void) {
   };
 
   const start = async () => {
+    if (opening.current || take.current) return;
+    opening.current = true;
     setNote(null);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setNote("Denied");
+      return;
+    } finally {
+      opening.current = false;
+    }
+    // The composer went away while the mic was being asked for: let it go at once.
+    if (!alive.current) {
+      stream.getTracks().forEach((track) => track.stop());
       return;
     }
     const recorder = new MediaRecorder(stream);
