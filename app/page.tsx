@@ -4,6 +4,7 @@ import { BalanceCard } from "@/components/balance-card";
 import { DayStrip } from "@/components/day-strip";
 import { DemoBanner } from "@/components/demo-banner";
 import { LedgerRow } from "@/components/ledger-row";
+import { OutboxBanner } from "@/components/outbox-sheet";
 import { TopBar } from "@/components/top-bar";
 import { WaitingBanner } from "@/components/waiting-banner";
 import { getDb } from "@/lib/db/client";
@@ -45,6 +46,7 @@ export default async function Home(): Promise<ReactElement> {
       <TopBar worker={worker} />
       <main className="dm-home">
         {worker.demo && <DemoBanner lang={lang} pack={worker.pack} />}
+        <OutboxBanner worker={{ lang, pack: worker.pack }} employers={record.employers} />
         <WaitingBanner count={record.openCards.length} cardId={record.openCards[0]?.id}
           worker={{ lang, pack: worker.pack }} employers={record.employers} />
         <section className="dm-stack">

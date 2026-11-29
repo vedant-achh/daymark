@@ -4,10 +4,12 @@ import { connection } from "next/server";
 import { AgentSheet } from "@/components/agent/agent-sheet";
 import { Dock } from "@/components/dock";
 import { MotionShell } from "@/components/motion-shell";
+import { OutboxSender } from "@/components/outbox-sender";
 import { StringsProvider } from "@/components/strings-provider";
 import { Toaster } from "@/components/ui/toast";
 import { getDb } from "@/lib/db/client";
 import { dirOf } from "@/lib/engine/languages";
+import { sha256Hex } from "@/lib/engine/hash";
 import { registeredStrings, screenLang } from "@/lib/i18n";
 import "@/lib/i18n/all";
 import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
@@ -42,11 +44,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={screenLang(worker.lang)} dir={dirOf(screenLang(worker.lang))} data-size={prefs.size} className={fonts}>
       <body>
         <StringsProvider lang={worker.lang} table={registeredStrings(worker.lang)}>
-          <MotionShell>
-            <div className="dm-screen">{children}</div>
-            <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
-            {hasKey && <AgentSheet worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} />}
-          </MotionShell>
+          <OutboxSender mark={sha256Hex(worker.id).slice(0, 12)}>
+            <MotionShell>
+              <div className="dm-screen">{children}</div>
+              <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
+              {hasKey && <AgentSheet worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} />}
+            </MotionShell>
+          </OutboxSender>
           <Toaster lang={worker.lang} />
         </StringsProvider>
       </body>
