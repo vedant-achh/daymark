@@ -3,11 +3,13 @@
 import { useInView, useReducedMotionConfig, type Variants } from "motion/react";
 import * as m from "motion/react-m";
 import { type ReactElement, useRef } from "react";
+import { useMounted } from "./use-mounted";
 
 // motion-primitives' text-effect, cut down to the one preset the About page uses: a whole word at a time, each rising a
 // little as it fades in, once, when the text first comes into view. Words are split on spaces, which every script this
-// page is written in (Devanagari and Latin) uses between words. Only transform and opacity move. Under reduced motion
-// the text is plain and all there at once.
+// page is written in (Devanagari and Latin) uses between words. Only transform and opacity move. The server's HTML and
+// the hydrating render are plain, visible text; the animation arms only after mount, and only when the phone doesn't
+// ask for reduced motion, which is read after mount so the first client render matches the server's.
 const line: Variants = {
   hidden: {},
   shown: { transition: { staggerChildren: 0.06 } },
@@ -18,11 +20,10 @@ const word: Variants = {
   shown: { opacity: 1, transform: "translateY(0em)", transition: { duration: 0.45, ease: [0.23, 1, 0.32, 1] } },
 };
 
-export function TextEffect({ text }: { text: string }): ReactElement {
+// Mounted only once the effect is armed, so its ref exists when useInView starts watching.
+function Words({ text }: { text: string }): ReactElement {
   const ref = useRef<HTMLSpanElement>(null);
-  const reduce = useReducedMotionConfig();
   const seen = useInView(ref, { once: true, amount: 0.4 });
-  if (reduce) return <span>{text}</span>;
   return (
     <m.span ref={ref} variants={line} initial="hidden" animate={seen ? "shown" : "hidden"}>
       {text.split(" ").map((w, i) => (
@@ -34,4 +35,10 @@ export function TextEffect({ text }: { text: string }): ReactElement {
       ))}
     </m.span>
   );
+}
+
+export function TextEffect({ text }: { text: string }): ReactElement {
+  const mounted = useMounted();
+  const reduce = useReducedMotionConfig();
+  return mounted && !reduce ? <Words text={text} /> : <span>{text}</span>;
 }
