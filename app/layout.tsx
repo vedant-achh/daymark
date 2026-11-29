@@ -5,8 +5,11 @@ import { AgentSheet } from "@/components/agent/agent-sheet";
 import { DeletionBanner } from "@/components/deletion-banner";
 import { Dock } from "@/components/dock";
 import { MotionShell } from "@/components/motion-shell";
+import { OfflineBanner } from "@/components/offline-banner";
+import { OfflineGuard } from "@/components/offline-guard";
 import { OutboxSender } from "@/components/outbox-sender";
 import { StringsProvider } from "@/components/strings-provider";
+import { SwRegister } from "@/components/sw-register";
 import { Toaster } from "@/components/ui/toast";
 import { getDb } from "@/lib/db/client";
 import { dirOf } from "@/lib/engine/languages";
@@ -43,14 +46,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Checked on every request, so setting the key and restarting is enough. The browser never sees the key itself.
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE.name)?.value);
   const hasKey = Boolean(process.env.ELEVENLABS_API_KEY);
+  const mark = sha256Hex(worker.id).slice(0, 12);
   return (
     // lang is the language the strings are in.
     <html lang={screenLang(worker.lang)} dir={dirOf(screenLang(worker.lang))} data-size={prefs.size} className={fonts}>
       <body>
         <StringsProvider lang={worker.lang} table={registeredStrings(worker.lang)}>
-          <OutboxSender mark={sha256Hex(worker.id).slice(0, 12)}>
+          <OutboxSender mark={mark}>
             <MotionShell>
               <div className="dm-screen">
+                <OfflineBanner lang={worker.lang} />
                 {daysLeft !== null && (
                   <DeletionBanner words={{ left: t(worker.lang, "privBanner", { count: daysLeft }), stop: t(worker.lang, "privStop"),
                     failed: t(worker.lang, "notSent") }} />
@@ -62,6 +67,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </MotionShell>
           </OutboxSender>
           <Toaster lang={worker.lang} />
+          <SwRegister />
+          <OfflineGuard mark={mark} />
         </StringsProvider>
       </body>
     </html>

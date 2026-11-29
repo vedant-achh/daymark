@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Daymark",
-    start_url: "/",
+    start_url: "/?src=app",
     display: "standalone",
     background_color: "#f7f9fc",
     theme_color: "#f7f9fc",
