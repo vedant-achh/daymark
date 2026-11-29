@@ -41,13 +41,17 @@ export function remapIds<T>(value: T, idMap: Map<string, string>): T {
 export async function demoIdMap(db: Db, copyId: string, body: unknown): Promise<Map<string, string>> {
   const found = [...new Set(JSON.stringify(body).match(UUID_ANYWHERE)?.map((id) => id.toLowerCase()))];
   if (found.length === 0) return new Map();
-  const theirs = await db.select({ id: employers.id, workerId: employers.workerId }).from(employers)
-    .innerJoin(workers, eq(workers.id, employers.workerId)).where(and(isNotNull(workers.slug), inArray(employers.id, found)));
-  const mine = (await db.select({ id: employers.id }).from(employers).where(eq(employers.workerId, copyId))
-    .orderBy(employers.createdAt, employers.id)).map((e) => e.id);
+  const [theirs, ownRows] = await Promise.all([
+    db.select({ id: employers.id, workerId: employers.workerId }).from(employers)
+      .innerJoin(workers, eq(workers.id, employers.workerId)).where(and(isNotNull(workers.slug), inArray(employers.id, found))),
+    db.select({ id: employers.id }).from(employers).where(eq(employers.workerId, copyId)).orderBy(employers.createdAt, employers.id),
+  ]);
+  const mine = ownRows.map((e) => e.id);
   const idMap = new Map<string, string>();
-  for (const demoId of new Set(theirs.map((e) => e.workerId))) {
-    const order = await db.select({ id: employers.id }).from(employers).where(eq(employers.workerId, demoId)).orderBy(employers.createdAt, employers.id);
+  // Each demo the body names is read at once, not one after another.
+  const orders = await Promise.all([...new Set(theirs.map((e) => e.workerId))].map((demoId) =>
+    db.select({ id: employers.id }).from(employers).where(eq(employers.workerId, demoId)).orderBy(employers.createdAt, employers.id)));
+  for (const order of orders) {
     order.forEach((e, i) => {
       const own = mine[i];
       if (own !== undefined && theirs.some((t) => t.id === e.id)) idMap.set(e.id, own);

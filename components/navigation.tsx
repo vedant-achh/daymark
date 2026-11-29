@@ -39,8 +39,11 @@ export function BackButton({ lang, parent }: { lang: Lang; parent: string }): Re
 
 // Under a loading screen: after 4 seconds a line says it's coming, and after 15 that the network is slow, with Cancel,
 // which goes back.
-export function Waiting({ lang, parent }: { lang: Lang; parent: string }): ReactElement {
+// A loading screen has no worker to ask, so it passes no lang: the page's own <html lang> is read when a line is due,
+// which only happens in the browser, after the first seconds.
+export function Waiting({ lang: given, parent }: { lang?: Lang; parent: string }): ReactElement {
   const [seconds, setSeconds] = useState(0);
+  const lang = given ?? (seconds > 0 ? document.documentElement.lang as Lang : "hi");
   useEffect(() => {
     const timers = [setTimeout(() => setSeconds(4), 4000), setTimeout(() => setSeconds(15), 15000)];
     return () => timers.forEach(clearTimeout);

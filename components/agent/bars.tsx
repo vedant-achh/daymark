@@ -1,39 +1,35 @@
 "use client";
 
+import { MicrophoneSlashIcon } from "@phosphor-icons/react/dist/ssr/MicrophoneSlash";
 import { useEffect, useRef } from "react";
 
-export type BarsState = "listening" | "speaking" | "thinking" | "off" | "still";
-const COUNT = 13;
+export type OrbState = "connecting" | "listening" | "speaking" | "thinking" | "off" | "still";
 
-// DayStrip-styled bars. While a conversation is connected they read the SDK's level on each animation frame, and they
-// pause when the tab is hidden. They never show the component's own "initializing" state, since no signal drives it.
-// Under reduced motion the bars hold one still height per state (set in CSS by data-state), and the thinking sweep
-// is a CSS animation that the same media query stops.
-export function Bars({ state, read, live }: { state: BarsState; read: () => number; live: boolean }) {
-  const bars = useRef<(HTMLSpanElement | null)[]>([]);
+// The voice screen's orb. While a conversation is connected it reads the SDK's level on each animation frame and swells
+// with it (listening reads the mic, speaking reads the agent), and it pauses when the tab is hidden. The other states are
+// CSS: a turning arc for connecting and thinking, ripples for listening and speaking. Only transform and opacity change.
+// Under reduced motion the orb holds one still shape per state (CSS), and the frame loop never starts.
+export function Orb({ state, read, live }: { state: OrbState; read: () => number; live: boolean }) {
+  const core = useRef<HTMLSpanElement>(null);
+  const halo = useRef<HTMLSpanElement>(null);
   const driven = live && (state === "listening" || state === "speaking");
 
   useEffect(() => {
-    const els = bars.current;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!driven || reduced.matches) return;
     let frame = 0;
     let level = 0;
     const tick = () => {
       if (!document.hidden) {
-        // Eased, so a sudden level doesn't snap the bars. Each bar has its own shape, so they don't move as one.
-        level += (Math.min(1, read() * 1.6) - level) * 0.35;
-        const t = performance.now() / 260;
-        els.forEach((el, i) => {
-          if (!el) return;
-          const shape = 0.55 + 0.45 * Math.sin(t + i * 0.9);
-          const edge = 1 - Math.abs(i - (COUNT - 1) / 2) / COUNT;
-          el.style.transform = `scaleY(${Math.max(0.12, level * shape * (0.4 + edge)).toFixed(3)})`;
-        });
+        // Eased, so a sudden level doesn't snap the orb.
+        level += (Math.min(1, read() * 1.6) - level) * 0.3;
+        if (core.current) core.current.style.transform = `scale(${(1 + level * 0.18).toFixed(3)})`;
+        if (halo.current) halo.current.style.transform = `scale(${(1 + level * 0.4).toFixed(3)})`;
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
+    const els = [core.current, halo.current];
     return () => {
       cancelAnimationFrame(frame);
       for (const el of els) if (el) el.style.transform = "";
@@ -41,13 +37,14 @@ export function Bars({ state, read, live }: { state: BarsState; read: () => numb
   }, [driven, read]);
 
   return (
-    <div className="dm-bars" data-state={state} aria-hidden="true">
-      {Array.from({ length: COUNT }, (_, i) => (
-        <span key={i} className="dm-bar" style={{ "--i": i } as React.CSSProperties}
-          ref={(el) => {
-            bars.current[i] = el;
-          }} />
-      ))}
+    <div className="dm-orb" data-state={state} aria-hidden="true">
+      <span className="dm-orb-halo" ref={halo} />
+      <span className="dm-orb-ripple" />
+      <span className="dm-orb-ripple dm-orb-ripple-2" />
+      <span className="dm-orb-spin" />
+      <span className="dm-orb-core" ref={core}>
+        {state === "off" && <MicrophoneSlashIcon className="dm-i dm-i-40" weight="bold" aria-hidden />}
+      </span>
     </div>
   );
 }

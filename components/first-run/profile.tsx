@@ -40,8 +40,10 @@ export function Profile({ lang, step, states, onSaved }: {
     setBusy(true);
     setProblem(null);
     let saved: Saved = pack ? { pack } : {};
-    for (const [field, value] of answers) {
-      const reply = await ask(field, value);
+    // The answers of one screen are independent fields, so they go up together: the place's state and city take one
+    // round trip, not two. The first problem in the order asked is the one shown.
+    const replies = await Promise.all(answers.map(([field, value]) => ask(field, value)));
+    for (const reply of replies) {
       if ("problem" in reply) {
         setProblem(t(lang, reply.problem ?? "notSent"));
         setBusy(false);

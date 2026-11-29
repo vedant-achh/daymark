@@ -13,7 +13,7 @@ import type { BaseBody, Employer, Entry, EntryBody, Lang, RecordView, Source } f
 import { dayKey, isPlainObject, isStorable, NEW_EMPLOYER, validate } from "../engine/validate.ts";
 import type { Draft, Problem } from "../engine/validate.ts";
 import { packs } from "../packs.ts";
-import { cardOf, entryCanonical, FIRST_PREV_HASH, getWorker, listEmployers, readRecord, uuidShape } from "./read.ts";
+import { cardOf, entryCanonical, FIRST_PREV_HASH, getWorker, listEmployers, readView, uuidShape } from "./read.ts";
 
 // lang is the language text and say are written in: hi, en or ta, whatever the worker's own language is. The voice that
 // reads them aloud follows it.
@@ -91,7 +91,7 @@ async function append(tx: Db, card: typeof cards.$inferSelect, last: Entry | und
 // The draft comes too, so hand entry can show the rate the card would remember.
 export async function preview(db: Db, workerId: string, input: unknown, now: Date, lang: Lang):
   Promise<{ ok: true; text: string; say: string; draft: Draft } | { ok: false; problems: Problem[] }> {
-  const made = draftCard(await readRecord(db, workerId), input, now, lang);
+  const made = draftCard(await readView(db, workerId), input, now, lang);
   return made.ok ? { ok: true, text: made.text, say: made.say, draft: made.draft } : made;
 }
 
@@ -103,14 +103,17 @@ type Making = { now: Date; source: Source; lang: Lang; conversationId?: string; 
 export async function make(db: Db, workerId: string, input: unknown, opts: Making & { replaces?: string }):
   Promise<{ ok: true; card: Card } | { ok: false; problems: Problem[] } | { ok: false; reason: "replaced_saved" }> {
   return locked(db, workerId, async (tx) => {
-    const old = opts.replaces === undefined ? undefined : await cardRow(tx, workerId, opts.replaces);
+    // The three reads don't depend on one another, so they go out together; the checks that follow keep their order.
+    const [old, sent, waiting] = await Promise.all([
+      opts.replaces === undefined ? undefined : cardRow(tx, workerId, opts.replaces),
+      opts.clientKey === undefined ? undefined : cardByKey(tx, workerId, opts.clientKey),
+      tx.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open"))),
+    ]);
     if (old?.status === "saved") return { ok: false, reason: "replaced_saved" };
     // A resend of an entry kept on the phone gets its card back, whatever became of it, before any limit is checked.
-    const sent = opts.clientKey === undefined ? undefined : await cardByKey(tx, workerId, opts.clientKey);
     if (sent) return { ok: true, card: cardOf(sent) };
     // ponytail: a retry is matched by its input among the open cards; a request id column would tie it to one form.
-    const open = (await tx.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open"))))
-      .filter((c) => c.id !== old?.id);
+    const open = waiting.filter((c) => c.id !== old?.id);
     // A worker holds at most 20 waiting cards, so the comparison below stays small and the record can't be filled.
     if (open.length >= 20) return { ok: false, problems: [{ code: "too_many_waiting" }] };
     const twin = open.find((c) => canonical(c.draft.input) === canonical(input));
@@ -123,7 +126,7 @@ export async function make(db: Db, workerId: string, input: unknown, opts: Makin
 
 export async function prepare(db: Db, workerId: string, input: unknown, opts: Making):
   Promise<{ ok: true; card: Card } | { ok: false; problems: Problem[] }> {
-  const made = draftCard(await readRecord(db, workerId), input, opts.now, opts.lang);
+  const made = draftCard(await readView(db, workerId), input, opts.now, opts.lang);
   if (!made.ok) return made;
   const { draft, text, say, verb, numbers, hash } = made;
   // The unique index on (worker, clientKey) settles a race: the loser reads the card the winner made.
@@ -141,7 +144,8 @@ export async function confirm(db: Db, workerId: string,
     | { ok: false; reason: "not_found" | "stale" | "crossed" | "undone" | "invalid"; problems?: Problem[] }
     | { ok: false; reason: "unclear"; why: AnswerWhy }> {
   return locked(db, workerId, async (tx) => {
-    const card = await cardRow(tx, workerId, req.cardId);
+    // The record is read with the card: both need only the lock, and only a card still waiting uses the record.
+    const [card, view] = await Promise.all([cardRow(tx, workerId, req.cardId), readView(tx, workerId)]);
     if (!card) return { ok: false, reason: "not_found" };
     if (card.status === "saved") {
       if (!card.decidedAt) throw new Error(`confirm: saved card ${card.id} has no decidedAt`);
@@ -156,7 +160,6 @@ export async function confirm(db: Db, workerId: string,
       const checked = checkAnswer({ id: card.id, say: card.say, numbers: card.numbers, openedAt: 0 }, req.answer.call, req.answer.heard);
       if (!checked.save) return { ok: false, reason: "unclear", why: checked.why };
     }
-    const view = await readRecord(tx, workerId);
     // The record may have changed since the card was made, so the card is read again inside the lock.
     const again = draftCard(view, card.draft.input, opts.now, card.lang);
     if (!again.ok) return { ok: false, reason: "invalid", problems: again.problems };
@@ -176,9 +179,10 @@ export async function confirm(db: Db, workerId: string,
       const date = carried(body)?.date;
       return date === undefined ? 0 : Math.max(0, daysBetween(date, today));
     };
-    const saved = await append(tx, card, view.entries.at(-1), bodies.map((body) => ({ body, lateByDays: late(body) })),
-      card.createdAt, opts.now);
-    await tx.update(cards).set({ status: "saved", decidedAt: opts.now }).where(eq(cards.id, card.id));
+    const [saved] = await Promise.all([
+      append(tx, card, view.entries.at(-1), bodies.map((body) => ({ body, lateByDays: late(body) })), card.createdAt, opts.now),
+      tx.update(cards).set({ status: "saved", decidedAt: opts.now }).where(eq(cards.id, card.id)),
+    ]);
     return { ok: true, saved, undoUntil: undoUntil(opts.now) };
   });
 }
@@ -204,7 +208,7 @@ export async function undo(db: Db, workerId: string, cardId: string, opts: { now
     if (card.status !== "saved") return { ok: false, reason: "not_saved" };
     if (!card.decidedAt) throw new Error(`undo: saved card ${card.id} has no decidedAt`);
     if (opts.now.getTime() > card.decidedAt.getTime() + UNDO_MS) return { ok: false, reason: "too_late" };
-    const view = await readRecord(tx, workerId);
+    const view = await readView(tx, workerId);
     const live = new Set(inEffect(view.entries).map((x) => x.seq));
     const bySeq = new Map(view.entries.map((e) => [e.seq, e]));
     // A base entry is removed, and so is a removal, which brings back what it removed. A fix gives way to the details
@@ -263,7 +267,7 @@ export async function reopen(db: Db, workerId: string, cardId: string, opts: { n
     const card = await cardRow(tx, workerId, cardId);
     if (!card) return { ok: false, reason: "not_found" };
     if (card.status !== "open") return { ok: false, reason: "not_open" };
-    const made = draftCard(await readRecord(tx, workerId), card.draft.input, opts.now, opts.lang);
+    const made = draftCard(await readView(tx, workerId), card.draft.input, opts.now, opts.lang);
     if (!made.ok) {
       // Input the record now refuses, such as a day saved since, can never be saved, so the card is crossed and the
       // next waiting card comes up. Cards aren't the record, so nothing is lost.

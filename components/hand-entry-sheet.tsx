@@ -199,7 +199,8 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const usualRate = usual?.employer === employer ? usual.paise : null;
   const rate = rateToSend(form, usualRate);
   const items = itemsOf(form, today, rate);
-  const body = items === null || today === "" ? null : JSON.stringify({ items });
+  // A form with no employer picked can only be refused, so it asks nothing of the server until one is.
+  const body = items === null || today === "" || form.employers.length === 0 ? null : JSON.stringify({ items });
   // A preview that failed asks again 3 seconds later.
   const [tries, setTries] = useState(0);
   // The card the form would make, asked for 300 ms after the last change.

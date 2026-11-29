@@ -251,48 +251,113 @@
 
 /* The AgentSheet (plan 02 Task 6). Only transform and opacity animate, and each animation has a reduced-motion version. */
 .dm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.dm-agent { min-height: min(72dvh, 560px); }
+/* The sheet is tall enough for a conversation (85dvh, never past the drawer's own cap). The log is the one thing that scrolls;
+   the head stays at the top and the composer or the call buttons stay at the foot, above the safe area. */
+.dm-agent { height: min(85dvh, calc(100dvh - 6rem)); gap: var(--space-3); overflow: hidden; padding-block-end: max(var(--space-4), env(safe-area-inset-bottom)); }
 .dm-agent-head { display: flex; align-items: center; gap: var(--space-2); }
 .dm-agent-title { flex: 1; font-size: 18px; line-height: 1.44; font-weight: 600; margin: 0; }
 .dm-agent-clock { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .dm-agent-iconbtn { width: var(--target-min); height: var(--target-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-pill); background: var(--sunken); color: var(--ink); cursor: pointer; }
 .dm-agent-iconbtn[aria-pressed="true"] { background: var(--gap-soft); color: var(--gap); }
 .dm-agent-end { background: var(--gap-soft); color: var(--gap); }
-.dm-bars { display: flex; align-items: center; justify-content: center; gap: 6px; height: 56px; }
-.dm-bar { width: 6px; height: 56px; border-radius: 3px; background: var(--ink); transform: scaleY(var(--rest, 0.2)); transform-origin: center; }
-.dm-bars[data-state="still"] { --rest: 0.2; }
-.dm-bars[data-state="listening"] { --rest: 0.35; }
-.dm-bars[data-state="speaking"] { --rest: 0.6; background: none; }
-.dm-bars[data-state="speaking"] .dm-bar { background: var(--signal); }
-.dm-bars[data-state="off"] { --rest: 0.12; }
-.dm-bars[data-state="off"] .dm-bar { background: var(--hairline); }
-.dm-bars[data-state="thinking"] .dm-bar { animation: dm-sweep 1.4s var(--ease-in-out) infinite; animation-delay: calc(var(--i) * 70ms); }
-@keyframes dm-sweep { 0%, 100% { transform: scaleY(0.2); } 50% { transform: scaleY(0.6); } }
-.dm-agent-state { text-align: center; font-size: 16px; line-height: 1.5; font-weight: 600; margin: 0; min-height: 24px; }
-.dm-agent-state[data-quiet] { color: var(--gap); }
-.dm-agent-log { flex: 1; min-height: 120px; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-3); }
-.dm-agent-row p { margin: 0; font-size: 16px; line-height: 1.5; }
-.dm-agent-row[data-kind="user"] { align-self: flex-end; max-width: 85%; background: var(--sunken); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); }
-.dm-agent-row[data-interim] p { color: var(--ink-2); }
-.dm-agent-row[data-kind="card"], .dm-agent-row[data-kind="answer"] { background: var(--signal-soft); border-radius: var(--radius-s); padding: var(--space-3); }
-.dm-agent-who { display: block; font-size: 13px; line-height: 1.38; color: var(--ink-2); }
-.dm-agent-cut { color: var(--ink-2); font-size: 13px; }
-.dm-agent-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.dm-agent-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--sunken); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
-.dm-agent-chip[data-state="other"] { color: var(--ink-2); }
+/* The voice screen: the orb, the state in big words, and the last lines heard and said as captions. The orb swells with the
+   live level (set from script as a transform), and every other motion is a transform or an opacity too. */
+.dm-voice { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--space-3); text-align: center; }
+.dm-orb { position: relative; width: 144px; height: 144px; margin: 32px; flex: none; display: grid; place-items: center; }
+.dm-orb > * { position: absolute; border-radius: 50%; }
+.dm-orb-halo { inset: -24px; background: var(--signal-soft); opacity: 0.7; transition: opacity 300ms var(--ease-out); }
+.dm-orb-core { inset: 0; display: grid; place-items: center; color: var(--on-signal); background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--signal) 62%, white), var(--signal) 68%); transition: opacity 300ms var(--ease-out); }
+.dm-orb-ripple { inset: 0; border: 2px solid var(--signal); opacity: 0; }
+.dm-orb-spin { inset: -12px; border: 4px solid transparent; border-block-start-color: var(--signal); opacity: 0; transition: opacity 300ms var(--ease-out); }
+.dm-orb[data-state="listening"] .dm-orb-ripple { animation: dm-ripple 2.8s var(--ease-out) infinite; }
+.dm-orb[data-state="speaking"] .dm-orb-ripple { animation: dm-ripple 1.6s var(--ease-out) infinite; }
+.dm-orb[data-state="speaking"] .dm-orb-halo { opacity: 1; }
+.dm-orb[data-state="listening"] .dm-orb-ripple-2 { animation-delay: 1.4s; }
+.dm-orb[data-state="speaking"] .dm-orb-ripple-2 { animation-delay: 0.8s; }
+.dm-orb[data-state="thinking"] .dm-orb-spin, .dm-orb[data-state="connecting"] .dm-orb-spin { opacity: 1; animation: dm-turn 1s linear infinite; }
+.dm-orb[data-state="thinking"] .dm-orb-core { transform: scale(0.9); }
+.dm-orb[data-state="connecting"] .dm-orb-core { animation: dm-pulse 1.4s var(--ease-in-out) infinite; }
+.dm-orb[data-state="off"] .dm-orb-core { background: var(--sunken); color: var(--ink-2); box-shadow: inset 0 0 0 2px var(--hairline); }
+.dm-orb[data-state="off"] .dm-orb-halo { opacity: 0; }
+@keyframes dm-ripple { from { transform: scale(1); opacity: 0.5; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes dm-turn { to { transform: rotate(360deg); } }
+.dm-voice-state { margin: 0; font-size: 1.625rem; line-height: 1.38; font-weight: 600; text-wrap: balance; min-height: calc(1.625rem * 1.38); }
+.dm-voice-state[data-quiet] { color: var(--gap); }
+.dm-voice-caps { width: 100%; display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; }
+.dm-cap { margin: 0; font-size: 1.125rem; line-height: 1.56; color: var(--ink); animation: dm-msg-in 220ms var(--ease-out) both; }
+.dm-cap-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.dm-cap[data-who="user"] { color: var(--ink-2); }
+.dm-cap[data-who="agent"] { font-size: 1.375rem; line-height: 1.55; font-weight: 500; }
+.dm-cap[data-interim] { opacity: 0.7; }
+.dm-cap-who { display: block; font-size: 0.875rem; line-height: 1.5; font-weight: 600; color: var(--ink-2); }
+/* The log: the one scroller, with no scrollbar drawn, and a short fade where it runs under the head. */
+.dm-agent-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-3); scrollbar-width: none; padding-block: var(--space-2); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px); mask-image: linear-gradient(to bottom, transparent, #000 14px); }
+.dm-agent-log::-webkit-scrollbar { display: none; }
+.dm-agent-log:empty { display: none; }
+.dm-agent-log > :first-child { margin-block-start: auto; }
+.dm-agent[data-mode="voice"] .dm-agent-log { flex: 0 1 auto; max-height: 34%; }
+/* A card on show in voice takes room from the stage: the orb is smaller, and only the agent's line stays as a caption. */
+.dm-agent[data-mode="voice"] .dm-trace { align-self: center; margin-inline-start: 0; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-agent-log { max-height: 26%; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-orb { width: 72px; height: 72px; margin: var(--space-3); }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-orb-halo { inset: -12px; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-orb-spin { inset: -8px; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-voice-state { font-size: 1.375rem; min-height: 0; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-cap[data-who="user"] { display: none; }
+.dm-agent[data-mode="voice"]:has(.dm-agent-log .dm-msg) .dm-cap-text { -webkit-line-clamp: 2; line-clamp: 2; }
+.dm-agent-empty { display: grid; place-items: center; }
+.dm-agent-log > .dm-agent-empty { margin-block: auto; }
+.dm-agent-empty .dm-agent-avatar { width: 72px; height: 72px; }
+.dm-agent-empty .dm-agent-avatar .dm-i { width: 36px; height: 36px; }
+/* One message: the agent's starts at the start edge with its mark, the worker's ends at the end edge. */
+.dm-msg { display: flex; align-items: flex-start; gap: var(--space-2); animation: dm-msg-in 220ms var(--ease-out) both; }
+.dm-msg[data-who="user"] { flex-direction: column; align-items: flex-end; }
+.dm-msg-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: calc(100% - 40px); }
+.dm-msg-col > .dm-ans { align-self: stretch; margin-block-start: 0; }
+.dm-agent-avatar { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--signal-soft); color: var(--signal); }
+.dm-agent-avatar .dm-i { width: 20px; height: 20px; }
+.dm-bubble { max-width: 100%; padding: 10px var(--space-4); border-radius: var(--radius-l); font-size: 1.125rem; line-height: 1.56; overflow-wrap: anywhere; background: var(--sunken); color: var(--ink); border-start-start-radius: 6px; }
+.dm-msg[data-who="user"] .dm-bubble { max-width: 85%; background: var(--signal); color: var(--on-signal); border-start-start-radius: var(--radius-l); border-end-end-radius: 6px; }
+.dm-msg[data-interim] .dm-bubble { opacity: 0.7; }
+.dm-cardbox { align-self: stretch; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--signal-soft); }
+.dm-cardbox p { margin: 0; }
+.dm-typing { display: inline-flex; align-items: center; gap: 5px; padding-block: 16px; }
+.dm-typing > span:not(.dm-sr) { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); animation: dm-dot 1.2s var(--ease-in-out) infinite; }
+.dm-typing > span:nth-child(2) { animation-delay: 160ms; }
+.dm-typing > span:nth-child(3) { animation-delay: 320ms; }
+@keyframes dm-dot { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+@keyframes dm-msg-in { from { opacity: 0; transform: translateY(6px); } }
+.dm-agent-slow { margin-inline-start: 40px; }
+.dm-agent-cut { color: var(--ink-2); font-size: 0.875rem; }
+/* A tool's trace, in time order under the line before it: a pill while it works, then a small tick. */
+.dm-trace { align-self: flex-start; margin-inline-start: 40px; display: inline-flex; align-items: center; justify-content: center; min-height: 24px; font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); animation: dm-msg-in 220ms var(--ease-out) both; }
+.dm-trace[data-state="run"], .dm-trace[data-state="other"] { padding: 2px var(--space-3); border-radius: var(--radius-pill); background: var(--sunken); }
+.dm-trace[data-state="done"] { width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--paid-soft); color: var(--paid); }
+.dm-trace .dm-i { width: 14px; height: 14px; }
 .dm-agent-shimmer { animation: dm-pulse 1.2s var(--ease-in-out) infinite; }
 @keyframes dm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-.dm-agent-writing { margin: 0; font-size: 14px; color: var(--ink-2); }
-.dm-agent-suggest { display: flex; flex-direction: column; gap: var(--space-2); }
+.dm-agent-foot { flex: none; display: flex; flex-direction: column; gap: var(--space-2); }
+/* Suggestions are chips in a row that scrolls sideways, running to the sheet's edges, with no scrollbar. */
+.dm-agent-suggest { display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--space-4); margin-inline: calc(var(--space-4) * -1); padding-inline: var(--space-4); }
+.dm-agent-suggest::-webkit-scrollbar { display: none; }
+.dm-agent-sug { flex: none; scroll-snap-align: start; min-height: var(--target-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--signal-soft); color: var(--ink); font: inherit; font-size: 0.9375rem; line-height: 1.47; font-weight: 600; white-space: nowrap; }
+.dm-agent-sug:disabled { opacity: 0.5; cursor: default; }
 .dm-agent-controls { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.dm-agent-controls .dm-btn-lg { padding-inline: var(--space-3); text-align: center; line-height: 1.3; }
+.dm-agent-controls .dm-btn-secondary[aria-pressed="true"] { background: var(--gap-soft); border-color: var(--gap); color: var(--gap); }
+.dm-agent-endbtn { background: var(--gap); color: var(--on-signal); }
 .dm-agent-ended { display: flex; flex-direction: column; gap: var(--space-3); }
 .dm-agent-divider { margin: 0; text-align: center; font-size: 14px; line-height: 1.5; color: var(--ink-2); border-block-start: 1px solid var(--hairline); padding-block-start: var(--space-3); }
 .dm-agent-composer { display: flex; gap: var(--space-2); }
-.dm-agent-input { flex: 1; min-width: 0; min-height: var(--target-min); font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--ink-3); border-radius: var(--radius-pill); padding: 0 var(--space-4); }
+.dm-agent-input { flex: 1; min-width: 0; min-height: var(--target-min); font: inherit; font-size: 1.125rem; color: var(--ink); background: var(--sunken); border: 1.5px solid transparent; border-radius: var(--radius-pill); padding: 0 var(--space-4); }
+.dm-agent-input::placeholder { color: var(--ink-2); opacity: 1; }
 .dm-agent-input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-.dm-agent-send { padding: 0; width: var(--target-min); flex: none; }
+/* The send button is quiet until there is text, then it is the one coloured thing in the foot. */
+.dm-agent-send { width: var(--target-min); height: var(--target-min); flex: none; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill); background: var(--sunken); color: var(--ink-3); cursor: default; transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.dm-agent-send[data-ready] { background: var(--signal); color: var(--on-signal); cursor: pointer; }
+.dm-agent-send:disabled:active { transform: none; }
 /* Chat (plan 02 Task 8): the speaker under a reply, a message that didn't go, and the noisy-site chip at 64 px. */
-.dm-agent-speaker { margin-block-start: var(--space-1); }
+.dm-agent-speaker { background: transparent; color: var(--ink-2); margin-block: calc(var(--space-2) * -1) calc(var(--space-2) * -1); margin-inline-start: calc(var(--space-2) * -1); }
 .dm-agent-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: var(--space-1); }
 .dm-agent-noisy { min-height: 64px; align-self: stretch; }
 .dm-agent-steps { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); font-size: 16px; line-height: 1.5; }
@@ -324,8 +389,8 @@
 @keyframes dm-ans-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes dm-ans-turn { from { transform: rotate(-120deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .dm-bars[data-state="thinking"] .dm-bar { animation: none; transform: scaleY(0.3); }
-  .dm-agent-shimmer, .dm-agent-dot, .dm-ans, .dm-ans-turn { animation: none; }
+  .dm-agent-shimmer, .dm-agent-dot, .dm-ans, .dm-ans-turn, .dm-msg, .dm-trace, .dm-cap, .dm-typing > span, .dm-orb * { animation: none; }
+  .dm-typing > span:not(.dm-sr) { opacity: 0.6; }
 }
 
 /* The first run (plan 04 Task 10). Only transform and opacity animate, and each animation has a reduced-motion version. */

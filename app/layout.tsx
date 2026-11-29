@@ -19,9 +19,7 @@ import { sha256Hex } from "@/lib/engine/hash";
 import { registeredStrings, screenLang, t } from "@/lib/i18n";
 import "@/lib/i18n/all";
 import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
-import { pendingDeletion } from "@/lib/record/privacy";
-import { listEmployers } from "@/lib/record/read";
-import { currentWorker } from "@/lib/session";
+import { currentWorker, employersOf, pendingOf } from "@/lib/session";
 import { fonts } from "./fonts";
 import "./globals.css";
 
@@ -46,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await connection();
   const db = await getDb();
   const worker = await currentWorker(db);
-  const [employers, pending] = await Promise.all([listEmployers(db, worker.id), pendingDeletion(db, worker.id)]);
+  const [employers, pending] = await Promise.all([employersOf(db, worker.id), pendingOf(db, worker.id)]);
   // Whole days left, 7 on the first day. A read only: nothing here sweeps (S3).
   const daysLeft = pending ? Math.max(1, Math.ceil((pending.deleteAfter.getTime() - new Date().getTime()) / 86_400_000)) : null;
   // Checked on every request, so setting the key and restarting is enough. The browser never sees the key itself.

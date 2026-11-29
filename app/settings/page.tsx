@@ -86,8 +86,9 @@ export default async function SettingsPage(): Promise<ReactElement> {
         </section>
 
         <nav className="dm-stack" aria-label={t(lang, "setTitle")}>
-          <Link href="/privacy" className="dm-btn dm-btn-secondary dm-btn-lg dm-press dm-btn-block">{t(lang, "privTitle")}</Link>
-          <Link href="/about" className="dm-btn dm-btn-secondary dm-btn-lg dm-press dm-btn-block">{t(lang, "aboutTitle")}</Link>
+          {/* Rarely opened, and a save here renders the page again, which would fetch both a second time. */}
+          <Link href="/privacy" prefetch={false} className="dm-btn dm-btn-secondary dm-btn-lg dm-press dm-btn-block">{t(lang, "privTitle")}</Link>
+          <Link href="/about" prefetch={false} className="dm-btn dm-btn-secondary dm-btn-lg dm-press dm-btn-block">{t(lang, "aboutTitle")}</Link>
         </nav>
       </main>
     </>

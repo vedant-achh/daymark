@@ -10,7 +10,7 @@ import type { Worker } from "./engine/types.ts";
 import { setRoman } from "./i18n.ts";
 import { PREFS_COOKIE, parsePrefs } from "./prefs.ts";
 import { pendingDeletion } from "./record/privacy.ts";
-import { getWorker, uuidShape } from "./record/read.ts";
+import { getWorker, getWorkerWithEpoch, listEmployers, readRecord, uuidShape } from "./record/read.ts";
 import { cookieSecret } from "./record/settings.ts";
 import { copyDemo, demoIdMap, expireVisitors, makeRoom, remapIds } from "./record/visitors.ts";
 
@@ -48,15 +48,20 @@ async function signedWorker(db: Db, value: string): Promise<Worker | null> {
   const want = Buffer.from(await signature(db, parts.length === 3 ? `${id}.${epoch}` : id));
   const got = Buffer.from(sig);
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
-  const [row] = await db.select({ epoch: workers.sessionEpoch }).from(workers).where(eq(workers.id, id));
-  if (!row || row.epoch !== Number(epoch)) return null;
-  const worker = await getWorker(db, id);
-  if (!worker) return null;
+  // The worker with its epoch, and the wait, in one round trip.
+  const [found, pending] = await Promise.all([getWorkerWithEpoch(db, id), pendingOf(db, id)]);
+  if (!found || found.epoch !== Number(epoch)) return null;
   // A worker whose 7 day wait has ended is gone as far as this request goes, though the sweep may not have run yet.
   // It is a read, so a page past the date renders as gone without writing (S3).
-  const pending = await pendingDeletion(db, worker.id);
-  return pending && pending.deleteAfter.getTime() <= Date.now() ? null : worker;
+  return pending && pending.deleteAfter.getTime() <= Date.now() ? null : found.worker;
 }
+
+// The worker's pending deletion, read once a request: the session check and the layout's banner share it.
+export const pendingOf = cache((db: Db, workerId: string) => pendingDeletion(db, workerId));
+// The worker's employers, read once a request: the layout's dock and the page's record share them.
+export const employersOf = cache((db: Db, workerId: string) => listEmployers(db, workerId));
+// The worker's whole record, read once a request, from the worker `currentWorker` gave.
+export const recordOf = cache((db: Db, worker: Worker) => readRecord(db, worker.id, { worker, employers: employersOf(db, worker.id) }));
 
 // The worker the signed cookie names, or null for a missing, bad or unknown cookie. It never falls back to the demo
 // worker. Cached per request, so currentWorker and a page that asks for this share one check.

@@ -16,8 +16,7 @@ import { addDays, mondayOf, todayIST } from "@/lib/engine/dates";
 import { dayMarks, filterLog, monthMarks, orderedBalances } from "@/lib/engine/projections";
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
-import { readRecord } from "@/lib/record/read";
-import { currentWorker, WORKER_COOKIE } from "@/lib/session";
+import { currentWorker, recordOf, WORKER_COOKIE } from "@/lib/session";
 
 export default async function Home(): Promise<ReactElement> {
   await connection();
@@ -25,7 +24,7 @@ export default async function Home(): Promise<ReactElement> {
   if (!(await cookies()).has(WORKER_COOKIE.name)) redirect("/start");
   const db = await getDb();
   const worker = await currentWorker(db);
-  const record = await readRecord(db, worker.id);
+  const record = await recordOf(db, worker);
   const { lang } = worker;
   const today = todayIST(new Date());
   const month = today.slice(0, 7);

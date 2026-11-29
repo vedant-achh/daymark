@@ -16,8 +16,7 @@ import type { BaseBody, Entry, RecordView } from "@/lib/engine/types";
 import { isStorable } from "@/lib/engine/validate";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
-import { readRecord } from "@/lib/record/read";
-import { currentWorker } from "@/lib/session";
+import { currentWorker, recordOf } from "@/lib/session";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -68,7 +67,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
   await connection();
   const db = await getDb();
   const worker = await currentWorker(db);
-  const [record, params] = await Promise.all([readRecord(db, worker.id), searchParams]);
+  const [record, params] = await Promise.all([recordOf(db, worker), searchParams]);
   const { lang } = worker;
   const screen = screenLang(lang);
   const now = new Date();

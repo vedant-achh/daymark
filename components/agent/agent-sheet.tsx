@@ -3,7 +3,6 @@
 import { ConversationProvider, useConversationControls } from "@elevenlabs/react";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowsClockwise";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
 import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/ssr/Microphone";
 import { KeyboardIcon } from "@phosphor-icons/react/dist/ssr/Keyboard";
@@ -15,19 +14,14 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import type { Ending } from "@/lib/agent/endings";
-import type { ToolName } from "@/lib/agent/tools";
 import { languageOf } from "@/lib/engine/languages";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
-import { AnswerCard } from "./answer-card";
-import { Bars, type BarsState } from "./bars";
-import { CardRow } from "./card-row";
+import type { OrbState } from "./bars";
 import { Composer, Suggestions } from "./composer";
+import { Transcript, VoiceStage } from "./conversation";
 import { DisclosureSheet } from "./disclosure-sheet";
-import { toolHandlers } from "./handlers";
 import { MicSheet } from "./mic-sheet";
-import { SpeakerButton } from "./speaker-button";
-import { StreamText } from "./stream-text";
-import { type Chip, type Row, useAgent, type Worker } from "./use-agent";
+import { useAgent, type Worker } from "./use-agent";
 
 // The conversation the dock's Talk and Type open (spec 7.6). Mount it once, in the layout: openAgent(mode) starts it.
 export function AgentSheet({ worker, mark }: { worker: Worker; mark: string }) {
@@ -58,20 +52,23 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
   const controls = useConversationControls();
   const read = useCallback(() => (a.speaking ? controls.getOutputVolume() : controls.getInputVolume()), [a.speaking, controls]);
   const live = a.phase === "live";
+  const voice = a.mode === "voice";
   const screen = usePathname();
   // The eight languages with no voice open chat only.
   const canTalk = languageOf(lang)?.voice !== "chat";
 
-  // The conversation's state in one word: the worker's turn, the agent's, or a tool running.
+  // The conversation's state in one word: the worker's turn, the agent's, or a tool running. In chat only the agent's
+  // work shows (the pill's word); the listening and speaking states are voice's.
   const word = !live ? null
-    : a.muted ? "agentSheetMicOff"
-      : a.thinkingFor >= 20 ? "agentSheetNoReply"
-        : a.thinkingFor >= 4 ? "agentSheetAMoment"
-          : a.thinkingFor > 0 || a.working ? "agentSheetThinking"
-            : a.speaking ? "agentSheetSpeaking" : "agentSheetListening";
+    : !voice ? (a.busy ? "agentSheetThinking" : null)
+      : a.muted ? "agentSheetMicOff"
+        : a.thinkingFor >= 20 ? "agentSheetNoReply"
+          : a.thinkingFor >= 4 ? "agentSheetAMoment"
+            : a.busy ? "agentSheetThinking"
+              : a.speaking ? "agentSheetSpeaking" : "agentSheetListening";
   const thinking = word === "agentSheetThinking" || word === "agentSheetAMoment" || word === "agentSheetNoReply";
-  const bars: BarsState = !live ? "still" : a.muted ? "off" : a.speaking ? "speaking" : thinking ? "thinking"
-    : a.mode === "voice" ? "listening" : "still";
+  const orb: OrbState = a.phase === "starting" ? "connecting" : !live ? "still" : a.muted ? "off" : a.speaking ? "speaking"
+    : thinking ? "thinking" : "listening";
 
   // A polite region: the state word, but "listening" only once per conversation so a screen reader doesn't talk into
   // the open mic. A chat reply is announced whole. The text goes into the region directly, since it is announcement
@@ -96,6 +93,7 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
   const endingNotice = a.phase === "ended" && a.ending && !QUIET_ENDINGS.includes(a.ending);
   const header = a.quietLeft !== null ? t(lang, "agentSheetClosingIn", { count: a.quietLeft })
     : a.minutesLeft !== null ? t(lang, "agentSheetTimeLeft", { count: a.minutesLeft }) : null;
+  const stateWord = a.phase === "starting" ? t(lang, "agentSheetConnecting") : word && voice ? t(lang, word) : "";
 
   return (
     <>
@@ -112,7 +110,7 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
                 </Notice>
                   : a.phase === "limit" ? <LimitNotice lang={lang} until={a.limit?.until ?? null} mode={a.limit?.mode ?? "voice"} />
                     : (
-                      <div className="dm-sheet-body dm-agent">
+                      <div className="dm-sheet-body dm-agent" data-mode={a.mode}>
                         <span className="dm-grab" aria-hidden="true" />
                         <div className="dm-agent-head">
                           <DrawerTitle className="dm-agent-title">{t(lang, "agentSheetTitle")}</DrawerTitle>
@@ -121,16 +119,18 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
                             <CaretDownIcon className="dm-i" weight="bold" aria-hidden />
                           </DrawerClose>
                         </div>
-                        <Bars state={bars} read={read} live={live && a.mode === "voice"} />
-                        <p className="dm-agent-state" data-quiet={a.quietLeft !== null || undefined}>
-                          {a.phase === "starting" ? t(lang, "agentSheetConnecting") : word ? t(lang, word) : ""}
-                        </p>
-                        <Transcript lang={lang} name={worker.name} rows={a.rows} chips={a.chips} chat={a.mode === "chat"} screen={screen}
-                          thinking={a.mode === "chat" && thinking} onPick={a.pick} onRetry={a.retry}
-                          noisy={a.noisy} onNoisy={() => a.switchMode("chat")} />
+                        {voice && (
+                          <VoiceStage lang={lang} name={worker.name} state={orb} word={stateWord} quiet={a.quietLeft !== null}
+                            rows={a.rows} read={read} live={live} />
+                        )}
+                        <Transcript lang={lang} name={worker.name} rows={a.rows} chips={a.chips} chat={!voice} busy={a.busy}
+                          slow={a.thinkingFor >= 20} onRetry={a.retry} noisy={a.noisy} onNoisy={() => a.switchMode("chat")} />
                         {a.phase === "ended" && a.ending && <Ended lang={lang} ending={a.ending} onAgain={a.again} />}
-                        {a.mode === "chat" ? (
-                          <>
+                        {!voice ? (
+                          <div className="dm-agent-foot">
+                            {a.rows.length === 0 && a.phase !== "ended" && (
+                              <Suggestions lang={lang} screen={screen} onPick={a.pick} disabled={a.phase === "starting"} />
+                            )}
                             <Composer lang={lang} onSend={a.send} disabled={a.phase === "starting"} />
                             {canTalk && (
                               <button type="button" className="dm-btn dm-btn-quiet dm-btn-block dm-press" onClick={() => a.switchMode("voice")}>
@@ -138,16 +138,16 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
                                 {t(lang, "agentChatToTalk")}
                               </button>
                             )}
-                          </>
+                          </div>
                         ) : live && (
-                          <>
+                          <div className="dm-agent-foot">
                             <div className="dm-agent-controls">
-                              <button type="button" className="dm-btn dm-btn-secondary dm-press" aria-pressed={a.muted} onClick={a.toggleMute}>
+                              <button type="button" className="dm-btn dm-btn-lg dm-btn-secondary dm-press" aria-pressed={a.muted} onClick={a.toggleMute}>
                                 {a.muted ? <MicrophoneIcon className="dm-i" weight="bold" aria-hidden />
                                   : <MicrophoneSlashIcon className="dm-i" weight="bold" aria-hidden />}
                                 {t(lang, a.muted ? "agentSheetUnmute" : "agentSheetMute")}
                               </button>
-                              <button type="button" className="dm-btn dm-btn-primary dm-press" onClick={a.end}>
+                              <button type="button" className="dm-btn dm-btn-lg dm-agent-endbtn dm-press" onClick={a.end}>
                                 <PhoneDisconnectIcon className="dm-i" weight="bold" aria-hidden />
                                 {t(lang, "agentSheetEnd")}
                               </button>
@@ -156,7 +156,7 @@ function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
                               <KeyboardIcon className="dm-i" weight="bold" aria-hidden />
                               {t(lang, "agentChatToType")}
                             </button>
-                          </>
+                          </div>
                         )}
                         <p className="dm-sr" aria-live="polite" ref={region} />
                         <p className="dm-sr" role="alert">{endingNotice && a.ending ? t(lang, ENDING_WORDS[a.ending]) : ""}</p>
@@ -215,78 +215,6 @@ function LimitNotice({ lang, until, mode }: { lang: Worker["lang"]; until: strin
   );
 }
 
-const toolWord = (lang: Worker["lang"], tool: string) =>
-  tool in toolHandlers ? t(lang, `agentSheetTool_${tool as ToolName}`) : t(lang, "agentSheetToolWork");
-
-function TraceChip({ lang, chip }: { lang: Worker["lang"]; chip: Chip }) {
-  const word = toolWord(lang, chip.tool);
-  return (
-    <li className="dm-agent-chip" data-state={chip.state}>
-      {chip.state === "done" ? <CheckIcon className="dm-i dm-i-paid" weight="bold" aria-hidden /> : null}
-      <span className={chip.state === "run" ? "dm-agent-shimmer" : undefined}>
-        {chip.state === "other" ? t(lang, "agentSheetToolOther") : chip.state === "done" ? word.replace(/…$/, "") : word}
-      </span>
-      {chip.state === "done" && <span className="dm-sr">{t(lang, "agentSheetToolDone")}</span>}
-    </li>
-  );
-}
-
-// The transcript is a log that isn't live. Each row is React text, never HTML.
-function Transcript({ lang, name, rows, chips, chat, screen, thinking, onPick, onRetry, noisy, onNoisy }: { lang: Worker["lang"]; name: string;
-  rows: Row[]; chips: Chip[]; chat: boolean; screen: string; thinking: boolean; onPick: (text: string) => void;
-  onRetry: (id: string) => void; noisy: boolean; onNoisy: () => void }) {
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [rows, chips, noisy]);
-  return (
-    <div className="dm-agent-log" role="log" aria-live="off" tabIndex={0}>
-      {chat && rows.length === 0 && <Suggestions lang={lang} screen={screen} onPick={onPick} disabled={false} />}
-      {rows.map((row) => (
-        <div key={row.id} className="dm-agent-row" data-kind={row.kind} data-interim={row.interim || undefined}>
-          {row.kind === "answer" && row.answer ? (
-            <>
-              <p>{row.text}</p>
-              <AnswerCard card={row.answer} />
-            </>
-          ) : row.kind === "card" && row.card ? (
-            <CardRow lang={lang} card={row.card} state={row.cardState} />
-          ) : (
-            <>
-              {(row.kind === "user" || row.kind === "agent") && (
-                <span className="dm-agent-who">{row.kind === "user" ? name : t(lang, "agentSheetAgent")}</span>
-              )}
-              <p>
-                {row.kind === "agent" ? <StreamText text={row.text} lang={row.lang ?? lang} streaming={row.streaming === true} /> : row.text}
-                {row.cut && <span className="dm-agent-cut"> {t(lang, "agentSheetStopped")}</span>}
-              </p>
-              {chat && row.kind === "agent" && !row.streaming && row.text !== "" && <SpeakerButton text={row.text} lang={row.lang ?? lang} ui={lang} />}
-              {row.failed && (
-                <div className="dm-agent-failed">
-                  <span className="dm-note" role="status">{t(lang, "agentChatNotSent")}</span>
-                  <button type="button" className="dm-btn dm-btn-secondary dm-press" onClick={() => onRetry(row.id)}>
-                    <ArrowsClockwiseIcon className="dm-i" weight="bold" aria-hidden />
-                    {t(lang, "agentChatRetry")}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      ))}
-      {noisy && (
-        <button type="button" className="dm-btn dm-btn-secondary dm-agent-noisy dm-press" onClick={onNoisy}>
-          <KeyboardIcon className="dm-i" weight="bold" aria-hidden />
-          {t(lang, "agentChatNoisy")}
-        </button>
-      )}
-      {chips.length > 0 && <ul className="dm-agent-chips">{chips.map((chip) => <TraceChip key={chip.id} lang={lang} chip={chip} />)}</ul>}
-      {thinking && <p className="dm-agent-writing dm-agent-shimmer">{t(lang, "agentSheetWriting")}</p>}
-      <div ref={end} />
-    </div>
-  );
-}
-
 function Ended({ lang, ending, onAgain }: { lang: Worker["lang"]; ending: Ending; onAgain: () => void }) {
   return (
     <div className="dm-agent-ended">
@@ -301,8 +229,3 @@ function Ended({ lang, ending, onAgain }: { lang: Worker["lang"]; ending: Ending
     </div>
   );
 }
-
-
-
-
-

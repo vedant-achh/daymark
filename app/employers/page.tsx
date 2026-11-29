@@ -13,8 +13,7 @@ import { type Balance, orderedBalances } from "@/lib/engine/projections";
 import type { Employer, Lang } from "@/lib/engine/types";
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
-import { readRecord } from "@/lib/record/read";
-import { currentWorker } from "@/lib/session";
+import { currentWorker, recordOf } from "@/lib/session";
 
 // What an employer's row says on its end: what they owe, that the account is settled, or what a platform paid.
 function standing(lang: Lang, employer: Employer, balance: Balance): string {
@@ -30,7 +29,7 @@ export default async function Employers(): Promise<ReactElement> {
   await connection();
   const db = await getDb();
   const worker = await currentWorker(db);
-  const record = await readRecord(db, worker.id);
+  const record = await recordOf(db, worker);
   const { lang, pack } = worker;
   const title = t(lang, "employers", { noun: packs[pack].employerNoun[screenLang(lang)] });
   // Tints follow the order employers were added, as on Home, so each keeps its colour whatever the list's order.

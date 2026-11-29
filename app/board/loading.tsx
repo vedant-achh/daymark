@@ -1,20 +1,15 @@
 import type { ReactElement } from "react";
-import { connection } from "next/server";
-import { BackButton, Waiting } from "@/components/navigation";
+import { Waiting } from "@/components/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getDb } from "@/lib/db/client";
-import { t } from "@/lib/i18n";
-import { currentWorker } from "@/lib/session";
 
 // While the Board loads: its top bar, the count and its window, the checklist's rows and the first strips, in grey.
-export default async function Loading(): Promise<ReactElement> {
-  await connection();
-  const { lang } = await currentWorker(await getDb());
+// It reads nothing, so it is prefetched with the link and shows the moment the link is tapped.
+export default function Loading(): ReactElement {
   return (
     <>
       <header className="dm-row-h">
-        <BackButton lang={lang} parent="/" />
-        <h1 className="title">{t(lang, "board")}</h1>
+        <Skeleton className="size-11 rounded-full" />
+        <Skeleton className="h-7 w-28" />
       </header>
       <main className="dm-home" aria-busy="true">
         <div className="dm-stack">
@@ -37,7 +32,7 @@ export default async function Loading(): Promise<ReactElement> {
             </div>
           ))}
         </div>
-        <Waiting lang={lang} parent="/" />
+        <Waiting parent="/" />
       </main>
     </>
   );

@@ -33,7 +33,8 @@ export type Row = { id: string; kind: "user" | "agent" | "card" | "answer"; text
   card?: AgentCard; cardState?: "saved" | "crossed" | "undone" };
 // A card in the transcript, once for each card id.
 const cardRow = (card: AgentCard): Row => ({ id: `card-${card.id}`, kind: "card", text: card.text, card });
-export type Chip = { id: string; tool: string; state: "run" | "done" | "other" };
+// `after` is the row the chip came after, so the transcript can show it in time order, before the answer it produced.
+export type Chip = { id: string; tool: string; state: "run" | "done" | "other"; after: string | null };
 export type Worker = { name: string; lang: Lang; demoSlug: "ramesh" | "selvi" | null };
 
 // ---- openAgent: the module-level entry the dock, first run and Task 11 call ----------------------------------------
@@ -165,7 +166,10 @@ export function useAgent(worker: Worker, workerMark: string) {
   const phaseRef = useRef<Phase>("idle");
   const inputRef = useRef(input);
   const refreshRef = useRef(refresh);
+  const rowsRef = useRef(rows);
+  const lastRowId = () => rowsRef.current.findLast((r) => !r.interim)?.id ?? null;
   useEffect(() => {
+    rowsRef.current = rows;
     phaseRef.current = phaseState;
     inputRef.current = input;
     refreshRef.current = refresh;
@@ -289,7 +293,7 @@ export function useAgent(worker: Worker, workerMark: string) {
       setThinkingSince(null);
       mark(Date.now());
       pendingRef.current = true;
-      setChips((all) => [...all, { id: chip, tool, state: "run" }]);
+      setChips((all) => [...all, { id: chip, tool, state: "run", after: lastRowId() }]);
       try {
         const result = await handler(params, contextFor(conversationId));
         setChips((all) => all.map((c) => (c.id === chip ? { ...c, state: "error" in result ? "other" : "done" } : c)));
@@ -443,7 +447,7 @@ export function useAgent(worker: Worker, workerMark: string) {
         if (!mine() || req.tool_name in toolHandlers) return;
         setThinkingSince(null);
         setChips((all) => (all.some((c) => c.id === req.tool_call_id) ? all
-          : [...all, { id: req.tool_call_id, tool: req.tool_name, state: "run" }]));
+          : [...all, { id: req.tool_call_id, tool: req.tool_name, state: "run", after: lastRowId() }]));
       },
       onAgentToolResponse: (res) => {
         if (!mine()) return;
@@ -736,6 +740,8 @@ export function useAgent(worker: Worker, workerMark: string) {
 
   return {
     phase, mode, ending, limit, announce, rows, chips, speaking, userSpeaking, muted, working, thinkingFor, quietLeft, minutesLeft,
+    // The agent owes a reply: the worker's words or a tool's result are with it.
+    busy: thinkingSince !== null || working,
     sheet,
     // The pill shows while a conversation is live and the sheet is shrunk.
     pill: phase === "live" && !sheet.open,

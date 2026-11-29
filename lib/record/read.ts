@@ -8,12 +8,17 @@ import type { Card } from "./record.ts";
 
 export const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function getWorker(db: Db, idOrSlug: string): Promise<Worker | null> {
+// The worker and the session epoch its cookie is signed with, in one read.
+export async function getWorkerWithEpoch(db: Db, idOrSlug: string): Promise<{ worker: Worker; epoch: number } | null> {
   const by = uuidShape.test(idOrSlug) ? eq(workers.id, idOrSlug) : eq(workers.slug, idOrSlug);
   const [row] = await db.select().from(workers).where(by);
   if (!row) return null;
-  const { createdAt: _, sessionEpoch: _epoch, ...worker } = row;
-  return worker;
+  const { createdAt: _, sessionEpoch: epoch, ...worker } = row;
+  return { worker, epoch };
+}
+
+export async function getWorker(db: Db, idOrSlug: string): Promise<Worker | null> {
+  return (await getWorkerWithEpoch(db, idOrSlug))?.worker ?? null;
 }
 
 // In the order they were added. Employers added together tie on that, so their ids order them: a rename then can't
@@ -43,12 +48,27 @@ export function entryCanonical(workerId: string, e: Omit<Entry, "hash">): string
   return canonical({ body, cardId, confirmedAt, conversationId, lateByDays, prevHash, receivedAt, seq, source, transcript, workerId });
 }
 
-export async function readRecord(db: Db, workerId: string): Promise<RecordView & { openCards: Card[] }> {
-  const worker = await getWorker(db, workerId);
+// What a caller already holds: the worker (so it isn't read again) and the employers (a request that read them already).
+type Known = { worker?: Worker; employers?: Promise<Employer[]> };
+
+// The worker, employers and entries, which is what the engine reads. The reads are independent, so they go out together.
+// The worker's id is the key of all of them, so a row that isn't there reads as an empty list and the worker check follows.
+export async function readView(db: Db, workerId: string, known: Known = {}): Promise<RecordView> {
+  const [worker, rows, employers] = await Promise.all([
+    known.worker ?? getWorker(db, workerId),
+    db.select().from(entries).where(eq(entries.workerId, workerId)).orderBy(entries.seq),
+    known.employers ?? listEmployers(db, workerId),
+  ]);
   if (!worker) throw new Error(`readRecord: no worker ${workerId}`);
-  const rows = await db.select().from(entries).where(eq(entries.workerId, worker.id)).orderBy(entries.seq);
-  const open = await db.select().from(cards).where(and(eq(cards.workerId, worker.id), eq(cards.status, "open"))).orderBy(cards.createdAt);
-  return { worker, employers: await listEmployers(db, worker.id), entries: rows.map(entryOf), openCards: open.map(cardOf) };
+  return { worker, employers, entries: rows.map(entryOf) };
+}
+
+export async function readRecord(db: Db, workerId: string, known: Known = {}): Promise<RecordView & { openCards: Card[] }> {
+  const [view, open] = await Promise.all([
+    readView(db, workerId, known),
+    db.select().from(cards).where(and(eq(cards.workerId, workerId), eq(cards.status, "open"))).orderBy(cards.createdAt),
+  ]);
+  return { ...view, openCards: open.map(cardOf) };
 }
 
 export async function verifyChain(db: Db, workerId: string): Promise<{ ok: true; count: number } | { ok: false; seq: number }> {

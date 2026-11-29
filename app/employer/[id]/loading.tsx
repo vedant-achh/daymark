@@ -1,18 +1,14 @@
 import type { ReactElement } from "react";
-import { connection } from "next/server";
-import { BackButton, Waiting } from "@/components/navigation";
+import { Waiting } from "@/components/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getDb } from "@/lib/db/client";
-import { currentWorker } from "@/lib/session";
 
-// While an employer's screen loads: its top bar with the name in grey, the figures card, and the actions.
-export default async function Loading(): Promise<ReactElement> {
-  await connection();
-  const { lang } = await currentWorker(await getDb());
+// While an employer's screen loads: its top bar with the name in grey, the figures card, and the actions. It reads
+// nothing, so it is prefetched with the link and shows the moment the link is tapped.
+export default function Loading(): ReactElement {
   return (
     <>
       <header className="dm-row-h">
-        <BackButton lang={lang} parent="/employers" />
+        <Skeleton className="size-11 rounded-full" />
         <Skeleton className="h-7 w-40" />
       </header>
       <main className="dm-home" aria-busy="true">
@@ -33,7 +29,7 @@ export default async function Loading(): Promise<ReactElement> {
           <Skeleton className="h-12 w-36 rounded-full" />
           <Skeleton className="h-12 w-28 rounded-full" />
         </div>
-        <Waiting lang={lang} parent="/employers" />
+        <Waiting parent="/employers" />
       </main>
     </>
   );

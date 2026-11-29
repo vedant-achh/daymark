@@ -18,7 +18,18 @@ let entries: string[] = [];
 let moving = false; // a traversal this module started hasn't reached its popstate
 let queued = false;
 let stale = false;
+let holding = false; // a traversal just landed, and Next's own popstate listener may still drop a refresh sent now
+let sentAt = 0; // when a refresh last went out: one sync after another must not send the same refresh twice
+const RESEND_AFTER_MS = 1500;
 let refresh: (() => void) | null = null;
+
+// Sends the owed refresh, unless one went out a moment ago. A push or a traversal drops a refresh in flight, so those
+// reset the clock.
+function sendRefresh() {
+  if (Date.now() - sentAt < RESEND_AFTER_MS) return;
+  sentAt = Date.now();
+  refresh?.();
+}
 const listeners = new Set<() => void>();
 
 const sheetInUrl = () => new URLSearchParams(window.location.search).get("sheet");
@@ -50,10 +61,12 @@ function sync() {
   const [first, ...rest] = want.slice(same);
   if (leave > 1 || (leave === 1 && first === undefined)) {
     moving = true;
+    sentAt = 0;
     window.history.go(-leave); // the popstate calls sync again for anything still to add
     return;
   }
   const pushing = (first !== undefined && leave === 0) || rest.length > 0;
+  if (pushing) sentAt = 0;
   if (first !== undefined) {
     if (leave === 1) window.history.replaceState(null, "", urlWith(first));
     else {
@@ -68,11 +81,12 @@ function sync() {
   // A refresh sent just after a push is still in flight when a quick Back leaves the new entry, and Next then loads the
   // whole page again at the URL the refresh was sent from. So a sheet that has just opened leaves the refresh owed, and
   // it goes out once history next comes to rest without a push.
-  if (stale && !pushing) refresh?.();
+  if (stale && !pushing && !holding) sendRefresh();
 }
 
 function onPopState() {
   moving = false;
+  sentAt = 0;
   const top = sheetInUrl();
   const at = top === null ? -1 : entries.indexOf(top);
   // Later work waits a task: Next's own popstate listener may run after this one, and its restore would drop a
@@ -84,8 +98,14 @@ function onPopState() {
   }
   const left = new Set(entries.slice(at + 1));
   entries = entries.slice(0, at + 1);
+  // The refresh waits for that task too: one sent from the microtask after this listener would be dropped by Next's
+  // restore, and the one after it is the one that lands, so only that one goes out.
+  holding = true;
   change(want.filter((name) => !left.has(name)));
-  setTimeout(sync, 0);
+  setTimeout(() => {
+    holding = false;
+    sync();
+  }, 0);
 }
 
 // The Navigation API, which TypeScript 5.9's DOM types don't declare yet.
@@ -198,7 +218,10 @@ export function useRefresh(): () => void {
     if (onStart) return;
     refresh = router.refresh;
     stale = true;
-    if (!moving && !queued) router.refresh();
+    if (!moving && !queued && !holding) {
+      sentAt = Date.now();
+      router.refresh();
+    }
   };
 }
 

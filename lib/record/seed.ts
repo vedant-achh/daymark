@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { employers, packAnswers, workers } from "../db/schema.ts";
 import { addDays, datesFrom, demoWeek, fyOf, todayIST } from "../engine/dates.ts";
@@ -142,8 +142,8 @@ export async function seedWorker(db: Db, as: Who, now: Date, opts: { slug?: stri
 }
 
 export async function seed(db: Db, now: Date): Promise<void> {
-  for (const slug of ["ramesh", "selvi"] as const) {
-    const [existing] = await db.select({ id: workers.id }).from(workers).where(eq(workers.slug, slug));
-    if (!existing) await seedWorker(db, slug, now, { slug });
-  }
+  const slugs = ["ramesh", "selvi"] as const;
+  // One read for both demos; a start that finds them does nothing more.
+  const have = new Set((await db.select({ slug: workers.slug }).from(workers).where(inArray(workers.slug, [...slugs]))).map((w) => w.slug));
+  for (const slug of slugs) if (!have.has(slug)) await seedWorker(db, slug, now, { slug });
 }

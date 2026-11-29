@@ -22,8 +22,7 @@ import { MASK } from "@/lib/mask";
 import { balances, breakdownLines, daysOf } from "@/lib/engine/projections";
 import { t } from "@/lib/i18n";
 import { listCoworkers, MAX_COWORKERS } from "@/lib/record/coworkers";
-import { readRecord } from "@/lib/record/read";
-import { currentWorker } from "@/lib/session";
+import { currentWorker, recordOf } from "@/lib/session";
 
 // One employer: what they owe, what was paid, the days, the rate and the last payment, and how the owed figure was
 // worked out. A platform shows what was earned there and the days instead.
@@ -31,7 +30,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
   await connection();
   const [{ id }, { check }, db] = await Promise.all([params, searchParams, getDb()]);
   const worker = await currentWorker(db);
-  const record = await readRecord(db, worker.id);
+  const record = await recordOf(db, worker);
   const { lang, pack } = worker;
   // The worker's own employers only, so another worker's id is not found.
   const employer = record.employers.find((e) => e.id === id);

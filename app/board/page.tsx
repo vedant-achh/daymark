@@ -21,8 +21,7 @@ import type { Lang, RecordView } from "@/lib/engine/types";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
 import { boardPackFor } from "@/lib/packs/board";
 import { readAnswers } from "@/lib/record/pack-answers";
-import { readRecord } from "@/lib/record/read";
-import { currentWorker } from "@/lib/session";
+import { currentWorker, recordOf } from "@/lib/session";
 
 const format = (lang: Lang, date: string, parts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(LOCALE[screenLang(lang)], { ...parts, timeZone: "UTC" }).format(Date.parse(date));
@@ -141,7 +140,7 @@ export default async function Board(): Promise<ReactElement> {
   const db = await getDb();
   const worker = await currentWorker(db);
   const { lang, pack } = worker;
-  const [record, answers] = await Promise.all([readRecord(db, worker.id), readAnswers(db, worker.id)]);
+  const [record, answers] = await Promise.all([recordOf(db, worker), readAnswers(db, worker.id)]);
   const today = todayIST(new Date());
   const boardPack = !countsPlatformDays(pack) && boardPackFor(worker.state) !== null;
   // The renewal date is the worker's own answer. Nothing sources a board's validity period yet (B11), so there is no

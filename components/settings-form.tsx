@@ -98,15 +98,13 @@ function SaveRow({ words, lang, run }: { words: SettingsWords; lang: LangCode; r
   );
 }
 
-// Posts each setting in turn and stops at the first the server refuses.
+// Sends a section's settings in one request, which saves them in order and stops at the first the server refuses.
 async function saveSettings(words: SettingsWords, changes: [Setting, string][], signal: AbortSignal): Promise<string | null> {
-  for (const [setting, value] of changes) {
-    const reply = await post("/api/settings", { setting, value }, signal);
-    if (reply?.status === 200) continue;
-    const problem = PROBLEM_KEYS.find((key) => key === reply?.data.problem);
-    return problem ? words.problems[problem] : words.failed;
-  }
-  return null;
+  if (changes.length === 0) return null;
+  const reply = await post("/api/settings", { changes: changes.map(([setting, value]) => ({ setting, value })) }, signal);
+  if (reply?.status === 200) return null;
+  const problem = PROBLEM_KEYS.find((key) => key === reply?.data.problem);
+  return problem ? words.problems[problem] : words.failed;
 }
 
 async function savePrefs(words: SettingsWords, prefs: Prefs, signal: AbortSignal): Promise<string | null> {
