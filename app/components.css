@@ -328,3 +328,32 @@
   .dm-agent-shimmer, .dm-agent-dot, .dm-ans, .dm-ans-turn { animation: none; }
 }
 
+/* The first run (plan 04 Task 10). Only transform and opacity animate, and each animation has a reduced-motion version. */
+.dm-start { display: flex; flex-direction: column; gap: var(--space-6); }
+.dm-welcome { display: flex; flex-direction: column; gap: var(--space-6); padding-block-start: var(--space-12); }
+/* The language list: rows 64px tall and 8px apart, with one highlight that slides to the picked row. */
+.dm-langs { position: relative; display: flex; flex-direction: column; gap: var(--space-2); }
+.dm-langpick { position: absolute; inset-inline: 0; inset-block-start: 0; block-size: var(--target-primary); border-radius: var(--radius-s); background: var(--signal-soft); border: 2px solid var(--signal); transition: transform 220ms var(--ease-out); pointer-events: none; }
+.dm-langrow { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); block-size: var(--target-primary); padding-inline: var(--space-4); border-radius: var(--radius-s); border: 1.5px solid var(--hairline); color: var(--ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 120ms var(--ease-out); }
+.dm-langrow[data-on] { border-color: transparent; }
+.dm-langrow:active { transform: scale(0.98); }
+.dm-langrow:has(:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px; }
+.dm-langname { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; line-height: 28px; font-weight: 600; }
+/* The level meter on the row being sampled: it exists only while the voice is speaking. */
+.dm-lvl { display: inline-flex; align-items: center; gap: 3px; block-size: 24px; flex: none; }
+.dm-lvl i { display: block; inline-size: 4px; block-size: 24px; border-radius: 2px; background: var(--signal); transform: scaleY(0.3); animation: dm-lvl 640ms var(--ease-in-out) infinite alternate; }
+.dm-lvl i:nth-child(2) { animation-delay: 140ms; }
+.dm-lvl i:nth-child(3) { animation-delay: 280ms; }
+@keyframes dm-lvl { to { transform: scaleY(1); } }
+/* The notice's word being said. The padding is always there, so lighting a word moves nothing. */
+.dm-lit { border-radius: 6px; padding-inline: 3px; margin-inline: -3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.dm-lit[data-lit] { background: var(--signal-soft); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .dm-langpick, .dm-langrow { transition: none; }
+  .dm-langrow:active { transform: none; }
+  .dm-lvl i { animation: none; }
+  .dm-lvl i:nth-child(1) { transform: scaleY(0.45); }
+  .dm-lvl i:nth-child(2) { transform: scaleY(0.9); }
+  .dm-lvl i:nth-child(3) { transform: scaleY(0.6); }
+}
+
