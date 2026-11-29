@@ -8,7 +8,8 @@ import { dateLabel } from "@/lib/engine/dates";
 import type { Employer, Worker } from "@/lib/engine/types";
 import type { BaseItem } from "@/lib/engine/validate";
 import { screenLang, t } from "@/lib/i18n";
-import { drop, type Kept, keptLate } from "@/lib/outbox";
+import { toast } from "@/components/ui/toast";
+import { drop, type Kept, keptLate, restore } from "@/lib/outbox";
 import { outboxStore, useKept, useMark } from "@/lib/use-outbox";
 import { useSheet } from "@/lib/use-sheet";
 import { Monogram } from "./employer-chip";
@@ -86,6 +87,9 @@ export function OutboxBanner({ worker, employers }: { worker: Pick<Worker, "lang
                     <button type="button" className="dm-btn dm-btn-quiet dm-press" onClick={() => {
                       if (items.length === 1) sheet.onOpenChange(false);
                       drop(outboxStore, item.clientKey);
+                      // The entry is only on this phone, so the toast offers it back under the same key.
+                      toast.add({ title: t(lang, "keptRemoved"), type: "undone", timeout: 8000,
+                        actionProps: { children: t(lang, "undo"), onClick: () => restore(outboxStore, item) } });
                     }}>
                       {t(lang, "remove")}
                     </button>

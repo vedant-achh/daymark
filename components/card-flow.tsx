@@ -23,13 +23,15 @@ type Fields<R> = { [K in R extends unknown ? Exclude<keyof R, "ok"> : never]?: R
 type Reply<F extends (...args: never[]) => Promise<unknown>> =
   { status: number; data: Fields<Awaited<ReturnType<F>> | { ok: false; reason: "bad_request" }> } | null;
 
-// A POST to a card route, `/api/cards` and the paths under it. Null when the network failed or the call was aborted.
+// A POST to a card route, `/api/cards` and the paths under it. Null when the network failed, the call was aborted or it
+// got no answer in 20 seconds, so a request that hangs never holds up the ones after it.
 // A body that isn't JSON, such as a server's error page, comes back empty with its status.
 async function post<F extends (...args: never[]) => Promise<unknown>>(path: string, body: string | object,
   signal?: AbortSignal): Promise<Reply<F>> {
+  const timeout = AbortSignal.timeout(20_000);
   try {
     const response = await fetch(`/api/cards${path}`, { method: "POST", headers: { "content-type": "application/json" },
-      body: typeof body === "string" ? body : JSON.stringify(body), signal });
+      body: typeof body === "string" ? body : JSON.stringify(body), signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
     const data: unknown = await response.json().catch(() => ({}));
     return { status: response.status, data: typeof data === "object" && data !== null ? data : {} };
   } catch {
