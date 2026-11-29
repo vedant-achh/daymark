@@ -7,7 +7,14 @@ import { ITEMS_PER_CALL } from "./config.ts";
 export function itemOf(item: unknown): unknown {
   if (!isPlainObject(item)) return item;
   const { employer_id, new_employer, ...rest } = item;
-  const plain = Object.fromEntries(Object.entries(rest).map(([key, value]) => [key.replace(/_rupees$/, ""), value]));
+  const plain: Record<string, unknown> = Object.fromEntries(Object.entries(rest).map(([key, value]) => [key.replace(/_rupees$/, ""), value]));
+  // The model sometimes names a full day's pay `earned_rupees` (the app-day field). For a full day that pay is the
+  // rate, so it is read as one; any other part stays refused, since a part day's pay is not the day's rate.
+  if (plain.kind === "work" && plain.earned !== undefined && plain.rate === undefined
+    && (plain.part === undefined || plain.part === "full")) {
+    plain.rate = plain.earned;
+    delete plain.earned;
+  }
   return { ...plain, employer: { ...(employer_id === undefined ? {} : { id: employer_id }),
     ...(new_employer === undefined ? {} : { newName: new_employer }) } };
 }
