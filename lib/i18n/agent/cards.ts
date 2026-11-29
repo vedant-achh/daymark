@@ -15,5 +15,10 @@ export const en: Record<keyof typeof hi, Message> = {
   agentCardsChanged: "That card has changed.",
 };
 
-// ponytail: Tamil screens read in English until the Tamil strings arrive, as in the sheet's part.
-export const ta: Record<keyof typeof hi, Message> = en;
+// Claude's draft until the Tamil check.
+export const ta: Record<keyof typeof hi, Message> = {
+  agentCardsSaved: "சேமித்தாயிற்று.",
+  agentCardsWhatWrong: "என்ன தவறு?",
+  agentCardsTick: "அட்டையில் ✓ அழுத்திச் சேமியுங்கள்.",
+  agentCardsChanged: "அந்த அட்டை இப்போது மாறிவிட்டது.",
+};

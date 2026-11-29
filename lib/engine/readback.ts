@@ -179,8 +179,8 @@ const LANGUAGE_OF_CARD = {
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // A card reads in Hindi, Tamil or English. A language with no templates of its own reads in English.
-type Words = "hi" | "en" | "ta";
-const wordsFor = (lang: Lang): Words => (lang === "hi" || lang === "ta" ? lang : "en");
+export type Words = "hi" | "en" | "ta";
+export const wordsFor =(lang: Lang): Words => (lang === "hi" || lang === "ta" ? lang : "en");
 
 // ponytail: hours are spoken digit by digit after the point, "चार दशमलव पाँच". Natural Hindi fractions
 // (साढ़े चार, सवा चार) wait for the Hindi speaker's check.
