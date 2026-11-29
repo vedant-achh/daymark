@@ -71,6 +71,8 @@
   .dm-disc-no { background: var(--surface); color: var(--ink); border-color: var(--ink-3); }
   .dm-disc .dm-i { width: 32px; height: 32px; }
   .dm-confirm { display: flex; justify-content: space-between; align-items: center; }
+  /* A document row's buttons: they wrap on a 360px phone, 8px apart. */
+  .dm-docs-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
   /* Mic dock */
   .dm-dock { display: grid; place-items: center; gap: var(--space-3); padding: var(--space-6) 0 var(--space-4); }
