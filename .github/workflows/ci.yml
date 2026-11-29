@@ -35,8 +35,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The judges' own command. With no published image, it builds from this checkout.
       - run: docker compose up --wait
-      - name: Home shows the seeded worker
-        run: curl -fsS http://localhost:3000/ | grep -q "रमेश"
+      - name: A new visitor is sent to the first run, which loads
+        run: |
+          curl -s -o /dev/null -w '%{redirect_url}' http://localhost:3000/ | grep -q '/start'
+          curl -fsS -o /dev/null http://localhost:3000/start
       - name: Status says no key is set
         run: curl -fsS http://localhost:3000/api/status | grep -q '"elevenlabs":false'
       - name: The test worker route answers 404 in production
