@@ -7,6 +7,8 @@ import { deleteConversations } from "./agent/eleven.ts";
 import type { Db } from "./db/client.ts";
 import { workers } from "./db/schema.ts";
 import type { Worker } from "./engine/types.ts";
+import { setRoman } from "./i18n.ts";
+import { PREFS_COOKIE, parsePrefs } from "./prefs.ts";
 import { pendingDeletion } from "./record/privacy.ts";
 import { getWorker, uuidShape } from "./record/read.ts";
 import { cookieSecret } from "./record/settings.ts";
@@ -59,6 +61,9 @@ async function signedWorker(db: Db, value: string): Promise<Worker | null> {
 // The worker the signed cookie names, or null for a missing, bad or unknown cookie. It never falls back to the demo
 // worker. Cached per request, so currentWorker and a page that asks for this share one check.
 export const sessionWorker = cache(async (db: Db): Promise<Worker | null> => {
+  // The agent's and the read-back's routes come through here and never read Roman letters (see setRoman); a page's
+  // currentWorker sets it again once this returns.
+  setRoman(false);
   const value = (await cookies()).get(WORKER_COOKIE.name)?.value;
   return value === undefined ? null : signedWorker(db, value);
 });
@@ -108,10 +113,19 @@ export async function writer(db: Db, body: Record<string, unknown>, { now }: { n
 
 // The worker this request is for. A missing, bad or unknown cookie gives the ramesh demo worker. Cached per request,
 // so the layout and the page share one lookup.
-export const currentWorker = cache(async (db: Db): Promise<Worker> => {
+const loadWorker = cache(async (db: Db): Promise<Worker> => {
   const signed = await sessionWorker(db);
   if (signed) return signed;
   const demo = await getWorker(db, "ramesh");
   if (!demo) throw new Error("currentWorker: the ramesh demo worker is missing");
   return demo;
 });
+
+// The lookup is cached; setting the script is not, so each caller sets it right before it renders. Hindi in Roman letters
+// is the reader's choice (the dm_p cookie) and applies to Hindi only.
+export async function currentWorker(db: Db): Promise<Worker> {
+  const worker = await loadWorker(db);
+  const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE.name)?.value);
+  setRoman(worker.lang === "hi" && prefs.roman);
+  return worker;
+}

@@ -14,6 +14,8 @@ import * as gen from "./i18n/general.ts";
 import * as gig from "./i18n/gig.ts";
 import * as help from "./i18n/help.ts";
 import * as hisaab from "./i18n/hisaab.ts";
+import { latn } from "./i18n/hi-latn.ts";
+import * as lock from "./i18n/lock.ts";
 import * as off from "./i18n/offline.ts";
 import * as print from "./i18n/print.ts";
 import * as priv from "./i18n/privacy.ts";
@@ -478,18 +480,27 @@ export type MessageKey = CoreKey | keyof typeof print.hi | keyof typeof pack.hi 
   | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi
   | keyof typeof agent.hi | keyof typeof rest.hi | keyof typeof cow.hi | keyof typeof rem.hi
   | keyof typeof help.hi | keyof typeof caseF.hi | keyof typeof hisaab.hi | keyof typeof csv.hi | keyof typeof set.hi
-  | keyof typeof start.hi | keyof typeof about.hi | keyof typeof off.hi | keyof typeof st.hi;
+  | keyof typeof start.hi | keyof typeof about.hi | keyof typeof off.hi | keyof typeof st.hi | keyof typeof lock.hi;
 
 // Each screen language's whole table: Phase 1's strings, then every feature file's. Tamil has one only once
 // core-ta.ts holds Phase 1's strings in Tamil (plan 03 Task 5).
 const tables = {
   hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi, ...agent.hi, ...rest.hi, ...cow.hi, ...rem.hi,
-    ...help.hi, ...caseF.hi, ...hisaab.hi, ...csv.hi, ...set.hi, ...start.hi, ...about.hi, ...off.hi, ...st.hi },
+    ...help.hi, ...caseF.hi, ...hisaab.hi, ...csv.hi, ...set.hi, ...start.hi, ...about.hi, ...off.hi, ...st.hi, ...lock.hi },
   en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en, ...agent.en, ...rest.en, ...cow.en, ...rem.en,
-    ...help.en, ...caseF.en, ...hisaab.en, ...csv.en, ...set.en, ...start.en, ...about.en, ...off.en, ...st.en },
+    ...help.en, ...caseF.en, ...hisaab.en, ...csv.en, ...set.en, ...start.en, ...about.en, ...off.en, ...st.en, ...lock.en },
   ta: coreTa === null ? null
     : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta, ...agent.ta, ...rest.ta, ...cow.ta, ...rem.ta,
-      ...help.ta, ...caseF.ta, ...hisaab.ta, ...csv.ta, ...set.ta, ...start.ta, ...about.ta, ...off.ta, ...st.ta },
+      ...help.ta, ...caseF.ta, ...hisaab.ta, ...csv.ta, ...set.ta, ...start.ta, ...about.ta, ...off.ta, ...st.ta, ...lock.ta },
+};
+
+// Hindi in Roman letters is chosen in Settings (the dm_p cookie's roman bit). It is a flag the page sets as it renders:
+// layout.tsx and each page get it through currentWorker, the browser through StringsProvider, and sessionWorker (what the
+// agent's and the read-back's routes use) clears it. ponytail: one process-wide flag, so two readers on different scripts
+// rendering at the same instant can swap scripts for a moment; an AsyncLocalStorage per request is the upgrade.
+let roman = false;
+export const setRoman = (on: boolean): void => {
+  roman = on;
 };
 
 // A language outside hi, en and ta keeps its table here, put there by registerStrings. A key it lacks reads in English.
@@ -503,8 +514,11 @@ export function registerStrings(lang: LangCode, table: Batch): void {
 }
 export const registeredStrings = (lang: LangCode): Batch | null => registered.get(lang) ?? null;
 
-// Every key, read off the Hindi table, which has them all (the type says so).
-const MESSAGE_KEYS = Object.keys(tables.hi) as MessageKey[];
+// Every key a language must have to count as complete, read off the Hindi table, which has them all (the type says so).
+// The lock's keys are left out, so a language that has its own words for everything else keeps its screens, and reads the
+// lock in English.
+const OPTIONAL_KEYS = new Set<string>(Object.keys(lock.hi));
+const MESSAGE_KEYS = (Object.keys(tables.hi) as MessageKey[]).filter((key) => !OPTIONAL_KEYS.has(key));
 
 const tableOf = (lang: LangCode): Batch | null =>
   lang === "hi" ? tables.hi : lang === "en" ? tables.en : lang === "ta" ? tables.ta : registered.get(lang) ?? null;
@@ -527,7 +541,7 @@ export const core = { hi, en, ta: coreTa };
 export function t(lang: LangCode, key: MessageKey, vars: Record<string, string | number> = {}): string {
   const extra = registered.get(lang);
   const screen = screenLang(lang);
-  const message = extra?.[key] ?? tableOf(screen)?.[key] ?? tables.en[key];
+  const message = (roman && lang === "hi" ? latn[key] : undefined) ?? extra?.[key] ?? tableOf(screen)?.[key] ?? tables.en[key];
   const locale = LOCALE[extra ? lang : screen];
   const template = typeof message === "string" ? message
     : new Intl.PluralRules(locale).select(Number(vars.count)) === "one" ? message.one : message.other;

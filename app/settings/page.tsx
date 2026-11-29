@@ -11,6 +11,7 @@ import { STATES, stateKey } from "@/lib/engine/setting";
 import { t } from "@/lib/i18n";
 import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
 import { readAnswers } from "@/lib/record/pack-answers";
+import { hasRestoreCode, ownRecord } from "@/lib/record/restore";
 import { currentWorker } from "@/lib/session";
 import { boardPackFor } from "@/lib/packs/board";
 import "./settings.css";
@@ -25,9 +26,10 @@ export default async function SettingsPage(): Promise<ReactElement> {
   const { lang } = worker;
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE.name)?.value);
   const hasPackFields = worker.pack === "construction" && boardPackFor(worker.state) !== null;
-  const [answers, dbUp] = await Promise.all([
+  const [answers, dbUp, hasCode] = await Promise.all([
     readAnswers(db, worker.id),
     db.execute(sql`select 1`).then(() => true, () => false),
+    ownRecord(worker) ? hasRestoreCode(db, worker.id) : false,
   ]);
   const keySet = Boolean(process.env.ELEVENLABS_API_KEY);
   const field = (key: "fatherName" | "post" | "presentAddress" | "nomineeName" | "nomineeRelation") => answers[key] ?? "";
@@ -41,7 +43,7 @@ export default async function SettingsPage(): Promise<ReactElement> {
       <main className="dm-home set">
         <SettingsForm
           lang={worker.lang} pack={worker.pack} state={worker.state} city={worker.city} name={worker.name} dob={worker.dob ?? ""}
-          prefs={prefs} hasPackFields={hasPackFields}
+          prefs={prefs} hasPackFields={hasPackFields} canLock={hasCode}
           answers={{ fatherName: field("fatherName"), post: field("post"), presentAddress: field("presentAddress"),
             nomineeName: field("nomineeName"), nomineeRelation: field("nomineeRelation") }}
           languages={LANGUAGES.map(({ code, name, dir, checked }) => ({ code, name, dir, checked }))}
@@ -55,6 +57,12 @@ export default async function SettingsPage(): Promise<ReactElement> {
             name: t(lang, "setName"), dob: t(lang, "setDob"), save: t(lang, "save"), saving: t(lang, "saving"),
             saved: t(lang, "setSavedLine"), failed: t(lang, "notSent"),
             tryAgain: t(lang, "tryAgain"), offSaveWaits: t(lang, "offSaveWaits"),
+            lock: { title: t(lang, "lkLockTitle"), note: t(lang, "lkLockNote"), on: t(lang, "lkLockOn"), pin: t(lang, "lkPin"),
+              pinAgain: t(lang, "lkPinAgain"), set: t(lang, "lkPinSet"), change: t(lang, "lkPinChange"), off: t(lang, "lkLockOff"),
+              bad: t(lang, "lkPinBad"), mismatch: t(lang, "lkPinMismatch"), notKept: t(lang, "lkPinNotKept"),
+              needsCode: t(lang, "lkNeedsCode"), privacy: t(lang, "privTitle") },
+            hide: { title: t(lang, "lkHideTitle"), note: t(lang, "lkHideNote") },
+            script: { title: t(lang, "lkScript"), deva: t(lang, "lkScriptDeva"), roman: t(lang, "lkScriptRoman"), note: t(lang, "lkScriptNote") },
             problems: { setProblemBad: t(lang, "setProblemBad"), setProblemNumber: t(lang, "setProblemNumber"),
               setProblemAge: t(lang, "setProblemAge"), setProblemNoPack: t(lang, "setProblemNoPack") },
             fields: { fatherName: t(lang, "packField_fatherName"), post: t(lang, "packField_post"),

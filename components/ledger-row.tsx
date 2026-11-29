@@ -8,6 +8,7 @@ import { rupees } from "@/lib/engine/money";
 import { dayPay, type LogRow } from "@/lib/engine/projections";
 import { type BaseBody, type Employer, LATE_AFTER_DAYS, type Lang } from "@/lib/engine/types";
 import { dayPart, screenLang, t } from "@/lib/i18n";
+import { Amt } from "./amount";
 import { Monogram } from "./employer-chip";
 import { EntryLink } from "./entry-sheet";
 
@@ -77,7 +78,7 @@ export function LedgerRow({ row, employer, tint, today, lang, entry }: {
           </p>
         )}
       </div>
-      <span className={paid ? "dm-amt dm-paid" : "dm-amt"}>{paise === undefined ? null : `${paid ? "+" : ""}${rupees(paise)}`}</span>
+      <span className={paid ? "dm-amt dm-paid" : "dm-amt"}>{paise === undefined ? null : <Amt>{`${paid ? "+" : ""}${rupees(paise)}`}</Amt>}</span>
     </>
   );
   if (!entry) return <li className={className}>{content}</li>;
