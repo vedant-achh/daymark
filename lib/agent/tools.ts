@@ -16,7 +16,10 @@ export type ToolDecl = { name: ToolName; description: string; parameters: object
 export type ToolContext = { lang: Lang; mode: Mode; conversationId: string;
   turns: { get(): Turns; dispatch(e: TurnEvent): void }; lastUserText(): string; now(): number;
   sleep(ms: number): Promise<void>; navigate(path: string): void; showCard(card: AgentCard): void;
-  showAnswer(card: AnswerCard): void; contextUpdate(line: string): void };
+  showAnswer(card: AnswerCard): void; contextUpdate(line: string): void;
+  // The app reads the card back itself (READBACK_FALLBACK): the browser plays it, and the card opens when it ends. Only
+  // the conversation's context has it, so a test context can leave it out.
+  readBack?(card: AgentCard): void };
 export type Handler = (params: Record<string, unknown>, ctx: ToolContext) => Promise<Record<string, unknown>>;
 
 const text = (description: string) => ({ type: "string", description });

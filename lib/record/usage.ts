@@ -6,10 +6,23 @@ import { todayIST } from "../engine/dates.ts";
 
 const SESSION_KINDS = ["voice", "chat"] as const;
 
-// One row per session minted. Nothing counts speech, since the app's own read-backs use the phone's voice.
+// One row per session minted.
 export async function recordUse(db: Db,
   u: { workerId: string; device: string; kind: "voice" | "chat"; conversationId: string; at: Date }): Promise<void> {
   await db.insert(agentUsage).values(u);
+}
+
+// One row per read-back the app speaks through ElevenLabs, with its characters.
+export async function recordSpeech(db: Db, s: { workerId: string; device: string; chars: number; at: Date }): Promise<void> {
+  await db.insert(agentUsage).values({ ...s, kind: "speech" });
+}
+
+// The characters spoken since midnight IST, across the app.
+export async function speechCharsToday(db: Db, now: Date): Promise<number> {
+  const start = new Date(`${todayIST(now)}T00:00:00+05:30`);
+  const [row] = await db.select({ n: sql<number>`coalesce(sum(${agentUsage.chars}), 0)::int` }).from(agentUsage)
+    .where(and(eq(agentUsage.kind, "speech"), gte(agentUsage.at, start)));
+  return row?.n ?? 0;
 }
 
 // Whether this worker minted that conversation in the last 30 minutes.

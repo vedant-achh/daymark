@@ -19,6 +19,7 @@ import type { ToolName } from "@/lib/agent/tools";
 import { LOCALE, screenLang, t } from "@/lib/i18n";
 import { AnswerCard } from "./answer-card";
 import { Bars, type BarsState } from "./bars";
+import { CardRow } from "./card-row";
 import { DisclosureSheet } from "./disclosure-sheet";
 import { toolHandlers } from "./handlers";
 import { MicSheet } from "./mic-sheet";
@@ -230,6 +231,8 @@ function Transcript({ lang, name, rows, chips, chat, thinking, onPick }: { lang:
               <p>{row.text}</p>
               <AnswerCard card={row.answer} />
             </>
+          ) : row.kind === "card" && row.card ? (
+            <CardRow lang={lang} card={row.card} state={row.cardState} />
           ) : (
             <>
               {(row.kind === "user" || row.kind === "agent") && (

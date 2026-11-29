@@ -10,17 +10,24 @@ import { type Ending, endingOf } from "@/lib/agent/endings";
 import type { ProcedureName } from "@/lib/agent/procedures";
 import type { ToolContext } from "@/lib/agent/tools";
 import { activityAfterAgentSpeech } from "@/lib/agent/stream";
-import { type Turns, start, step, type TurnEvent } from "@/lib/agent/turns";
+import { type AgentCard, type Turns, start, step, type TurnEvent } from "@/lib/agent/turns";
 import type { Lang } from "@/lib/engine/types";
-import { useSheet } from "@/lib/use-sheet";
+import { LOCALE, screenLang } from "@/lib/i18n";
+import type { Card } from "@/lib/record/record";
+import { useRefresh, useSheet } from "@/lib/use-sheet";
 import { toolHandlers } from "./handlers";
+import { playReadback, stopReadback } from "./readback-player";
 
 // What the worker sees, one phase at a time (spec 7.6). "live" is a connected conversation, and its finer states
 // (listening, speaking, thinking, mic off...) are worked out from the fields below.
 export type Phase = "idle" | "starting" | "disclosure" | "mic" | "mic_refused" | "no_key" | "limit" | "offline" | "live" | "ended";
 export type Row = { id: string; kind: "user" | "agent" | "card" | "answer"; text: string; cut?: boolean; interim?: boolean;
   streaming?: boolean;
-  responseId?: string; answer?: AnswerCard };
+  responseId?: string; answer?: AnswerCard;
+  // A card row: the card, and how the record has since decided it (set by the window's daymark:card events).
+  card?: AgentCard; cardState?: "saved" | "crossed" | "undone" };
+// A card in the transcript, once for each card id.
+const cardRow = (card: AgentCard): Row => ({ id: `card-${card.id}`, kind: "card", text: card.text, card });
 export type Chip = { id: string; tool: string; state: "run" | "done" | "other" };
 export type Worker = { name: string; lang: Lang; demoSlug: "ramesh" | "selvi" | null };
 
@@ -70,6 +77,7 @@ export function useAgent(worker: Worker) {
   const sheet = useSheet("agent");
   const router = useRouter();
   const pathname = usePathname();
+  const refresh = useRefresh();
   const controls = useConversationControls();
   const input = useConversationInput();
   const asked = useSyncExternalStore(subscribe, () => request, () => null);
@@ -119,10 +127,23 @@ export function useAgent(worker: Worker) {
   }, []);
   const phaseRef = useRef<Phase>("idle");
   const openRef = useRef(false);
+  const inputRef = useRef(input);
+  const refreshRef = useRef(refresh);
   useEffect(() => {
     phaseRef.current = phaseState;
     openRef.current = sheet.open;
+    inputRef.current = input;
+    refreshRef.current = refresh;
   });
+
+  // The app reads a card back itself while READBACK_FALLBACK is on. In chat nothing is played: the caption shows under
+  // the agent's reply and the card opens at once. In voice the player mutes the mic, speaks, and opens the card when it ends.
+  const readBack = useCallback((card: AgentCard) => {
+    const end = () => dispatch({ type: "readback_end", cardId: card.id, at: Date.now() });
+    if (modeRef.current === "chat") return end();
+    playReadback(card, { bcp47: LOCALE[screenLang(lang.current)], isMuted: () => inputRef.current.isMuted,
+      setMuted: (muted) => inputRef.current.setMuted(muted), onEnd: end });
+  }, [dispatch]);
 
   // Closing the URL-backed sheet is a history traversal (lib/use-sheet.ts), and a router.push sent in the same tick is
   // undone by it. So a screen opens only after the traversal has landed.
@@ -176,6 +197,7 @@ export function useAgent(worker: Worker) {
     endedRun.current = my;
     clearTimeout(connectTimer.current);
     want.current = false;
+    stopReadback();
     dispatch({ type: "ended", at: Date.now() });
     setSpeaking(false);
     setUserSpeaking(false);
@@ -210,7 +232,8 @@ export function useAgent(worker: Worker) {
       // The sheet shrinks to the pill, and the screen opens behind it.
       leaveSheet(() => router.push(path));
     },
-    showCard: (card) => setRows((all) => [...all, { id: `card-${card.id}`, kind: "card", text: card.text }]),
+    showCard: (card) => setRows((all) => (all.some((r) => r.card?.id === card.id) ? all : [...all, cardRow(card)])),
+    readBack,
     showAnswer: (card) => setRows((all) => [...all, { id: `answer-${card.id}`, kind: "answer", text: card.say, answer: card }]),
     contextUpdate: (line) => sendSoon(line),
   });
@@ -584,13 +607,28 @@ export function useAgent(worker: Worker) {
     const onCard = (event: Event) => {
       const { id: cardId, status } = (event as CustomEvent<{ id: string; status: "saved" | "crossed" | "undone" }>).detail;
       dispatch({ type: status, cardId, at: Date.now() });
+      setRows((all) => all.map((r) => (r.card?.id === cardId ? { ...r, cardState: status } : r)));
+      refreshRef.current();
       if (phaseRef.current === "live") {
         sendSoon(`Context update: card ${cardId} was ${status}.`);
       }
     };
+    // An Undo makes the same input into a new card, and it comes back into the conversation the old one was in.
+    const onAgain = (event: Event) => {
+      const { was, card } = (event as CustomEvent<{ was: string; card: Card }>).detail;
+      if (!turns.current?.slots.some((s) => s.card.id === was)) return;
+      const next: AgentCard = { id: card.id, kind: "entry", say: card.say, text: card.text, numbers: card.numbers, hash: card.hash };
+      dispatch({ type: "card", card: next, reread: false, at: Date.now() });
+      setRows((all) => [...all, cardRow(next)]);
+      if (READBACK_FALLBACK[modeRef.current]) readBack(next);
+    };
     window.addEventListener("daymark:card", onCard);
-    return () => window.removeEventListener("daymark:card", onCard);
-  }, [dispatch, sendSoon]);
+    window.addEventListener("daymark:card-again", onAgain);
+    return () => {
+      window.removeEventListener("daymark:card", onCard);
+      window.removeEventListener("daymark:card-again", onAgain);
+    };
+  }, [dispatch, sendSoon, readBack]);
 
   return {
     phase, mode, ending, limit, announce, rows, chips, speaking, userSpeaking, muted, working, thinkingFor, quietLeft, minutesLeft,

@@ -14,6 +14,9 @@ export const FIRST_MESSAGE = "";
 // Whether the app reads each card back itself, rather than the agent.
 export const READBACK_FALLBACK: Record<Mode, boolean> = { voice: true, chat: true };
 export const VOICE_ID = "";
+export const TTS_MODEL = "eleven_v4_turbo";
+// Characters the app reads aloud through ElevenLabs a day, across all workers. Past it the read-back uses the phone's voice.
+export const TTS_CHARS_PER_DAY = 20_000;
 
 // Kinds of card that save by the tick alone, for a kind whose spoken answer fails its checks.
 export const TAP_ONLY_KINDS: ReadonlySet<CardKind> = new Set();
