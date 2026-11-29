@@ -9,6 +9,7 @@ import type { ReactElement } from "react";
 import { Breakdown } from "@/components/breakdown";
 import { EmployerSheet, HandEntryButton } from "@/components/employer-sheet";
 import { Money } from "@/components/figures";
+import { HisaabButton } from "@/components/hisaab-button";
 import { BackButton } from "@/components/navigation";
 import { SettlementCheck } from "@/components/settlement-check";
 import { settlementOf } from "@/lib/agent/say/settlement";
@@ -60,6 +61,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
           {t(lang, "call")}
         </a>
       )}
+      {!platform && <HisaabButton employerId={employer.id} lang={lang} />}
       <EmployerSheet lang={lang} pack={pack}
         employer={{ id: employer.id, name: employer.name, aliases: employer.aliases, phone: employer.phone, site: employer.site }} />
       <Link href={`/log?employer=${encodeURIComponent(employer.id)}`} className="dm-btn dm-btn-quiet dm-press">
