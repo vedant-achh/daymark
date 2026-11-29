@@ -11,12 +11,16 @@ import type { Employer, Lang, RecordView } from "./types.ts";
 import { isStorable } from "./validate.ts";
 
 export type Answers = Record<string, string>;
+// The six parts of a permanent address, as the age affidavit has them.
+export const PERM_FIELDS = ["permVillage", "permPostOffice", "permPoliceStation", "permTehsil", "permDistrict", "permState"] as const;
 export type Signer = { kind: "employer"; ids: string[] } | { kind: "union" | "officer" | "local_body" } | { kind: "none" };
 export type PackField = { id: FieldId; value: string | null; source: "record" | "said" | "portal"; missing: boolean };
 export type PackView = {
   pack: BoardPack; fields: PackField[]; filled: number; fillable: number; next: FieldId | null;
   days: number; window: { from: string; to: string };
   lastEmployer: { id: string; name: string; days: number; site: string | null; phone: string | null } | null;
+  // Every construction employer with counted days in the window, most days first: who can sign.
+  employers: { id: string; name: string; days: number; site: string | null; phone: string | null }[];
   signer: Signer | null; noSignReason: string | null;
   parts: { id: PartId; state: "ready" | "needs" | "not_needed" | "locked" }[];
 };
@@ -39,6 +43,26 @@ function lastEmployerOf(view: RecordView, from: string, to: string): PackView["l
     if (!best || latest > best.latest) best = { employer, days, latest };
   }
   return best && { id: best.employer.id, name: best.employer.name, days: best.days.size, site: best.employer.site, phone: best.employer.phone };
+}
+
+// The days the worker's own work was logged in the window, by employer: each date with "full" when any entry that day was
+// a full day. A co-worker's day never counts, as in boardDays.
+export function workDays(view: RecordView, from: string, to: string): Map<string, Map<string, "full" | "half">> {
+  const byEmployer = new Map<string, Map<string, "full" | "half">>();
+  for (const { body } of inEffect(view.entries)) {
+    if (body.kind !== "work" || body.person !== undefined || body.date < from || body.date > to) continue;
+    const dates = byEmployer.get(body.employerId) ?? new Map<string, "full" | "half">();
+    dates.set(body.date, dates.get(body.date) === "full" ? "full" : body.part);
+    byEmployer.set(body.employerId, dates);
+  }
+  return byEmployer;
+}
+
+function signerEmployers(view: RecordView, from: string, to: string): PackView["employers"] {
+  const days = workDays(view, from, to);
+  return view.employers
+    .flatMap((e) => (e.kind === "construction" && days.has(e.id) ? [{ id: e.id, name: e.name, days: days.get(e.id)?.size ?? 0, site: e.site, phone: e.phone }] : []))
+    .toSorted((a, b) => b.days - a.days || a.name.localeCompare(b.name));
 }
 
 export function parseSigner(text: string, employerIds: string[]): Signer | null {
@@ -89,12 +113,14 @@ export function boardPack(view: RecordView, answers: Answers, today: string, pac
       case "sign": return signer === null ? "needs" : signer.kind === "none" ? "not_needed" : "ready";
       case "statement": return pack.statementNeedsNoSigner && !(signer?.kind === "none" && noSignReason !== null) ? "locked" : "ready";
       case "affidavit":
-        return agePapers === "yes" ? "not_needed" : agePapers === "no" && view.worker.dob !== null ? "ready" : "needs";
+        return agePapers === "yes" ? "not_needed"
+          : agePapers === "no" && view.worker.dob !== null && PERM_FIELDS.every((id) => said(id) !== null) ? "ready" : "needs";
     }
   };
   return {
     pack, fields: fields.map(({ counted: _, ...field }) => field), filled, fillable: countable.length,
-    next: first?.id ?? null, days: count, window: { from, to }, lastEmployer: last, signer, noSignReason,
+    next: first?.id ?? null, days: count, window: { from, to }, lastEmployer: last, employers: signerEmployers(view, from, to),
+    signer, noSignReason,
     parts: pack.parts.map((id) => ({ id, state: state(id) })),
   };
 }
@@ -104,7 +130,7 @@ export function boardPack(view: RecordView, answers: Answers, today: string, pac
 const HIDDEN = /[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/u;
 const DOB_AGES = { min: 14, max: 80 };
 
-const wholeYears = (dob: string, today: string): number =>
+export const wholeYears = (dob: string, today: string): number =>
   Number(today.slice(0, 4)) - Number(dob.slice(0, 4)) - (today.slice(5) < dob.slice(5) ? 1 : 0);
 
 // One answer, checked before it's stored. An Aadhaar-length run of digits is refused whatever the field (S4).

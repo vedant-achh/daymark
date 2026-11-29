@@ -13,8 +13,10 @@ import { type ReactElement, useState } from "react";
 import type { Lang } from "@/lib/engine/types";
 import type { PartId } from "@/lib/packs/board";
 import { useRendered, useSheet } from "@/lib/use-sheet";
+import { type AgePapersScreen, AgePapersSheet } from "./age-papers-sheet";
 import { NoKeySheet } from "./no-key-sheet";
 import { type PackFieldDto, PackFieldSheet, type PackFieldWords } from "./pack-field-sheet";
+import { type SignerScreen, SignerSheet } from "./signer-sheet";
 
 export type PackRowDto = PackFieldDto & { text: string | null; tag: string | null; source: "record" | "said" | "portal";
   missing: boolean; editable: boolean };
@@ -25,6 +27,8 @@ export type PackScreen = {
   sections: { id: string; title: string; rows: PackRowDto[] }[];
   next: string | null; bring: string; go: string; help: { label: string; number: string; href: string }[];
   words: PackFieldWords & { talk: string; make: string; failed: string };
+  sign: SignerScreen; age: AgePapersScreen;
+  extras: ("sign" | "affidavit")[]; // the parts besides the copy sheet that PDF makes: the ones that are ready
 };
 
 // The pack screen's body (§6.5, §6.9): the count, the four parts, every field of the sheet with where its value came
@@ -32,28 +36,37 @@ export type PackScreen = {
 export function BoardPack({ screen }: { screen: PackScreen }): ReactElement {
   const fieldSheet = useSheet("packfield");
   const noKey = useSheet("packnokey");
-  const signer = useSheet("signer"); // Task 3 mounts it
-  const agePapers = useSheet("agepapers"); // Task 3 mounts it
+  const signer = useSheet("signer");
+  const agePapers = useSheet("agepapers");
   const [selected, setSelected] = useState<PackRowDto | null>(null);
   const [opened, setOpened] = useState(0);
+  // Each opening of a part's sheet starts from what is saved.
+  const [signOpened, setSignOpened] = useState(0);
+  const [ageOpened, setAgeOpened] = useState(0);
   const [making, setMaking] = useState(false);
   const [failed, setFailed] = useState(false);
   const router = useRouter();
   useRendered(screen);
 
+  // The copy sheet, then each part that is ready (the page to sign, the age affidavit), one after another. The newest opens.
   const make = async () => {
     if (making) return;
     setMaking(true);
     setFailed(false);
-    const response = await fetch("/api/board/documents", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ part: "sheet" }),
-    }).catch(() => null);
-    const data: { id?: string } = response ? await response.json().catch(() => ({})) : {};
-    if (response?.status === 200 && data.id) router.push(`/documents/${data.id}`);
-    else {
-      setFailed(true);
-      setMaking(false);
+    let id: string | undefined;
+    for (const part of ["sheet", ...screen.extras]) {
+      const response = await fetch("/api/board/documents", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ part }),
+      }).catch(() => null);
+      const data: { id?: string } = response ? await response.json().catch(() => ({})) : {};
+      if (response?.status !== 200 || !data.id) {
+        setFailed(true);
+        setMaking(false);
+        return;
+      }
+      id = data.id;
     }
+    router.push(`/documents/${id}`);
   };
 
   const partBody = (part: PackScreen["parts"][number]) => (
@@ -89,7 +102,15 @@ export function BoardPack({ screen }: { screen: PackScreen }): ReactElement {
               )
             ) : (
               <button type="button" className="dm-pack-part dm-press"
-                onClick={(event) => (part.id === "sign" ? signer : agePapers).show(event.currentTarget)}>
+                onClick={(event) => {
+                  if (part.id === "sign") {
+                    setSignOpened((n) => n + 1);
+                    signer.show(event.currentTarget);
+                  } else {
+                    setAgeOpened((n) => n + 1);
+                    agePapers.show(event.currentTarget);
+                  }
+                }}>
                 {partBody(part)}
               </button>
             )}
@@ -176,6 +197,8 @@ export function BoardPack({ screen }: { screen: PackScreen }): ReactElement {
 
       <NoKeySheet lang={screen.lang} sheet={noKey} onAddByHand={() => noKey.onOpenChange(false)} />
       {selected && <PackFieldSheet key={opened} field={selected} words={screen.words} sheet={fieldSheet} />}
+      <SignerSheet key={`sign${signOpened}`} screen={screen.sign} sheet={signer} />
+      <AgePapersSheet key={`age${ageOpened}`} screen={screen.age} sheet={agePapers} />
     </>
   );
 }

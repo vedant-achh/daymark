@@ -15,12 +15,14 @@ export async function readAnswers(db: Db, workerId: string): Promise<Answers> {
   return Object.fromEntries(rows.map((row) => [row.field, row.value]));
 }
 
-// The record and the pack made from it, or null for a worker not on the construction pack or in a state with no pack.
-export async function readPack(db: Db, workerId: string, now: Date): Promise<{ view: RecordView; pack: PackView } | null> {
+// The record and the pack made from it, with the answers it was made from, or null for a worker not on the construction
+// pack or in a state with no pack.
+export async function readPack(db: Db, workerId: string, now: Date): Promise<{ view: RecordView; pack: PackView; answers: Answers } | null> {
   const view = await readRecord(db, workerId);
   const board = view.worker.pack === "construction" ? boardPackFor(view.worker.state) : null;
   if (!board) return null;
-  return { view, pack: boardPack(view, await readAnswers(db, workerId), todayIST(now), board) };
+  const answers = await readAnswers(db, workerId);
+  return { view, pack: boardPack(view, answers, todayIST(now), board), answers };
 }
 
 export async function readBoardPack(db: Db, workerId: string, now: Date): Promise<PackView | null> {
