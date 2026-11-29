@@ -31,6 +31,24 @@ test("the entries table has one row per entry in effect, oldest first", () => {
   assert.equal(page?.lang, "hi");
 });
 
+test("rows run by work date, then by the order they were saved, so a day saved late sits where it belongs", () => {
+  const work = (seq: number, date: string, hash: string) => ({
+    seq, body: { kind: "work" as const, employerId: "e1", date, part: "full" as const, ratePaise: 70_000 },
+    cardId: null, source: "hand" as const, conversationId: null, transcript: null, receivedAt: "2026-11-20T10:00:00Z",
+    confirmedAt: "2026-11-20T10:00:00Z", lateByDays: 0, prevHash: "0".repeat(64), hash: hash.padEnd(64, "0"),
+  });
+  const synthetic = {
+    worker: view.worker, employers: [{ id: "e1", name: "शर्मा जी", aliases: [], phone: null, site: null, kind: "construction" as const }],
+    // Saved in this order: 10 Nov, then 5 Nov (late), then 10 Nov again.
+    entries: [work(1, "2026-11-10", "aaaaaaaa"), work(2, "2026-11-05", "bbbbbbbb"), work(3, "2026-11-10", "cccccccc")],
+  };
+  const [entries] = recordDocument(synthetic, now, "hi").model.pages[0]?.blocks.flatMap((b) => (b.kind === "table" ? [b] : [])) ?? [];
+  assert.deepEqual(entries?.columns, ["तारीख", "क्या", "किसके यहाँ", "रकम", "रसीद"]);
+  assert.deepEqual(entries?.rows.map((row) => row[4]), ["bbbbbbbb", "aaaaaaaa", "cccccccc"]);
+  // The month has no abbreviation sign (U+0970), which the page's font lacks.
+  assert.deepEqual(entries?.rows[0], ["5 नव 2026", "पूरा दिन", "शर्मा जी", "₹700", "bbbbbbbb"]);
+});
+
 test("the balances table shows शर्मा जी with ₹3,700", () => {
   const balances = tables[1];
   const row = balances?.rows.find((r) => r[0] === "शर्मा जी");

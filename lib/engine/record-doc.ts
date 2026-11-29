@@ -11,7 +11,7 @@ const LOCALE = { hi: "hi-IN", en: "en-IN", ta: "ta-IN" } as const;
 // "28 नवंबर 2026": the year stays, since a record can run past one.
 function dayLabel(date: string, lang: Lang, month: "long" | "short" = "long"): string {
   return new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month, year: "numeric", timeZone: "UTC" })
-    .format(Date.parse(`${date}T00:00:00Z`));
+    .format(Date.parse(`${date}T00:00:00Z`)).replaceAll("\u0970", ""); // the abbreviation sign is missing from the Anek subset
 }
 
 const dateOf = (x: InEffect): string => x.body.date;
@@ -66,7 +66,7 @@ export function recordDocument(view: RecordView, now: Date, lang: Lang): DocDraf
     blocks.push({
       kind: "table",
       columns: [p("printColDate"), p("printColWhat"), p("printColEmployer"), p("printColAmount"), p("printColReceipt")],
-      rows: live.map((x) => [dayLabel(dateOf(x), lang, "short"),what(x.body), nameOf(x.body.employerId), amount(x.body), receiptCode(x.entry.hash)]),
+      rows: live.map((x) => [dayLabel(dateOf(x), lang, "short"), what(x.body), nameOf(x.body.employerId), amount(x.body), receiptCode(x.entry.hash)]),
     });
     blocks.push({ kind: "text", text: p("printBalances") });
     blocks.push({
