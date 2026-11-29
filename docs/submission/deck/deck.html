@@ -16,7 +16,7 @@
     --ink: #121926; --ink-2: #484e5a; --ink-3: #6b717c;
     --signal: #2f59df; --on-signal: #fafcfe; --signal-soft: #e5efff;
     --paid: #00736a; --paid-soft: #dff6f2; --gap: #c22826; --gap-soft: #ffeae7;
-    --tint-2-bg: #f6e6cb; --tint-2-fg: #654500;
+    --tint-2-bg: #f6e6cb; --tint-2-fg: #654500; --part: #8a5a00;
   }
   .dark {
     --canvas: #11151b; --surface: #1b1f27; --sunken: #0b0e14; --hairline: #30363f;
@@ -79,7 +79,7 @@
   .row { display: flex; gap: 32px; } .row > * { flex: 1; min-width: 0; }
   .figure { font-size: 104px; font-weight: 700; font-stretch: 78%; line-height: 1; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
   .fact { border-top: 4px solid var(--ink); padding-top: 26px; display: flex; flex-direction: column; gap: 18px; }
-  .fact.gap { border-top-color: var(--gap); } .fact.paid { border-top-color: var(--paid); }
+  .fact.gap { border-top-color: var(--gap); } .fact.paid { border-top-color: var(--paid); } .fact.signal { border-top-color: var(--signal); }
   .fact p { color: var(--ink); font-size: 29px; }
   .fact .by { font-size: 22px; color: var(--ink-3); }
 
@@ -92,14 +92,16 @@
   .pill.on { background: var(--signal-soft); border-color: transparent; color: var(--ink); }
   .pill.off { background: var(--sunken); border-color: transparent; color: var(--ink-2); }
   .pills { display: flex; flex-wrap: wrap; gap: 14px; }
+  .pills.sm .pill { font-size: 24px; padding: 8px 22px 6px; }
 
   .bar { display: flex; height: 26px; border-radius: 13px; overflow: hidden; gap: 4px; }
   .bar i { display: block; }
 
   .map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; flex: 1; min-height: 0; }
+  .map.two { grid-template-columns: repeat(2, 1fr); }
   .map .card { display: flex; flex-direction: column; gap: 10px; }
   .map .num { font-size: 22px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
-  .map p { font-size: 24px; }
+  .map p { font-size: 28px; }
 
   .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; align-items: stretch; }
   .node { background: var(--surface); border: 1px solid var(--hairline); border-radius: 28px; padding: 26px 24px 28px; display: flex; flex-direction: column; gap: 12px; position: relative; }
@@ -109,6 +111,20 @@
   .node.hot { background: var(--signal); border-color: var(--signal); }
   .node.hot h3, .node.hot p { color: var(--on-signal); }
   code { font-family: ui-monospace, Consolas, monospace; font-size: .8em; background: var(--sunken); padding: 2px 8px; border-radius: 8px; color: var(--ink); }
+
+  /* The full pain-point table: one line per point, text at 22px */
+  .slide.dense { padding: 56px 140px 104px; gap: 16px; }
+  .dense h1 { font-size: 52px; max-width: none; }
+  .mt { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .mt > div { display: grid; grid-template-columns: 48px 560px 1fr 112px; column-gap: 20px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hairline); font-size: 22px; line-height: 1.25; color: var(--ink-2); }
+  .mt > .h { font-size: 20px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); border-bottom: 2px solid var(--ink); padding: 0 0 8px; }
+  .mt b { font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .mt span:nth-child(2) { color: var(--ink); }
+  .mt i { font-style: normal; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .mt i::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor; flex: none; }
+  .mt .c i { color: var(--paid); } .mt .p i { color: var(--part); } .mt .g i { color: var(--gap); }
+  .legend { display: flex; gap: 40px; font-size: 22px; color: var(--ink-3); }
+  .legend b { font-weight: 600; }
 
   /* Opening and closing slides */
   .cover { justify-content: center; gap: 36px; }
@@ -157,15 +173,15 @@
   <div class="foot"><span>Sources as named under each figure</span><span class="pg">2</span></div>
 </section>
 
-<!-- 3. Pain-point map -->
+<!-- 3. Pain-point map, overview -->
 <section class="slide">
   <div class="kicker">The pain-point map</div>
   <h1>We audited 33 pain points for two workers, a mason in Delhi and a delivery rider in Chennai.</h1>
   <div>
-    <div class="bar"><i style="flex:10;background:var(--paid)"></i><i style="flex:15;background:var(--signal)"></i><i style="flex:8;background:var(--gap)"></i></div>
+    <div class="bar"><i style="flex:12;background:var(--paid)"></i><i style="flex:14;background:var(--signal)"></i><i style="flex:7;background:var(--gap)"></i></div>
     <div class="row small" style="margin-top:14px;gap:60px;flex:none;font-size:24px;color:var(--ink-2)">
-      <span style="flex:none"><b style="color:var(--paid)">10</b> covered</span><span style="flex:none"><b style="color:var(--signal)">15</b> partly</span><span style="flex:none"><b style="color:var(--gap)">8</b> gap, named openly</span>
-      <span style="flex:1;text-align:end;color:var(--ink-3)">Audit of 28 Nov 2026. The restore code and the offline outbox joined the build after it.</span>
+      <span style="flex:none"><b style="color:var(--paid)">12</b> covered</span><span style="flex:none"><b style="color:var(--signal)">14</b> partly</span><span style="flex:none"><b style="color:var(--gap)">7</b> gap, named openly</span>
+      <span style="flex:1;text-align:end;color:var(--ink-3)">The 28 Nov audit counted 10, 15 and 8. The restore code and the offline outbox landed after it.</span>
     </div>
   </div>
   <div class="map">
@@ -176,10 +192,105 @@
     <div class="card"><div class="num">4 points</div><h3>Trust and fear</h3><p>Fear of officials, of tracking, and of the contractor seeing the record.</p></div>
     <div class="card"><div class="num">5 points</div><h3>Habit, schemes, gig</h3><p>Forgotten days, unknown schemes, and a gig worker's own day count.</p></div>
   </div>
-  <div class="foot"><span>docs/research/pain-points.md</span><span class="pg">3</span></div>
+  <div class="foot"><span>Pain-point audit, 28 Nov 2026</span><span class="pg">3</span></div>
 </section>
 
-<!-- 4. Record by voice, chat and tap, read-back and confirm -->
+<!-- 4. Research: the six studies -->
+<section class="slide">
+  <div class="kicker">How we researched <b>Method</b></div>
+  <h1>Six studies came before the first line of code.</h1>
+  <p class="small">Every claim carries a link. A source that is secondary is tagged, and anything we could not settle is tagged unverified.</p>
+  <div class="map">
+    <div class="card"><div class="num">Domain rules, 24 Nov</div><h3>What the rules say</h3><p>The four labour Codes in force from 21 Nov 2025. They set our wording rules and the help numbers.</p></div>
+    <div class="card"><div class="num">Official routes, 27 Nov</div><h3>How a record gets used</h3><p>The 90 day rules for board registration and for gig schemes. They shaped the board pack and the gig count.</p></div>
+    <div class="card"><div class="num">Prior art and adoption, 27 Nov</div><h3>Who tried this before</h3><p>About 40 searches and four primary documents, the CAG audit among them. We found no tool in India that does this.</p></div>
+    <div class="card"><div class="num">Provider checks, 27 Nov</div><h3>What we had not verified</h3><p>About 45 searches on the cells earlier notes left unchecked, including the round's own rules.</p></div>
+    <div class="card"><div class="num">Voice problem space, 24 Nov</div><h3>Where dictation fails</h3><p>Every claim is linked and each unverified one is tagged. This led to read-backs written by code.</p></div>
+    <div class="card"><div class="num">Languages and providers, 26 Nov</div><h3>Every Indian language</h3><p>Speech in, speech out and a screen in the worker's script. It set the 23 language plan.</p></div>
+  </div>
+  <div class="foot"><span>Research notes, 24 to 28 Nov 2026</span><span class="pg">4</span></div>
+</section>
+
+<!-- 5. Research: checking our own work -->
+<section class="slide">
+  <div class="kicker">How we researched <b>Checking our own work</b></div>
+  <h1>Then we attacked the plan, and wrote down what we decided.</h1>
+  <div class="row" style="margin-top:auto">
+    <div class="fact signal">
+      <div class="figure">25</div>
+      <p>findings in the engineering stress test, ranked by severity. The worst: the app hears its own question and saves an entry nobody confirmed.</p>
+      <div class="by">Engineering stress test, 25 Nov</div>
+    </div>
+    <div class="fact paid">
+      <div class="figure">33</div>
+      <p>pain points audited for two workers, each marked covered, partly or gap. Two have closed since.</p>
+      <div class="by">Audit, 28 Nov</div>
+    </div>
+    <div class="fact">
+      <div class="figure">2</div>
+      <p>written decision records. ElevenLabs is the only AI provider. The record is append-only and hash-chained.</p>
+      <div class="by">ADR 0001 and 0002</div>
+    </div>
+  </div>
+  <div class="card signal"><h3>Locked design decisions, 24 Nov</h3><p>Delhi as the demo state. The engine kept apart from the domain pack, so a new state or kind of work changes only the pack. Read-backs written by code. Money never worked out by a model.</p></div>
+  <div class="foot"><span>Stress test, audit, design decisions and decision records</span><span class="pg">5</span></div>
+</section>
+
+<!-- 6. The full map, part 1 -->
+<section class="slide dense">
+  <div class="kicker">The full map <b>Points 1 to 17</b></div>
+  <h1>Each pain point, and its answer in the product.</h1>
+  <div class="mt">
+    <div class="h"><span>#</span><span>Pain point</span><span>Answer in the product</span><span>Status</span></div>
+    <div class="c"><b>1</b><span>Hindi-only scan, 12 fields, 6 uploads</span><span>Copy sheet with every field in the portal's order, tagged by source</span><i>Covered</i></div>
+    <div class="c"><b>2</b><span>90 days spread over several contractors</span><span>Self Declaration lists every employer, with sites, dates and late days</span><i>Covered</i></div>
+    <div class="p"><b>3</b><span>Contractors decline to sign</span><span>A "who will sign" page, and the Self Declaration when no one will</span><i>Partly</i></div>
+    <div class="g"><b>4</b><span>Boards may verify by phone or video</span><span>Server time, receipt code, late label; no confirmation by others yet</span><i>Gap</i></div>
+    <div class="p"><b>5</b><span>Chowk workers need a union the board accepts</span><span>Names no union and tells the worker to ask</span><i>Partly</i></div>
+    <div class="c"><b>6</b><span>Forgets days, logs from memory at night</span><span>Ranges, "kal jaisa", a late label after 7 days, a catch-up procedure</span><i>Covered</i></div>
+    <div class="c"><b>7</b><span>Cannot tell what a contractor owes</span><span>Balance for each employer, "how this was worked out", settlement check</span><i>Covered</i></div>
+    <div class="c"><b>8</b><span>Account and register differ in a dispute</span><span>A sealed record, and a case summary with receipt codes</span><i>Covered</i></div>
+    <div class="p"><b>9</b><span>A claim needs phone, site, rate, photos</span><span>Case summary holds employer, sites, dates, rate and payments; no photos</span><i>Partly</i></div>
+    <div class="p"><b>10</b><span>Does not know whom to call</span><span>Help numbers by state and topic, tap to call; no central or state question</span><i>Partly</i></div>
+    <div class="c"><b>11</b><span>Reads little</span><span>Mic in the dock, icon plus word plus sound, a speaker button on each message</span><i>Covered</i></div>
+    <div class="c"><b>12</b><span>Hindi mixed with English; dictation drops "not"</span><span>Read-back written by code, numbers checked, saved only on the worker's yes</span><i>Covered</i></div>
+    <div class="p"><b>13</b><span>Speaks a language the agent cannot hear</span><span>Types to the agent instead; screens in Claude's translation, marked unchecked</span><i>Partly</i></div>
+    <div class="g"><b>14</b><span>Hinglish readers forced into Devanagari</span><span>No Roman script switch yet</span><i>Gap</i></div>
+    <div class="g"><b>15</b><span>Feature phone, not a smartphone</span><span>A phone line is a later step</span><i>Gap</i></div>
+    <div class="g"><b>16</b><span>Shared or borrowed phone</span><span>PIN and hidden amounts are a later step</span><i>Gap</i></div>
+    <div class="c"><b>17</b><span>Phone lost or browser data cleared</span><span>Restore code of 16 digits, shown once, works on a new phone</span><i>Covered</i></div>
+  </div>
+  <div class="foot"><span>Pain-point audit of 28 Nov 2026, updated for features built since</span><span class="pg">6</span></div>
+</section>
+
+<!-- 7. The full map, part 2 -->
+<section class="slide dense">
+  <div class="kicker">The full map <b>Points 18 to 33</b></div>
+  <h1>Twelve covered, fourteen partly, seven still a gap.</h1>
+  <div class="mt">
+    <div class="h"><span>#</span><span>Pain point</span><span>Answer in the product</span><span>Status</span></div>
+    <div class="c"><b>18</b><span>Slow or no signal on site</span><span>Offline banner; hand entries wait on the phone, then send on their own</span><i>Covered</i></div>
+    <div class="p"><b>19</b><span>Fear of officials, tracking, the contractor</span><span>Record goes nowhere unless shared; consent and Privacy name each service</span><i>Partly</i></div>
+    <div class="p"><b>20</b><span>Middlemen charge for the 90 day page</span><span>The pack fills the union's page; a helper mode comes later</span><i>Partly</i></div>
+    <div class="p"><b>21</b><span>Must appear in person with originals</span><span>Lists what to bring and where to go; the visit itself stays</span><i>Partly</i></div>
+    <div class="c"><b>22</b><span>Forms and portal keep changing</span><span>An "as of" line on every pack page</span><i>Covered</i></div>
+    <div class="p"><b>23</b><span>Registration lapses</span><span>Days shown against the board's 90; no renewal date until one is sourced</span><i>Partly</i></div>
+    <div class="p"><b>24</b><span>Does not know which schemes to check</span><span>Scheme card gives each condition as a count; points to the CSC, board, 14434</span><i>Partly</i></div>
+    <div class="c"><b>25</b><span>Gig: needs a day count of their own</span><span>Count for each platform, against 90 days and 120 days across several</span><i>Covered</i></div>
+    <div class="p"><b>26</b><span>Gig: payout and deduction disputes</span><span>A deduction kind on entries; no daily amount for each platform</span><i>Partly</i></div>
+    <div class="g"><b>27</b><span>Gig: platform terms in an unfamiliar language</span><span>Not addressed</span><i>Gap</i></div>
+    <div class="p"><b>28</b><span>Wants their own voice kept with the entry</span><span>A clip of up to 30 seconds can be kept with a card, if the worker allows it</span><i>Partly</i></div>
+    <div class="g"><b>29</b><span>A kept record is not an official document</span><span>Hash chain and documents; no hash manifest in the export yet</span><i>Gap</i></div>
+    <div class="g"><b>30</b><span>Cannot check pay against the minimum</span><span>Held back until an official order is verified</span><i>Gap</i></div>
+    <div class="c"><b>31</b><span>Injury, threat or distress on site</span><span>Help card with Tele-MANAS and helplines; the agent never refuses</span><i>Covered</i></div>
+    <div class="p"><b>32</b><span>Keeping up the habit for weeks</span><span>One sentence a week, a late label and a catch-up; reminders come later</span><i>Partly</i></div>
+    <div class="p"><b>33</b><span>First-time smartphone user</span><span>Voice-led first run, 13 steps, ending in a guided first entry</span><i>Partly</i></div>
+  </div>
+  <div class="legend"><span><b style="color:var(--paid)">Covered</b> a built feature handles it end to end</span><span><b style="color:var(--part)">Partly</b> built, with a named remainder</span><span><b style="color:var(--gap)">Gap</b> only a later step addresses it</span></div>
+  <div class="foot"><span>Pain-point audit of 28 Nov 2026, updated for features built since</span><span class="pg">7</span></div>
+</section>
+
+<!-- 8. Record by voice, chat and tap, read-back and confirm -->
 <section class="slide">
   <div class="kicker">The answer to pain 6, 11 and 12 <b>Voice, chat and tap</b></div>
   <h1>Say the week. Hear it read back. Say yes.</h1>
@@ -198,10 +309,10 @@
     <div class="step"><div class="n">3</div><h3>Say yes</h3><p>Said, typed in any language, or a tap on the tick. Code checks the quote and every number first.</p></div>
     <div class="step"><div class="n">4</div><h3>Saved</h3><p><span lang="hi" class="hi">"सहेज लिया"</span> with <span lang="hi" class="hi">"वापस लें"</span> for 8 seconds. Undo adds entries and edits nothing.</p></div>
   </div>
-  <div class="foot"><span>Spec B2, B3, B6 and the card rules in section 7</span><span class="pg">4</span></div>
+  <div class="foot"><span>Spec B2, B3, B6 and the card rules in section 7</span><span class="pg">8</span></div>
 </section>
 
-<!-- 5. Money -->
+<!-- 9. Money -->
 <section class="slide">
   <div class="kicker">The answer to pain 7 and 8 <b>Balances, settlement, hisaab</b></div>
   <h1>Know what each employer owes, and where the account differs.</h1>
@@ -215,13 +326,13 @@
       <div class="label">The answer</div>
       <div class="card"><h3>A balance for each employer</h3><p>Days, rate, last payment and a <b>"how this was worked out"</b> breakdown. <span lang="hi" class="hi">बाकी</span> means money owed, and nothing else.</p></div>
       <div class="card"><h3>The settlement check</h3><p>When the worker says <span lang="hi" class="hi">"हिसाब पूरा"</span> but the record still shows money owed, Daymark first asks about a payment they forgot to log. Then it states the gap and the days behind it.</p></div>
-      <div class="card signal"><h3>The weekly hisaab card</h3><p>A card for the worker's own WhatsApp, through the phone's share sheet. The worker decides who sees it.</p></div>
+      <div class="card signal"><h3>The weekly hisaab card</h3><p>A card for the worker's own WhatsApp, through the phone's share sheet. It lists each day with its pay, what came in and went out that week, and what is still owed in all. The worker decides who sees it.</p></div>
     </div>
   </div>
-  <div class="foot"><span>Spec B7, B8, B9</span><span class="pg">5</span></div>
+  <div class="foot"><span>Spec B7, B8, B9</span><span class="pg">9</span></div>
 </section>
 
-<!-- 6. Board pack -->
+<!-- 10. Board pack -->
 <section class="slide">
   <div class="kicker">The answer to pain 1 and 2 <b>Board pack and Self Declaration</b></div>
   <h1>Prepare the board's pages from the worker's own record.</h1>
@@ -241,10 +352,10 @@
       <p class="small">Every field shows where it came from, and every page carries an "as of" line. The worker submits under their own login, at home or at a CSC. Daymark files nothing.</p>
     </div>
   </div>
-  <div class="foot"><span>Spec B11, B12, section 5.2</span><span class="pg">6</span></div>
+  <div class="foot"><span>Spec B11, B12, section 5.2</span><span class="pg">10</span></div>
 </section>
 
-<!-- 7. Scheme and help cards, documents -->
+<!-- 11. Scheme and help cards, documents -->
 <section class="slide">
   <div class="kicker">The answer to pain 10, 24 and 31 <b>Scheme and help cards, documents</b></div>
   <h1>Answers arrive as cards that show the entries behind them.</h1>
@@ -261,10 +372,10 @@
       <div class="card signal"><h3>Documents</h3><p>Every document made, newest first. Each is frozen when made and carries the receipt code of the record's last entry at that moment.</p></div>
     </div>
   </div>
-  <div class="foot"><span>Spec B13, B21, check_scheme and get_help in section 7.2</span><span class="pg">7</span></div>
+  <div class="foot"><span>Spec B13, B21, check_scheme and get_help in section 7.2</span><span class="pg">11</span></div>
 </section>
 
-<!-- 8. Restore code, privacy, offline -->
+<!-- 12. Restore code, privacy, offline -->
 <section class="slide">
   <div class="kicker">The answer to pain 17, 18 and 19 <b>Restore code, privacy, offline</b></div>
   <h1>A record that holds up on a cheap phone and a thin signal.</h1>
@@ -287,10 +398,10 @@
     </div>
   </div>
   <p class="small" style="margin-top:auto">Hand entry, the record, balances, the board count and documents need no key.</p>
-  <div class="foot"><span>Spec B24, B26, sections 6.6 and 9; ADR 0001</span><span class="pg">8</span></div>
+  <div class="foot"><span>Spec B24, B26, sections 6.6 and 9; ADR 0001</span><span class="pg">12</span></div>
 </section>
 
-<!-- 9. Languages -->
+<!-- 13. Languages -->
 <section class="slide">
   <div class="kicker">The answer to pain 11, 12 and 13 <b>All 23 languages</b></div>
   <h1>English and all 22 scheduled languages, with numbers that code writes.</h1>
@@ -305,10 +416,39 @@
     <div class="card"><h3>Type to the agent</h3><p>Eight languages, shaded grey above, are typed to the agent instead of spoken.</p></div>
   </div>
   <p class="small">Amounts, dates and counts come from code, so a translation slip cannot change a number. The agent reads a yes in any of the 23 languages, and the tick works in all of them.</p>
-  <div class="foot"><span>Spec B15 and section 7.2; ADR 0001</span><span class="pg">9</span></div>
+  <div class="foot"><span>Spec B15 and section 7.2; ADR 0001</span><span class="pg">13</span></div>
 </section>
 
-<!-- 10. How it works -->
+<!-- 14. First run, settings, About -->
+<section class="slide">
+  <div class="kicker">Features not yet shown <b>First run, settings, About</b></div>
+  <h1>Thirteen steps take a first-time user to a saved entry.</h1>
+  <div class="pills sm">
+    <span class="pill">Welcome</span><span class="pill">Language</span><span class="pill">Age</span><span class="pill on">Consent</span><span class="pill">Mic</span><span class="pill">Voice</span><span class="pill">Name</span><span class="pill">Work</span><span class="pill">Place</span><span class="pill">Employer</span><span class="pill mic">First entry</span><span class="pill">Restore code</span><span class="pill">Install</span>
+  </div>
+  <div class="row" style="margin-top:auto;align-items:stretch">
+    <div class="card signal"><h3>Consent, read aloud</h3><p>The notice is read word by word, with the word being said marked. Turning consent on takes a tap on its switch. Words can only turn it off.</p></div>
+    <div class="card"><h3>Settings</h3><p>Language, text size, read aloud, kind of work, state and city, and the board profile. Each section has its own save, and the status of the services sits below.</p></div>
+    <div class="card"><h3>About</h3><p>The story in six sections for someone who has not met the app. Its figures come from the demo record and the real language list.</p></div>
+  </div>
+  <p class="small">The agent never asks for an Aadhaar or bank number. If a worker offers one, it says Daymark does not need it.</p>
+  <div class="foot"><span>Spec section 6, first run; Settings; About</span><span class="pg">14</span></div>
+</section>
+
+<!-- 15. Help, documents and share, leaving -->
+<section class="slide">
+  <div class="kicker">Features not yet shown <b>Help, documents, leaving</b></div>
+  <h1>Numbers to call, papers to share, and a clean way out.</h1>
+  <div class="map two">
+    <div class="card"><div class="num">Help numbers</div><h3>One tap to call</h3><p>NALSA 15100, India Labourline, e-Shram 14434, Tele-MANAS 14416, SAMADHAN and state lines for Delhi, Karnataka and Rajasthan. The topic asked about comes first.</p></div>
+    <div class="card"><div class="num">Documents and share</div><h3>Frozen when made</h3><p>Each document keeps the receipt code of the record's last entry. Send opens the phone's share sheet with the text, or copies it. The record also exports.</p></div>
+    <div class="card"><div class="num">Deletion</div><h3>A 7 day wait</h3><p>Deleting starts a wait that shows as a banner and can be stopped. When it ends, the record and everything with it is removed.</p></div>
+    <div class="card"><div class="num">Withdrawal</div><h3>Consent turns off at once</h3><p>By tap or by words, at any time. The change is a new row with the notice it was made on, never an edit.</p></div>
+  </div>
+  <div class="foot"><span>Help numbers from the domain rules research, section 8</span><span class="pg">15</span></div>
+</section>
+
+<!-- 16. How it works -->
 <section class="slide">
   <div class="kicker">How it works</div>
   <h1>The agent listens and talks. <em>Code decides what is saved.</em></h1>
@@ -324,10 +464,73 @@
     <div class="card"><h3>A pause, then Undo</h3><p>A yes waits 1.5 seconds before it saves. Undo stays up for 8 seconds after.</p></div>
     <div class="card"><h3>Entries are never edited</h3><p>A fix, a removal and an Undo are new entries pointing at the old one. The first 8 characters of the hash are the receipt code.</p></div>
   </div>
-  <div class="foot"><span>ADR 0001 and 0002; spec sections 7.1 and 7.2</span><span class="pg">10</span></div>
+  <div class="foot"><span>ADR 0001 and 0002; spec sections 7.1 and 7.2</span><span class="pg">16</span></div>
 </section>
 
-<!-- 11. Why it scales -->
+<!-- 17. Engineering: the agent as code -->
+<section class="slide">
+  <div class="kicker">Engineering <b>The agent as code</b></div>
+  <h1>The agent lives in the repository. One command writes it to ElevenLabs.</h1>
+  <div class="row" style="flex:none">
+    <div class="fact signal"><div class="figure">22</div><p>client tools, each one server route</p></div>
+    <div class="fact signal"><div class="figure">10</div><p>procedures, such as settlement and fix a mistake</p></div>
+    <div class="fact signal"><div class="figure">14</div><p>language presets, beside Hindi</p></div>
+  </div>
+  <div class="map two">
+    <div class="card"><h3>Sync and check</h3><p><code>pnpm agent:sync</code> writes the prompt, tools and procedures. <code>pnpm agent:check</code> compares what ElevenLabs holds with the code. Nothing is edited in the dashboard.</p></div>
+    <div class="card"><h3>Guardrails</h3><p>Focus and prompt injection checks are on. Only sexual content is blocked, because a worker telling of an injury or a threat needs a help number, and a blocked reply would end the call.</p></div>
+    <div class="card"><h3>Nothing recorded</h3><p>ElevenLabs keeps no voice recording, retention is set to zero days, and its memory is off. Daily caps apply to each device and to the whole app.</p></div>
+    <div class="card"><h3>Models</h3><p>Claude Haiku 5.5 answers. Claude Sonnet 5.5 is the backup model.</p></div>
+  </div>
+  <div class="foot"><span>The agent's source, synced by pnpm agent:sync</span><span class="pg">17</span></div>
+</section>
+
+<!-- 18. Engineering: trust -->
+<section class="slide">
+  <div class="kicker">Engineering <b>Trust</b></div>
+  <h1>Figures come from code. The record cannot be quietly changed.</h1>
+  <div class="map">
+    <div class="card"><h3>Code writes the figures</h3><p>Every amount, date and count on a card is written by code. A model never writes one.</p></div>
+    <div class="card"><h3>The read-back is checked</h3><p>The agent's quote must be in the worker's own words, and each number must match the card the worker heard.</p></div>
+    <div class="card"><h3>No yes, no save</h3><p>Nothing saves without the worker's yes, by tap or in words. It waits 1.5 seconds, and Undo stays for 8.</p></div>
+    <div class="card signal"><h3>An append-only chain</h3><p>Entries are never edited. A fix, a removal and an Undo are new entries. Each hash covers the one before it.</p></div>
+    <div class="card signal"><h3>Receipt codes</h3><p>The first 8 characters of an entry's hash print on cards and documents, so a changed entry stays visible next to its replacement.</p></div>
+    <div class="card signal"><h3>Consent is hashed</h3><p>A consent is stored with the hash of the notice shown. A change made on an old notice is refused.</p></div>
+  </div>
+  <div class="foot"><span>ADR 0001 and 0002</span><span class="pg">18</span></div>
+</section>
+
+<!-- 19. Engineering: security -->
+<section class="slide">
+  <div class="kicker">Engineering <b>Security</b></div>
+  <h1>A code that restores a record gets the most careful lock.</h1>
+  <div class="map">
+    <div class="card"><h3>Hashed with a pepper</h3><p>A restore code is 16 digits from <code>node:crypto</code>. Only its HMAC-SHA-256 is stored, keyed by a server pepper outside the database.</p></div>
+    <div class="card"><h3>Single use, race safe</h3><p>Using a code swaps it for a new one in one statement. Two requests racing with one code cannot both win.</p></div>
+    <div class="card"><h3>The old phone signs out</h3><p>A restore raises the worker's session epoch in the same transaction, so every cookie signed before it stops working.</p></div>
+    <div class="card"><h3>Careful cookies</h3><p>The worker cookie is an HMAC signature, httpOnly, Secure in production and SameSite Lax.</p></div>
+    <div class="card"><h3>Demo records are read only</h3><p>The shared demo refuses every write and never gets a restore code. A visitor's own copy is a separate record.</p></div>
+    <div class="card"><h3>Rate limits at the firewall</h3><p>Guessing codes is stopped by a firewall rule keyed by IP on the restore path, not by application code.</p></div>
+  </div>
+  <div class="foot"><span>Restore, session and cookie code</span><span class="pg">19</span></div>
+</section>
+
+<!-- 20. Engineering: runs anywhere -->
+<section class="slide">
+  <div class="kicker">Engineering <b>Runs anywhere</b></div>
+  <h1>It runs on a cheap phone, a thin signal and one command.</h1>
+  <div class="map">
+    <div class="card"><h3>A PWA</h3><p>A hand-written service worker. Pages go network first and fall back to the stored copy after 4 seconds.</p></div>
+    <div class="card"><h3>An offline outbox</h3><p>A hand entry made with no signal waits on the phone, up to 50 for each worker. Its key means a resend never makes a second card.</p></div>
+    <div class="card"><h3>One database layer</h3><p>Drizzle talks to Postgres when a database URL is set, and to PGlite, which needs no server, when it is not.</p></div>
+    <div class="card signal"><h3>Docker compose in CI</h3><p>One command builds the app and Postgres. CI runs it on x86 and on ARM, then checks the home page, the status route and a closed test route.</p></div>
+    <div class="card signal"><h3>Gates on every push</h3><p>Typecheck, lint and build run on every push and pull request.</p></div>
+    <div class="card signal"><h3>Reviewed independently</h3><p>Every batch of work was reviewed independently, and each batch had a security review.</p></div>
+  </div>
+  <div class="foot"><span>Service worker, outbox, database client and CI workflow</span><span class="pg">20</span></div>
+</section>
+
+<!-- 21. Why it scales -->
 <section class="slide">
   <div class="kicker">Why it scales</div>
   <h1>One engine. Each state and each kind of work is a pack of data.</h1>
@@ -351,10 +554,10 @@
     <li>Construction and gig packs both work end to end. Exact board packs come state by state, starting with Bihar, Maharashtra and Karnataka.</li>
     <li>The same agent can take WhatsApp and a phone line later. Helpers, such as unions and NGOs, reach many workers.</li>
   </ul>
-  <div class="foot"><span>Round 2 spec and the Round 2 deck's cost slide</span><span class="pg">11</span></div>
+  <div class="foot"><span>Round 2 spec and the Round 2 deck's cost slide</span><span class="pg">21</span></div>
 </section>
 
-<!-- 12. Close -->
+<!-- 22. Close -->
 <section class="slide cover dark">
   <div class="kicker">Daymark <b>Round 2</b></div>
   <div class="promise">A record the worker keeps in their own words, by voice, chat or tap.</div>
@@ -362,7 +565,7 @@
   <p lang="hi" class="hi" style="font-size:44px;line-height:1.4;max-width:1300px">Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।<span class="gloss" style="font-size:26px">Daymark sends this to no one. You decide whom to show it.</span></p>
   <p style="max-width:1300px">Daymark prepares the papers. It files nothing, moves no money and gives no advice on claims.</p>
   <p class="small" style="color:var(--ink-3)">Run <code>docker compose up</code> and open localhost:3000. It needs no keys.</p>
-  <div class="foot"><span>Scaler × Wispr Flow, India Runs on Voice, Round 2</span><span class="pg">12</span></div>
+  <div class="foot"><span>Scaler × Wispr Flow, India Runs on Voice, Round 2</span><span class="pg">22</span></div>
 </section>
 
 </body>
