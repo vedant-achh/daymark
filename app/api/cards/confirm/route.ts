@@ -2,12 +2,13 @@ import { after } from "next/server";
 import { deleteConversations } from "@/lib/agent/eleven";
 import { getDb } from "@/lib/db/client";
 import { answerOf } from "@/lib/engine/answer";
-import { readJsonObject } from "@/lib/http";
+import { readJsonObject, sameOrigin } from "@/lib/http";
 import { maybeSweep } from "@/lib/record/privacy";
 import { confirm } from "@/lib/record/record";
-import { currentWorker } from "@/lib/session";
+import { writer } from "@/lib/session";
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return Response.json({ reason: "cross_site" }, { status: 403 });
   const now = new Date();
   const body = await readJsonObject(request);
   if (!body) return Response.json({ reason: "bad_request" }, { status: 400 });
@@ -17,7 +18,9 @@ export async function POST(request: Request) {
     return Response.json({ reason: "bad_request" }, { status: 400 });
   }
   const db = await getDb();
-  const worker = await currentWorker(db);
+  const made = await writer(db, body, { now });
+  if (!made.ok) return Response.json({ reason: made.reason }, { status: made.status });
+  const { worker } = made;
   const { ok, ...rest } = await confirm(db, worker.id, { cardId, hash, answer }, { now });
   // Accounts whose wait has ended go after the response, at most once a minute. Without a key there are no
   // ElevenLabs conversations to reach, so the hook stays out.

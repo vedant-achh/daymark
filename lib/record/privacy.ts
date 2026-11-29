@@ -86,33 +86,34 @@ export async function conversationIdsOf(db: Db, workerId: string): Promise<strin
   return [...ids];
 }
 
-// Deletes each account whose wait has ended. With a hook, its conversations go first, and if that throws the account
-// stays for the next sweep. The worker row's cascade takes the rest. The log holds an id and a reason code only (S11).
-export async function sweepDeletions(
-  db: Db,
-  now: Date,
-  hooks: { deleteConversations?: (ids: string[]) => Promise<void> } = {},
-): Promise<{ deleted: number }> {
+type Hooks = { deleteConversations?: (ids: string[]) => Promise<void> };
+
+// Deletes one account. With a hook, its conversations go first, and if that throws the account stays (false) for the
+// next try. The worker row's cascade takes the rest. The log holds an id and a reason code only (S11).
+export async function purgeWorker(db: Db, workerId: string, hooks: Hooks = {}): Promise<boolean> {
+  try {
+    const ids = await conversationIdsOf(db, workerId);
+    if (ids.length > 0) {
+      // No way to reach ElevenLabs (no key at sweep time): postpone, so no transcript is left behind.
+      if (!hooks.deleteConversations) {
+        console.error(`sweepDeletions: kept ${workerId}, reason key_not_set`);
+        return false;
+      }
+      await hooks.deleteConversations(ids);
+    }
+  } catch {
+    console.error(`sweepDeletions: kept ${workerId}, reason conversations_failed`);
+    return false;
+  }
+  await db.delete(workers).where(eq(workers.id, workerId));
+  return true;
+}
+
+// Deletes each account whose wait has ended, through purgeWorker.
+export async function sweepDeletions(db: Db, now: Date, hooks: Hooks = {}): Promise<{ deleted: number }> {
   const due = await db.select({ workerId: deletions.workerId }).from(deletions).where(lte(deletions.deleteAfter, now));
   let deleted = 0;
-  for (const { workerId } of due) {
-    try {
-      const ids = await conversationIdsOf(db, workerId);
-      if (ids.length > 0) {
-        // No way to reach ElevenLabs (no key at sweep time): postpone, so no transcript is left behind.
-        if (!hooks.deleteConversations) {
-          console.error(`sweepDeletions: kept ${workerId}, reason key_not_set`);
-          continue;
-        }
-        await hooks.deleteConversations(ids);
-      }
-    } catch {
-      console.error(`sweepDeletions: kept ${workerId}, reason conversations_failed`);
-      continue;
-    }
-    await db.delete(workers).where(eq(workers.id, workerId));
-    deleted += 1;
-  }
+  for (const { workerId } of due) if (await purgeWorker(db, workerId, hooks)) deleted += 1;
   return { deleted };
 }
 

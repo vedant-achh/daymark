@@ -3,12 +3,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { cache } from "react";
+import { deleteConversations } from "./agent/eleven.ts";
 import type { Db } from "./db/client.ts";
 import { workers } from "./db/schema.ts";
 import type { Worker } from "./engine/types.ts";
 import { pendingDeletion } from "./record/privacy.ts";
 import { getWorker, uuidShape } from "./record/read.ts";
 import { cookieSecret } from "./record/settings.ts";
+import { copyDemo, expireVisitors, makeRoom, remapIds } from "./record/visitors.ts";
 
 // The browser's worker: `<workerId>.<epoch>.<sig>`, sig the base64url HMAC-SHA256 of `<workerId>.<epoch>`. A restore bumps
 // the worker's epoch, which retires every cookie signed before it. The old `<workerId>.<sig>` form (sig over the id alone)
@@ -67,6 +69,36 @@ export const ownWorker = cache(async (db: Db): Promise<Worker | null> => {
   const worker = await sessionWorker(db);
   return worker && worker.slug === null ? worker : null;
 });
+
+type Writer = { ok: true; worker: Worker; body: Record<string, unknown> }
+  | { ok: false; status: 401; reason: "session" } | { ok: false; status: 503; reason: "copies_full" };
+
+// The worker a write is for, and the body to use. A cookie that is present but bad, or names no worker, is a 401 and is
+// cleared. A visitor's own worker is used as it is. No cookie, or a cookie on a shared demo, makes the visitor a copy of
+// that demo (Ramesh when there's no cookie), points the cookie at it and maps the demo's employer ids in the body to the
+// copy's. Reads never come here, so a visit alone makes nothing (B18).
+export async function writer(db: Db, body: Record<string, unknown>, { now }: { now: Date }): Promise<Writer> {
+  const jar = await cookies();
+  const hasCookie = jar.get(WORKER_COOKIE.name) !== undefined;
+  const signed = hasCookie ? await sessionWorker(db) : null;
+  if (hasCookie && !signed) {
+    jar.set({ ...WORKER_COOKIE, value: "", maxAge: 0 });
+    return { ok: false, status: 401, reason: "session" };
+  }
+  if (signed && signed.slug === null) return { ok: true, worker: signed, body };
+
+  const live = process.env.VERCEL === "1";
+  const hooks = process.env.ELEVENLABS_API_KEY ? { deleteConversations } : undefined;
+  await expireVisitors(db, now, { live, hooks });
+  if (!(await makeRoom(db, now, { live, hooks })).ok) return { ok: false, status: 503, reason: "copies_full" };
+  const shared = signed ?? await getWorker(db, "ramesh");
+  if (!shared) throw new Error("writer: the ramesh demo worker is missing");
+  const { workerId, idMap } = await copyDemo(db, shared.id, { now });
+  const worker = await getWorker(db, workerId);
+  if (!worker) throw new Error(`writer: the copy ${workerId} is missing right after it was made`);
+  jar.set({ ...WORKER_COOKIE, value: await workerCookie(db, workerId) });
+  return { ok: true, worker, body: remapIds(body, idMap) };
+}
 
 // The worker this request is for. A missing, bad or unknown cookie gives the ramesh demo worker. Cached per request,
 // so the layout and the page share one lookup.
