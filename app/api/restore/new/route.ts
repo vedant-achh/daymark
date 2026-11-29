@@ -16,5 +16,5 @@ export async function POST(request: Request): Promise<Response> {
   const made = await newRestoreCode(db, worker.id);
   return made.ok
     ? Response.json({ code: made.code }, { headers: NO_STORE })
-    : Response.json({ reason: made.reason }, { status: 403, headers: NO_STORE });
+    : Response.json({ reason: made.reason }, { status: made.reason === "not_set_up" ? 503 : 403, headers: NO_STORE });
 }
