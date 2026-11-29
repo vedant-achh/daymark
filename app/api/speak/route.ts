@@ -107,10 +107,12 @@ export async function POST(request: Request) {
   const worker = await currentWorker(db);
   if (!worker.demo && !(await readConsent(db, worker.id))) return refuse({ reason: "no_consent" }, 403);
 
+  // The cache is per worker, so a fast hit can't tell one worker that another's card had the same words.
+  const own = (key: string) => `${worker.id}:${key}`;
   for (const provider of chain) {
-    const hit = made.get(provider.cacheKey);
+    const hit = made.get(own(provider.cacheKey));
     if (hit) {
-      remember(provider.cacheKey, hit);
+      remember(own(provider.cacheKey), hit);
       return new Response(new Uint8Array(hit), { headers: audioHeaders });
     }
   }
@@ -128,7 +130,7 @@ export async function POST(request: Request) {
     const audio = await provider.make();
     if (audio === null) continue;
     if (!("pipeThrough" in audio)) {
-      remember(provider.cacheKey, audio);
+      remember(own(provider.cacheKey), audio);
       return new Response(new Uint8Array(audio), { headers: audioHeaders });
     }
     // The audio goes to the page as it arrives, and a copy is kept once it has all come through.
@@ -139,7 +141,7 @@ export async function POST(request: Request) {
         controller.enqueue(chunk);
       },
       flush() {
-        remember(provider.cacheKey, Buffer.concat(chunks));
+        remember(own(provider.cacheKey), Buffer.concat(chunks));
       },
     });
     // S15: a new response with the fields this route chose, not the provider's.

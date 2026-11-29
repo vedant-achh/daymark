@@ -45,7 +45,10 @@ export async function POST(request: Request) {
   if (!worker.demo && !(await readConsent(db, worker.id))) return refuse({ reason: "no_consent" }, 403);
   const jar = await cookies();
   const device = deviceOf(jar.get("dm_d")?.value, () => randomBytes(16).toString("base64url"));
-  const taken = await reserveListening(db, { workerId: worker.id, device, seconds, now: new Date() });
+  // The page says how long it recorded, but the charge can't go below what the bytes could hold: 4 KB a second is a
+  // low Opus bitrate, so a large body sent as "1 second" is billed as up to the 30 seconds Sarvam will hear.
+  const charged = Math.min(STT_MAX_S, Math.max(seconds, Math.ceil(size / 4_000)));
+  const taken = await reserveListening(db, { workerId: worker.id, device, seconds: charged, now: new Date() });
   if (taken !== "ok") return refuse({ reason: taken }, 429);
 
   try {
