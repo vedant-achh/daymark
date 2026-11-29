@@ -1,0 +1,92 @@
+/* The About page. Colours, radii and spacing come from the tokens in globals.css. Type is in rem. Only transform and
+   opacity ever animate, and each animation has a reduced-motion version (the rules sit in the no-preference block, so
+   reduced motion gets the finished state). */
+
+/* The app's column is 480px for a phone. About is read on a laptop too, so it takes the width its own sections need, and
+   it has no dock under it. */
+.dm-screen:has(.about) {
+  max-inline-size: 64rem;
+  padding-block-end: var(--space-16);
+}
+
+.about { display: flex; flex-direction: column; }
+.about-top { display: flex; align-items: center; gap: var(--space-2); padding-block-end: var(--space-4); }
+.about-top p { margin: 0; }
+
+.about-sec { padding-block: clamp(3rem, 1.5rem + 6vw, 6.5rem); border-block-start: 1px solid var(--hairline); display: flex; flex-direction: column; gap: var(--space-8); }
+.about-sec:first-of-type { border-block-start: 0; padding-block-start: var(--space-6); }
+
+.about-h { margin: 0; font-size: clamp(2rem, 1.2rem + 3.4vw, 3.75rem); line-height: 1.2; font-weight: 650; font-stretch: 85%; max-inline-size: 18ch; text-wrap: balance; }
+.about-h-xl { font-size: clamp(2.5rem, 1.3rem + 5.2vw, 5rem); max-inline-size: 14ch; }
+.about-lead { margin: 0; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); line-height: 1.65; color: var(--ink-2); max-inline-size: 36rem; text-wrap: pretty; }
+.about-caption { margin: 0; font-size: 1rem; line-height: 1.5; color: var(--ink-2); }
+.about-word { display: inline-block; }
+
+/* Two columns from 56rem: the words, and the thing they describe. */
+.about-split { display: grid; gap: var(--space-12) var(--space-16); grid-template-columns: minmax(0, 1fr); }
+.about-copy { display: flex; flex-direction: column; gap: var(--space-6); }
+@media (min-width: 56rem) {
+  .about-split { grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); align-items: center; }
+  .about-split-flip { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); }
+  .about-split-flip > .about-copy { order: 2; }
+}
+
+/* Ninety days as ninety marks: empty where nothing is written, solid where a day is counted. */
+.about-marks { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: var(--space-2) 6px; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 40rem) { .about-marks { grid-template-columns: repeat(30, minmax(0, 1fr)); } }
+.about-mark { block-size: 1.75rem; border-radius: var(--radius-pill); border: 1.5px solid var(--ink-3); transform-origin: bottom; }
+.about-mark[data-on] { background: var(--signal); border-color: var(--signal); }
+
+/* The big figure: the count, then what it is out of. */
+.about-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin: 0; }
+.about-figure-n { font-size: clamp(5rem, 2.5rem + 16vw, 11.5rem); line-height: 1; font-weight: 700; font-stretch: 78%; color: var(--ink); }
+.about-figure-u { font-size: clamp(1.25rem, 1rem + 1.2vw, 2rem); line-height: 1.3; font-weight: 600; color: var(--ink-2); }
+
+/* The spoken line on its path. The panel is the page's colour, so it hides the line without a mask. */
+.about-path { position: relative; overflow: hidden; inline-size: 100%; max-inline-size: 26rem; margin-inline: auto; }
+.about-path-svg { display: block; inline-size: 100%; block-size: auto; direction: ltr; }
+.about-path-line { stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 9; }
+.about-path-text { font-size: 1.625rem; font-weight: 650; fill: var(--ink); }
+.about-path-cover { position: absolute; inset-inline: 0; inset-block-start: -3rem; block-size: calc(100% + 3rem); background: linear-gradient(to bottom, transparent, var(--canvas) 3rem); pointer-events: none; will-change: transform; }
+.about-end { position: absolute; inline-size: 3rem; block-size: 3rem; border-radius: var(--radius-pill); display: grid; place-items: center; translate: -50% -50%; }
+.about-end-mic { background: var(--signal); color: var(--on-signal); }
+.about-end-tick { background: var(--surface); color: var(--signal); border: 2px solid var(--signal); }
+
+/* Receipts, each sealed to the one before. */
+.about-chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.about-chain li { position: relative; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: var(--space-4); padding-block-end: var(--space-8); }
+.about-chain li:last-child { padding-block-end: 0; }
+.about-chain li::before { content: ""; align-self: start; margin-block-start: 0.55rem; inline-size: 0.875rem; block-size: 0.875rem; border-radius: var(--radius-pill); border: 2px solid var(--signal); background: var(--canvas); justify-self: center; position: relative; z-index: 1; }
+.about-chain li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: calc(0.75rem - 1px); inset-block: 1.4rem 0; inline-size: 2px; background: var(--signal); opacity: 0.35; }
+.about-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem); line-height: 1.3; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); overflow-wrap: anywhere; }
+.about-chain-note { margin: var(--space-1) 0 0; font-size: 0.9375rem; line-height: 1.4; color: var(--ink-2); }
+.about-chain-label { margin: 0 0 var(--space-6); font-size: 0.9375rem; line-height: 1.4; font-weight: 600; color: var(--ink-2); }
+
+/* The languages. */
+.about-langs { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.about-lang { display: inline-flex; align-items: center; min-block-size: 2.5rem; padding-inline: var(--space-4); border-radius: var(--radius-pill); border: 1px solid var(--ink-3); background: var(--surface); font-size: 1.0625rem; line-height: 1.3; color: var(--ink); }
+.about-lang[data-checked] { border: 2px solid var(--signal); background: var(--signal-soft); font-weight: 650; }
+
+/* What comes next. */
+.about-next { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-8) var(--space-12); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 40rem) { .about-next { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.about-next li { display: flex; flex-direction: column; gap: var(--space-2); padding-block-start: var(--space-4); border-block-start: 1px solid var(--ink-3); }
+.about-next h3 { margin: 0; font-size: 1.375rem; line-height: 1.3; font-weight: 600; }
+.about-next p { margin: 0; font-size: 1.0625rem; line-height: 1.55; color: var(--ink-2); }
+.about-next svg { color: var(--signal); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Each mark fills as its row scrolls in, a little after the one before. Browsers without scroll-driven animations show
+     the finished marks. */
+  @supports (animation-timeline: view()) {
+    .about-mark[data-on] {
+      animation: about-mark-in linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i) * 0.35%) entry calc(55% + var(--i) * 0.3%);
+    }
+  }
+}
+@keyframes about-mark-in {
+  from { opacity: 0.15; transform: scaleY(0.5); }
+  to { opacity: 1; transform: none; }
+}

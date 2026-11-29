@@ -1,15 +1,78 @@
 import type { Message } from "../i18n.ts";
 
-// Plan 04's "about" strings. Every key starts with "about".
+// Plan 04's "about" strings. Every key starts with "about". The page is written in Hindi and English only, so for any
+// worker but a Hindi one it reads the English table, and its content is marked lang="en".
 export const hi = {
   aboutTitle: "Daymark के बारे में",
+  aboutNoRecordTitle: "काम का दिन गया, और कहीं कुछ लिखा नहीं।",
+  aboutNoRecordBody: "दिल्ली का राजमिस्त्री कभी एक ठेकेदार के यहाँ काम करता है, कभी दूसरे के। बोर्ड पिछले 12 महीनों में 90 दिन का काम पूछता है। उसका ऑनलाइन फ़ॉर्म सिर्फ़ आखिरी ठेकेदार के दिन रखता है, और कुछ ठेकेदार छोटे काम पर दस्तखत नहीं करते।",
+  aboutNoRecordCaption: "90 दिन गिनाने हैं। एक भी लिखा नहीं।",
+  aboutSayTitle: "दिन बोल दीजिए। यही एंट्री है।",
+  aboutSayBody: "अपनी भाषा में बताइए, जैसे किसी दोस्त को बताते हैं। Daymark एक कार्ड बनाकर सीधे शब्दों में पढ़ देता है, और रकम की जाँच कोड करता है। आपके ✓ दबाने तक कुछ सहेजा नहीं जाता।",
+  aboutSayLine: "आज शर्मा जी के यहाँ पूरा दिन, 700।",
+  aboutRecordTitle: "हर सहेजे दिन की एक रसीद।",
+  aboutRecordBody: "हर एंट्री अपने से पहली वाली से जुड़कर बंद होती है और उसे एक रसीद कोड मिलता है। कोई पुराना दिन बदला जाए तो उसके बाद के सारे कोड मेल खाना बंद कर देते हैं, इसलिए खाली जगह या बदलाव दिख जाता है। यह आपका अपना रखा रिकॉर्ड है, सरकारी दस्तावेज़ नहीं।",
+  aboutChainLabel: "{name} के रिकॉर्ड की आखिरी {count} रसीदें",
+  aboutChainFirst: "पहली एंट्री",
+  aboutChainAfter: "{code} के बाद",
+  aboutBoardTitle: "बोर्ड की गिनती, सीधे आँकड़ों में।",
+  aboutBoardOf: "/ {need} दिन",
+  aboutBoardWhen: "पिछले 12 महीनों के निर्माण के दिन, {name} के डेमो रिकॉर्ड से।",
+  aboutBoardBody: "Daymark हर दिन को एक बार गिनता है, चाहे उस दिन दो ठेकेदारों के यहाँ काम हुआ हो। यह गिनती बोर्ड की माँग के बगल में रखता है। कोई शर्त पूरी हुई या नहीं, यह वह कभी नहीं कहता।",
+  aboutLangTitle: "उस भाषा में, जिसमें आप सोचते हैं।",
+  aboutLangUnit: "भाषाएँ",
+  aboutLangBody: "{checked} भाषाएँ बोलने वालों ने पढ़ी हैं: {names}। बाकी {rest} Claude का अनुवाद हैं, और जब तक कोई मातृभाषी उन्हें न पढ़ ले, स्क्रीन पर यही लिखा रहता है। इनमें से {chat} में आवाज़ अभी नहीं है, इसलिए बात करें दबाने पर चैट खुलता है।",
+  aboutLangList: "सभी {count} भाषाएँ",
+  aboutNextTitle: "आगे क्या आ रहा है।",
+  aboutNextLead: "ये योजना में हैं, अभी चल नहीं रहे।",
+  aboutNextPhoneTitle: "फ़ोन लाइन",
+  aboutNextPhoneBody: "फ़ीचर फ़ोन वालों के लिए, जिनके पास ऐप नहीं है।",
+  aboutNextCoworkersTitle: "साथियों की पुष्टि",
+  aboutNextCoworkersBody: "ठेकेदार दस्तखत न करे, तो साथ काम करने वाला दिन की पुष्टि कर सके।",
+  aboutNextSharedTitle: "साझा फ़ोन पर PIN",
+  aboutNextSharedBody: "एक फ़ोन पर कई लोग हों, तो हर किसी का रिकॉर्ड अपने PIN के पीछे रहे।",
+  aboutNextRemindersTitle: "याद दिलाने वाला संदेश",
+  aboutNextRemindersBody: "छोटा सा संदेश, ताकि दिन उसी शाम लिख लिया जाए।",
+  aboutOpenRecord: "डेमो रिकॉर्ड देखें",
 } satisfies Record<string, Message>;
 
 export const en: Record<keyof typeof hi, Message> = {
   aboutTitle: "About Daymark",
+  aboutNoRecordTitle: "A day's work, and nothing written down.",
+  aboutNoRecordBody: "A mason in Delhi works for one contractor, then another. The welfare board asks for 90 days of work in the last 12 months. Its online form holds only the last employer's days, and some contractors won't sign for a short job.",
+  aboutNoRecordCaption: "90 days to account for. None written down.",
+  aboutSayTitle: "Say the day. That is the entry.",
+  aboutSayBody: "Tell Daymark in your own language, the way you'd tell a friend. It writes a card back in plain words, and code checks the numbers. Nothing is saved until you tap the tick.",
+  aboutSayLine: "Full day at Sharma ji's today, 700.",
+  aboutRecordTitle: "Every saved day gets a receipt.",
+  aboutRecordBody: "Each entry is sealed to the one before it and gets a receipt code. Change an old day and every code after it stops matching, so a gap or a rewrite shows. It is a record you kept yourself, not a government document.",
+  aboutChainLabel: "The last {count} receipts in {name}'s record",
+  aboutChainFirst: "First entry",
+  aboutChainAfter: "Follows {code}",
+  aboutBoardTitle: "The board's count, in plain numbers.",
+  aboutBoardOf: "of {need} days",
+  aboutBoardWhen: "Construction days in the last 12 months, from {name}'s demo record.",
+  aboutBoardBody: "Daymark counts each day once, even when the worker did jobs for two contractors that day. It puts the count next to what the board asks for. It never says whether anyone meets the conditions.",
+  aboutLangTitle: "In the language you think in.",
+  aboutLangUnit: "languages",
+  aboutLangBody: "{checked} are read by native speakers: {names}. The other {rest} are Claude's translation and say so on screen until a native speaker reads them. {chat} of those have no voice yet, so Talk opens chat.",
+  aboutLangList: "All {count} languages",
+  aboutNextTitle: "What comes next.",
+  aboutNextLead: "These are planned, not running yet.",
+  aboutNextPhoneTitle: "A phone line",
+  aboutNextPhoneBody: "For workers with a feature phone and no app.",
+  aboutNextCoworkersTitle: "Co-workers who confirm",
+  aboutNextCoworkersBody: "When a contractor won't sign, a co-worker can confirm the day.",
+  aboutNextSharedTitle: "A PIN on shared phones",
+  aboutNextSharedBody: "When several people use one phone, each record stays behind its own PIN.",
+  aboutNextRemindersTitle: "A reminder on payday",
+  aboutNextRemindersBody: "A short message, so the day gets written the same evening.",
+  aboutOpenRecord: "See the demo record",
 };
 
-// Claude's draft until the Tamil check.
+// Claude's draft until the Tamil check. The page is read in Hindi or English, so every key but the title holds the
+// English text, and the page marks its content lang="en" for a Tamil worker.
 export const ta: Record<keyof typeof hi, Message> = {
+  ...en,
   aboutTitle: "Daymark பற்றி",
 };
