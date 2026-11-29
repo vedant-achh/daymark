@@ -1,18 +1,27 @@
 // The first run's steps, in order, and the plan for reading a text aloud one word at a time. No next/* here, so the
 // engine's node checks can load it.
 export const FIRST_RUN_STEPS = [
-  "welcome", "language", "age", "consent", "mic", "voice", "name", "work", "place", "employer", "entry", "install",
+  "welcome", "language", "age", "consent", "mic", "voice", "name", "work", "place", "employer", "entry", "code", "install",
 ] as const;
 
 export type FirstRunStep = (typeof FIRST_RUN_STEPS)[number];
+
+// The five answers a first run collects, in the order they are asked. Plan 02's tool and the field route use them too.
+export const FIRST_RUN_FIELDS = ["name", "work", "state", "city", "employer"] as const;
+export type FirstRunField = (typeof FIRST_RUN_FIELDS)[number];
+export const isFirstRunField = (value: unknown): value is FirstRunField => FIRST_RUN_FIELDS.some((f) => f === value);
 
 function neighbour(step: FirstRunStep, by: -1 | 1): FirstRunStep | null {
   return FIRST_RUN_STEPS[FIRST_RUN_STEPS.indexOf(step) + by] ?? null;
 }
 
-// The step before this one, or null at the first.
+// The steps from which Back leads nowhere: the first, and everything from the mic on that isn't between two answers.
+// Going back past consent would make a second worker, and a saved first entry stays saved.
+const NO_BACK: readonly FirstRunStep[] = ["welcome", "mic", "voice", "name", "entry", "code", "install"];
+
+// The step before this one, or null where Back doesn't go.
 export function back(step: FirstRunStep): FirstRunStep | null {
-  return step === "welcome" ? null : neighbour(step, -1);
+  return NO_BACK.includes(step) ? null : neighbour(step, -1);
 }
 
 // The step after this one, or null at the last.

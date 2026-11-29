@@ -12,7 +12,8 @@ const apiFor = (ctx: ToolContext): CardsApi => ({
   confirm: async (kind, cardId, hash, answer) => {
     const confirm = confirmers[kind];
     const reply = confirm ? await confirm(cardId, hash, answer) : null;
-    if (reply?.status === 200) toastSaved(ctx.lang, cardId);
+    // Only an entry has an Undo. A profile or a setting saved by words has nothing to bring back.
+    if (reply?.status === 200 && kind === "entry") toastSaved(ctx.lang, cardId);
     return reply;
   },
   undo: cards.undo,

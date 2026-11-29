@@ -7,6 +7,7 @@ import { cards } from "@/components/card-flow";
 import type { AgentCard } from "@/lib/agent/turns";
 import type { Lang } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
+import { confirmers } from "./confirmers";
 import { toastSaved } from "./saved-toast";
 
 // A card the agent made, in the transcript, with the tick and the cross. Saving by tap goes through the same confirm as
@@ -23,11 +24,12 @@ export function CardRow({ lang, card, state }: { lang: Lang; card: AgentCard; st
     busy.current = true;
     setPending(way);
     setFailed(null);
-    const reply = await (way === "save" ? cards.confirm(card.id, card.hash) : cards.cross(card.id));
+    const confirm = confirmers[card.kind] ?? cards.confirm;
+    const reply = await (way === "save" ? confirm(card.id, card.hash) : cards.cross(card.id));
     busy.current = false;
     setPending(null);
     if (reply?.status === 200) {
-      if (way === "save") toastSaved(lang, card.id);
+      if (way === "save" && card.kind === "entry") toastSaved(lang, card.id);
     } else setFailed(t(lang, reply?.status === 409 ? "cardAnswered" : way === "save" ? "notSaved" : "notSent"));
   };
 

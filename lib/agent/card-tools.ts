@@ -21,7 +21,7 @@ type Result = Promise<Record<string, unknown>>;
 type Line = "agentCardsSaved" | "agentCardsWhatWrong" | "agentCardsTick" | "agentCardsChanged";
 
 // Notes go to the agent and are never spoken, so they stay in English. Lines the worker hears come from the strings part.
-const FALLBACK_NOTE = "The app reads this card itself. Say nothing more this turn.";
+export const FALLBACK_NOTE = "The app reads this card itself. Say nothing more this turn.";
 const DROPPED_NOTE = "The worker said more. Call answer_card again with all their words since the card opened.";
 const CHANGE_NOTE = "The worker wants a change. Call prepare_entry again with the corrected fields.";
 const TOO_LATE_NOTE = "That card is saved and can't be undone any more. Use prepare_fix to correct it.";
