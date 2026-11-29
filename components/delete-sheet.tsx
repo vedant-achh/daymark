@@ -3,6 +3,7 @@
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { useRouter } from "next/navigation";
 import { type ReactElement, useState } from "react";
+import { clearOfflineCopies } from "@/components/offline-guard";
 import { TakeRecord } from "@/components/take-record";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { useSheet } from "@/lib/use-sheet";
@@ -11,14 +12,6 @@ export type DeleteWords = {
   open: string; title: string; what: string; takeFirst: string; making: string; wait: string; next: string; cancel: string;
   confirm: string; shared: string; failed: string;
 };
-
-// Clears what the service worker kept, when there is one, so a deleted account leaves nothing readable on the phone (S18).
-// A restore uses it too, since the phone's worker changes.
-export async function clearCaches(): Promise<void> {
-  const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
-  if (!registration || !("caches" in window)) return;
-  await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
-}
 
 // Delete the account in two steps (§6.10 rules out a hold gesture): what goes and the way to take the record first,
 // then a plain cancel next to a red confirm. The shared demo has no button, only the reason.
@@ -41,7 +34,8 @@ export function DeleteSheet({ shared, words }: { shared: boolean; words: DeleteW
       setBusy(false);
       return;
     }
-    await clearCaches().catch(() => undefined);
+    // A deleted account leaves nothing readable on the phone: its offline copies and saved agent chats go (S18).
+    await clearOfflineCopies();
     sheet.onOpenChange(false);
     setBusy(false);
     router.refresh();

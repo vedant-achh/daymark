@@ -2,8 +2,8 @@
 
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { type ReactElement, useId, useState } from "react";
-import { clearCaches } from "@/components/delete-sheet";
 import { CodeSheet } from "@/components/restore-code-sheet";
+import { clearOfflineCopies } from "@/components/offline-guard";
 import { asciiDigits } from "@/lib/engine/text";
 import type { Lang } from "@/lib/engine/types";
 import { type MessageKey, t } from "@/lib/i18n";
@@ -88,7 +88,7 @@ export function RestoreForm({ lang }: { lang: Lang }): ReactElement {
         setCode(null);
         // The root layout renders for the cookie's worker, and a client navigation keeps the old one, so the phone loads
         // Home in full. What the service worker kept for the old worker goes first (S18).
-        void Promise.all([clearCaches().catch(() => undefined), historySettled()]).then(() => window.location.replace("/"));
+        void Promise.all([clearOfflineCopies(), historySettled()]).then(() => window.location.replace("/"));
       }} />
     </>
   );
