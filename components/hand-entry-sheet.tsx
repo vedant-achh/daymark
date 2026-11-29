@@ -92,6 +92,8 @@ function fromPlatforms(items: ItemInput[]): Partial<Form> | null {
   const [first] = days;
   if (!first || days.length !== items.length || days.some((day) => day.date !== first.date)) return null;
   const keys = days.map((day) => ("id" in day.employer ? day.employer.id : NEW_EMPLOYER));
+  // The form has one chip and one name for a new platform, so a card with two can't be rebuilt without dropping a day.
+  if (keys.filter((key) => key === NEW_EMPLOYER).length > 1) return null;
   const fresh = days.flatMap((day) => ("newName" in day.employer ? [day.employer.newName] : []));
   return { kind: "platform_day", date: first.date, employers: keys, newName: fresh[0] ?? "",
     earned: Object.fromEntries(days.flatMap((day, i) => (day.earned === undefined ? [] : [[keys[i] ?? "", textOf(day.earned)] as const]))) };
@@ -103,8 +105,11 @@ function formOf(preset: HandEntryPreset, first: BaseBody["kind"]): Form {
     newName: "", date: null, range: preset.range ?? false, to: "", part: "full", hours: "", rate: null, amount: "", earned: {} };
   const fixed = preset.fixOf && carried(preset.fixOf.body);
   if (preset.fixOf && fixed) return { ...blank, ...fromBody(fixed), of: preset.fixOf.seq };
-  const several = preset.card && preset.card.draft.input.items.length > 1 ? fromPlatforms(preset.card.draft.input.items) : null;
-  if (several) return { ...blank, ...several };
+  // A card of several items that the form can't rebuild opens a blank form, not its first item alone, so no day is lost.
+  if (preset.card && preset.card.draft.input.items.length > 1) {
+    const several = fromPlatforms(preset.card.draft.input.items);
+    return several ? { ...blank, ...several } : blank;
+  }
   const { item } = preset;
   if (!item || item.kind === "removal") return blank;
   return { ...blank, ...fromItem(item.kind === "fix" ? item.item : item), of: item.kind === "fix" ? item.of : null };

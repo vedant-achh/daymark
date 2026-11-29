@@ -6,7 +6,7 @@ import type { Answer, AnswerWhy } from "../engine/answer.ts";
 import { daysBetween, todayIST } from "../engine/dates.ts";
 import { receiptCode, sha256Hex } from "../engine/hash.ts";
 import { carried, inEffect } from "../engine/projections.ts";
-import { readBack } from "../engine/readback.ts";
+import { readBack, wordsFor } from "../engine/readback.ts";
 import type { Verb } from "../engine/readback.ts";
 import { asciiDigits, canonical, normalize } from "../engine/text.ts";
 import type { BaseBody, Employer, Entry, EntryBody, Lang, RecordView, Source } from "../engine/types.ts";
@@ -15,7 +15,8 @@ import type { Draft, Problem } from "../engine/validate.ts";
 import { packs } from "../packs.ts";
 import { cardOf, entryCanonical, FIRST_PREV_HASH, getWorker, listEmployers, readRecord, uuidShape } from "./read.ts";
 
-// lang is the language text and say are written in, which the voice that reads them aloud follows.
+// lang is the language text and say are written in: hi, en or ta, whatever the worker's own language is. The voice that
+// reads them aloud follows it.
 export type Card = { id: string; status: "open" | "saved" | "crossed" | "undone"; text: string; say: string; lang: Lang;
   hash: string; verb: Verb; numbers: number[]; draft: Draft; source: Source; createdAt: string; decidedAt: string | null };
 export type Saved = { seq: number; receipt: string; lateByDays: number };
@@ -127,7 +128,7 @@ export async function prepare(db: Db, workerId: string, input: unknown, opts: Ma
   const { draft, text, say, verb, numbers, hash } = made;
   // The unique index on (worker, clientKey) settles a race: the loser reads the card the winner made.
   const [row] = await db.insert(cards).values({ workerId, status: "open", draft, text, say, hash, verb, numbers,
-    source: opts.source, conversationId: opts.conversationId, transcript: opts.transcript, lang: opts.lang,
+    source: opts.source, conversationId: opts.conversationId, transcript: opts.transcript, lang: wordsFor(opts.lang),
     clientKey: opts.clientKey, createdAt: opts.now }).onConflictDoNothing({ target: [cards.workerId, cards.clientKey] }).returning();
   const stored = row ?? (opts.clientKey === undefined ? undefined : await cardByKey(db, workerId, opts.clientKey));
   if (!stored) throw new Error("prepare: the card insert returned no row");
@@ -272,7 +273,7 @@ export async function reopen(db: Db, workerId: string, cardId: string, opts: { n
     if (made.hash === card.hash) return { ok: true, card: cardOf(card) };
     // Cards aren't the record, so the card is rewritten in place. Its lang goes with its text, so confirm reads it the same way.
     const { draft, text, say, numbers, hash } = made;
-    const [row] = await tx.update(cards).set({ draft, text, say, numbers, hash, lang: opts.lang }).where(eq(cards.id, card.id)).returning();
+    const [row] = await tx.update(cards).set({ draft, text, say, numbers, hash, lang: wordsFor(opts.lang) }).where(eq(cards.id, card.id)).returning();
     if (!row) throw new Error(`reopen: the update of card ${card.id} returned no row`);
     return { ok: true, card: cardOf(row) };
   });
