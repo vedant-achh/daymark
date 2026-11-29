@@ -5,6 +5,7 @@ import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactElement, type ReactNode, useId, useState, useSyncExternalStore } from "react";
+import { FieldSelect } from "@/components/field-select";
 import { SlowWait, useAbort } from "@/components/slow-wait";
 import { Switch } from "@/components/ui/switch";
 import { hasPin, removePin, setPin as setLockPin, subscribeLock } from "@/lib/app-lock";
@@ -291,9 +292,8 @@ export function SettingsForm(props: Props): ReactElement {
       <section className="dm-stack" aria-labelledby={`${ids}-place`}>
         <h2 className="title" id={`${ids}-place`}>{words.place}</h2>
         <Field label={words.state}>
-          <select className="dm-input" name="state" value={state} onChange={(e) => setState(e.target.value)}>
-            {states.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-          </select>
+          <FieldSelect name="state" value={state} onValueChange={setState}
+            options={states.map((s) => ({ value: s.code, label: s.name }))} />
         </Field>
         <Field label={words.city}>
           <input className="dm-input" name="city" value={city} maxLength={60} autoComplete="address-level2"

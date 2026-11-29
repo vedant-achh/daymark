@@ -1,235 +1,222 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
-import { cn } from "cn"
+// GodUI's Drawer (vaul), kept behind the API the sheets were written against: `finalFocus` on the content,
+// `onOpenChange(open, { trigger })` and `onOpenChangeComplete` on the root, and a drawer opened inside an open one
+// stacks over it.
+// - vaul only calls onOpenChange and onAnimationEnd for changes it makes itself (a drag, Escape, a tap on the scrim),
+//   not when the `open` prop changes, and the sheets are all controlled. So the complete callback is timed here, and
+//   the sheet under another is dropped back by this file's own context, not by vaul's NestedRoot.
+// - A sheet is nested when it mounts under one that is open. One that mounts under a closed one shows on its own.
+
+import * as React from "react";
+import { Drawer as DrawerPrimitive } from "vaul";
+import { cn } from "@/lib/utils";
 
 type DrawerContextProps = {
-  hasSnapPoints: boolean
-  modal: DrawerPrimitive.Root.Props["modal"]
-  showSwipeHandle: boolean
-  swipeDirection: NonNullable<DrawerPrimitive.Root.Props["swipeDirection"]>
-  open: boolean | undefined
-  // Nested in a drawer that is closed, so it shows on its own.
-  alone: boolean
-}
+  open: boolean;
+  // Another sheet is open over this one.
+  covered: boolean;
+  // This one is nested in a sheet that is open, so the scrim under it already dims the page.
+  behind: boolean;
+  cover: (by: 1 | -1) => void;
+  // The control that was last pressed to open this sheet.
+  remember: (trigger: Element) => void;
+};
 
-const DrawerContext = React.createContext<DrawerContextProps | null>(null)
+const DrawerContext = React.createContext<DrawerContextProps | null>(null);
 
-function useDrawer() {
-  const context = React.useContext(DrawerContext)
+// vaul's own close animation is half a second.
+const CLOSE_MS = 500;
 
-  if (!context) {
-    throw new Error("useDrawer must be used within a Drawer.")
-  }
+// The sheets open from the bottom and have no snap points, so only these of vaul's props are passed.
+type DrawerProps = {
+  open?: boolean;
+  onOpenChange?: (open: boolean, details?: { trigger: Element | undefined }) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  modal?: boolean;
+  dismissible?: boolean;
+  children?: React.ReactNode;
+};
 
-  return context
-}
+function Drawer({ open, onOpenChange, onOpenChangeComplete, ...props }: DrawerProps) {
+  const parent = React.useContext(DrawerContext);
+  const [nested] = React.useState(() => parent?.open === true);
+  const trigger = React.useRef<Element | null>(null);
+  const [covers, setCovers] = React.useState(0);
+  const cover = React.useCallback((by: 1 | -1) => setCovers((n) => n + by), []);
+  const remember = React.useCallback((element: Element) => {
+    trigger.current = element;
+  }, []);
+  const shown = open === true;
+  const behind = nested && parent?.open === true;
 
-function Drawer({
-  modal = true,
-  showSwipeHandle = false,
-  snapPoints,
-  swipeDirection = "down",
-  ...props
-}: DrawerPrimitive.Root.Props & {
-  showSwipeHandle?: boolean
-}) {
-  const hasSnapPoints = snapPoints != null && snapPoints.length > 0
-  // Base UI gives a nested drawer no backdrop of its own, since the drawer under it has one. One nested in a closed
-  // drawer still needs it.
-  const parent = React.useContext(DrawerContext)
-  const alone = parent !== null && parent.open !== true
-  const { open } = props
-  const contextValue = React.useMemo(
-    () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection, open, alone }),
-    [hasSnapPoints, modal, showSwipeHandle, swipeDirection, open, alone]
-  )
+  const complete = React.useEffectEvent((now: boolean) => onOpenChangeComplete?.(now));
+  const last = React.useRef(shown);
+  React.useEffect(() => {
+    if (last.current === shown) return;
+    last.current = shown;
+    const timer = setTimeout(() => complete(shown), CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+
+  const parentCover = parent?.cover;
+  React.useEffect(() => {
+    if (!behind || !shown || !parentCover) return;
+    parentCover(1);
+    return () => parentCover(-1);
+  }, [behind, shown, parentCover]);
+
+  const covered = covers > 0;
+  const value = React.useMemo(() => ({ open: shown, covered, behind, cover, remember }), [shown, covered, behind, cover, remember]);
 
   return (
-    <DrawerContext.Provider value={contextValue}>
+    <DrawerContext.Provider value={value}>
       <DrawerPrimitive.Root
         data-slot="drawer"
-        modal={modal}
-        snapPoints={snapPoints}
-        swipeDirection={swipeDirection}
+        autoFocus
+        nested={nested}
+        open={open}
+        onOpenChange={(next) => onOpenChange?.(next, { trigger: next ? (trigger.current ?? undefined) : undefined })}
         {...props}
       />
     </DrawerContext.Provider>
-  )
+  );
 }
 
-function DrawerTrigger({ ...props }: DrawerPrimitive.Trigger.Props) {
-  return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />
-}
-
-function DrawerPortal({ ...props }: DrawerPrimitive.Portal.Props) {
-  return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />
-}
-
-function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
-  return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />
-}
-
-function DrawerOverlay({
-  className,
-  ...props
-}: DrawerPrimitive.Backdrop.Props) {
+function DrawerTrigger({ onClick, ...props }: React.ComponentProps<typeof DrawerPrimitive.Trigger>) {
+  const context = React.useContext(DrawerContext);
   return (
-    <DrawerPrimitive.Backdrop
+    <DrawerPrimitive.Trigger
+      data-slot="drawer-trigger"
+      onClick={(event) => {
+        // Safari doesn't focus a tapped button, so the opener is the element the tap landed on.
+        context?.remember(event.currentTarget);
+        onClick?.(event);
+      }}
+      {...props}
+    />
+  );
+}
+
+function DrawerPortal({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Portal>) {
+  return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
+}
+
+function DrawerClose({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Close>) {
+  return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />;
+}
+
+function DrawerOverlay({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Overlay>) {
+  return (
+    <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
-      className={cn(
-        "fixed inset-0 z-50 min-h-dvh bg-(--scrim) opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] transition-opacity duration-320 ease-drawer select-none data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*240ms)] data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute",
-        className
-      )}
+      className={cn("fixed inset-0 z-50", className)}
       {...props}
     />
-  )
+  );
 }
 
-function DrawerSwipeHandle({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="drawer-swipe-handle"
-      aria-hidden="true"
-      className={cn(
-        "relative z-10 flex shrink-0 cursor-grab transition-opacity duration-200 group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-[swipe-axis=x]/drawer-popup:h-full group-data-[swipe-axis=x]/drawer-popup:w-3 group-data-[swipe-axis=x]/drawer-popup:items-center group-data-[swipe-axis=y]/drawer-popup:h-3 group-data-[swipe-axis=y]/drawer-popup:w-full group-data-[swipe-axis=y]/drawer-popup:justify-center group-data-[swipe-direction=down]/drawer-popup:items-end group-data-[swipe-direction=left]/drawer-popup:order-last group-data-[swipe-direction=left]/drawer-popup:justify-start group-data-[swipe-direction=right]/drawer-popup:justify-end group-data-[swipe-direction=up]/drawer-popup:order-last group-data-[swipe-direction=up]/drawer-popup:items-start after:block after:shrink-0 after:rounded-full after:bg-ink-3 group-data-[swipe-axis=x]/drawer-popup:after:h-24 group-data-[swipe-axis=x]/drawer-popup:after:w-1 group-data-[swipe-axis=y]/drawer-popup:after:h-1 group-data-[swipe-axis=y]/drawer-popup:after:w-24 active:cursor-grabbing",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+// What Base UI called finalFocus: the element to focus when the sheet closes, true for the browser's own choice, false
+// for none.
+type FinalFocus = () => HTMLElement | boolean | null;
 
 function DrawerContent({
   className,
   children,
+  finalFocus,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
-}: DrawerPrimitive.Popup.Props) {
-  const { hasSnapPoints, modal, showSwipeHandle, swipeDirection, alone } = useDrawer()
-  const swipeAxis =
-    swipeDirection === "down" || swipeDirection === "up" ? "y" : "x"
+}: React.ComponentProps<typeof DrawerPrimitive.Content> & { finalFocus?: FinalFocus }) {
+  const context = React.useContext(DrawerContext);
+  const covered = context?.covered === true;
 
   return (
-    <DrawerPortal data-slot="drawer-portal">
-      {modal === true && (
-        <DrawerOverlay forceRender={alone} data-snap-points={hasSnapPoints ? "" : undefined} />
-      )}
-      <DrawerPrimitive.Viewport
-        data-slot="drawer-viewport"
-        data-modal={modal}
-        className="pointer-events-none fixed inset-0 z-50 select-none data-[modal=true]:pointer-events-auto"
+    <DrawerPortal>
+      {/* A sheet over another has no scrim of its own, since the one under it is still there. It keeps an invisible one,
+          which is what holds the page still and takes the tap that closes it. */}
+      <DrawerOverlay className={context?.behind ? undefined : "bg-(--scrim)"} />
+      <DrawerPrimitive.Content
+        data-slot="drawer-popup"
+        data-nested-drawer-open={covered ? "" : undefined}
+        // Lenis (the About page's smooth scroll) checks every node on a wheel or touch's path, so this one attribute
+        // lets each sheet's scrolling body scroll natively.
+        data-lenis-prevent=""
+        aria-describedby={undefined}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(100dvh-6rem)] w-full max-w-120 flex-col rounded-t-lg bg-surface text-ink shadow-sheet outline-none",
+          // Reduced motion: a crossfade in place of the slide.
+          "motion-reduce:transform-none! motion-reduce:data-[state=closed]:animate-godui-fade-out! motion-reduce:data-[state=open]:animate-godui-fade-in!",
+          className
+        )}
+        onOpenAutoFocus={(event) => {
+          onOpenAutoFocus?.(event);
+          // A touch opens the sheet with focus on the sheet itself, so no keyboard comes up under the first field.
+          if (event.defaultPrevented || !window.matchMedia("(pointer: coarse)").matches) return;
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (event.defaultPrevented || finalFocus === undefined) return;
+          const target = finalFocus();
+          if (target instanceof HTMLElement) {
+            event.preventDefault();
+            target.focus();
+            if (document.activeElement === target) return;
+          } else if (target !== true) {
+            event.preventDefault();
+            return;
+          }
+          // Nothing to go back to: a sheet closing over another leaves focus in the one under it, not on the page.
+          const under = [...document.querySelectorAll<HTMLElement>('[data-slot="drawer-popup"]')].filter((popup) => popup !== event.target).at(-1);
+          if (under) {
+            event.preventDefault();
+            under.focus({ preventScroll: true });
+          }
+        }}
+        {...props}
       >
-        <DrawerPrimitive.Popup
-          data-slot="drawer-popup"
-          data-swipe-axis={swipeAxis}
-          data-snap-points={hasSnapPoints ? "" : undefined}
-          // Lenis (the About page's smooth scroll) checks every node on a wheel or touch's path, so this one attribute
-          // lets each sheet's scrolling body scroll natively.
-          data-lenis-prevent=""
+        <div
+          data-slot="drawer-content"
           className={cn(
-            // Base.
-            "group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex h-(--drawer-content-height) max-h-(--drawer-content-max-height,none) min-h-0 w-(--drawer-content-width,auto) transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))] flex-col bg-surface text-ink transition-[transform,height,opacity,filter] duration-320 ease-drawer will-change-transform outline-none select-none [interpolate-size:allow-keywords] data-[swipe-direction=down]:rounded-t-lg data-[swipe-direction=down]:shadow-sheet data-[swipe-direction=left]:rounded-e-xl data-[swipe-direction=left]:border-e data-[swipe-direction=right]:rounded-s-xl data-[swipe-direction=right]:border-s data-[swipe-direction=up]:rounded-b-xl data-[swipe-direction=up]:border-b",
-            // Nested.
-            "data-nested-drawer-open:overflow-hidden data-nested-drawer-open:brightness-95",
-            // Bleed.
-            "after:pointer-events-none after:absolute after:bg-(--drawer-bleed-background,var(--color-surface)) data-[swipe-axis=x]:after:inset-y-0 data-[swipe-axis=x]:after:w-(--bleed) data-[swipe-axis=y]:after:inset-x-0 data-[swipe-axis=y]:after:h-(--bleed) data-[swipe-direction=down]:after:top-full data-[swipe-direction=left]:after:end-full data-[swipe-direction=right]:after:start-full data-[swipe-direction=up]:after:bottom-full",
-            // Sizing.
-            "[--drawer-content-height:var(--drawer-height,auto)] data-[swipe-axis=x]:[--drawer-content-width:75%] data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-6rem)] data-[swipe-axis=y]:data-snap-points:[--drawer-content-height:100dvh] data-[swipe-axis=x]:sm:[--drawer-content-width:24rem]",
-            // Stack.
-            "[--bleed:3rem] [--peek:1rem] [--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))] [--stack-peek-offset:max(0px,calc((var(--nested-drawers)-var(--stack-progress))*var(--peek)))] [--stack-progress:clamp(0,var(--drawer-swipe-progress),1)] [--stack-scale-base:max(0,calc(1-(var(--nested-drawers)*var(--stack-step))))] [--stack-scale:clamp(0,calc(var(--stack-scale-base)+(var(--stack-step)*var(--stack-progress))),1)] [--stack-shrink:calc(1-var(--stack-scale))] [--stack-step:0.05]",
-            // Transitions.
-            "data-ending-style:transform-(--closed-transform) data-ending-style:opacity-[0.9999] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*240ms)] data-nested-drawer-swiping:duration-0 data-ending-style:data-nested-drawer-swiping:duration-[calc(var(--drawer-swipe-strength)*240ms)] data-starting-style:transform-(--closed-transform) data-swiping:duration-0 data-ending-style:data-swiping:duration-[calc(var(--drawer-swipe-strength)*240ms)]",
-            // Reduced motion: a crossfade in place of the slide.
-            "motion-reduce:data-starting-style:transform-none motion-reduce:data-starting-style:opacity-0 motion-reduce:data-ending-style:transform-none motion-reduce:data-ending-style:opacity-0",
-            // Reduced motion: the sheet under a card keeps its place and brightness and takes the card's height at once,
-            // and only the crossfade is left, short.
-            "motion-reduce:[--stack-step:0] motion-reduce:[--peek:0px] motion-reduce:transition-opacity motion-reduce:duration-150 motion-reduce:data-nested-drawer-open:brightness-100",
-            // Axis: y. One centred column, as wide as the app's.
-            "data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=y]:mx-auto data-[swipe-axis=y]:max-w-120 data-[swipe-axis=y]:data-nested-drawer-open:h-(--stack-height)",
-            // Axis: x.
-            "data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:flex-row",
-            // Direction: down.
-            "data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:origin-bottom data-[swipe-direction=down]:[--closed-transform:translate3d(0,calc(100%+var(--drawer-inset,0px)+2px),0)] data-[swipe-direction=down]:[--translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)-var(--stack-peek-offset)-(var(--stack-shrink)*var(--stack-height)))]",
-            // Direction: up.
-            "data-[swipe-direction=up]:top-0 data-[swipe-direction=up]:origin-top data-[swipe-direction=up]:[--closed-transform:translate3d(0,calc(-100%-var(--drawer-inset,0px)-2px),0)] data-[swipe-direction=up]:[--translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)+var(--stack-peek-offset)+(var(--stack-shrink)*var(--stack-height)))]",
-            // Direction: left.
-            "data-[swipe-direction=left]:start-0 data-[swipe-direction=left]:origin-start data-[swipe-direction=left]:[--closed-transform:translate3d(calc(-100%-var(--drawer-inset,0px)-2px),0,0)] data-[swipe-direction=left]:[--translate-x:calc(var(--drawer-swipe-movement-x)+var(--stack-peek-offset)+(var(--stack-shrink)*100%))]",
-            // Direction: right.
-            "data-[swipe-direction=right]:end-0 data-[swipe-direction=right]:origin-end data-[swipe-direction=right]:[--closed-transform:translate3d(calc(100%+var(--drawer-inset,0px)+2px),0,0)] data-[swipe-direction=right]:[--translate-x:calc(var(--drawer-swipe-movement-x)-var(--stack-peek-offset)-(var(--stack-shrink)*100%))]",
-            className
+            "flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-300 select-text",
+            covered && "opacity-0"
           )}
-          {...props}
         >
-          {showSwipeHandle && <DrawerSwipeHandle />}
-          <DrawerPrimitive.Content
-            data-slot="drawer-content"
-            className={cn(
-              "flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none"
-            )}
-          >
-            {children}
-          </DrawerPrimitive.Content>
-        </DrawerPrimitive.Popup>
-      </DrawerPrimitive.Viewport>
+          {children}
+        </div>
+      </DrawerPrimitive.Content>
     </DrawerPortal>
-  )
+  );
 }
 
 function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="drawer-header"
-      className={cn(
-        "flex shrink-0 flex-col gap-0.5 p-4 pb-0 group-data-[swipe-axis=y]/drawer-popup:text-center md:gap-0.5 md:text-start",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <div data-slot="drawer-header" className={cn("flex shrink-0 flex-col gap-0.5 p-4 pb-0", className)} {...props} />;
 }
 
 function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="drawer-footer"
-      className={cn("mt-auto flex shrink-0 flex-col gap-2 p-4 pt-0", className)}
-      {...props}
-    />
-  )
+  return <div data-slot="drawer-footer" className={cn("mt-auto flex shrink-0 flex-col gap-2 p-4 pt-0", className)} {...props} />;
 }
 
-function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
-  return (
-    <DrawerPrimitive.Title
-      data-slot="drawer-title"
-      className={cn("text-ink", className)}
-      {...props}
-    />
-  )
+function DrawerTitle({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title>) {
+  return <DrawerPrimitive.Title data-slot="drawer-title" className={cn("text-ink", className)} {...props} />;
 }
 
-function DrawerDescription({
-  className,
-  ...props
-}: DrawerPrimitive.Description.Props) {
+function DrawerDescription({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Description>) {
   return (
     <DrawerPrimitive.Description
       data-slot="drawer-description"
       className={cn("body text-balance text-ink-2", className)}
       {...props}
     />
-  )
+  );
 }
 
 export {
   Drawer,
   DrawerPortal,
   DrawerOverlay,
-  DrawerSwipeHandle,
   DrawerTrigger,
   DrawerClose,
   DrawerContent,
@@ -237,4 +224,4 @@ export {
   DrawerFooter,
   DrawerTitle,
   DrawerDescription,
-}
+};

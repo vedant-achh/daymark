@@ -1,5 +1,6 @@
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { type FormEvent, type ReactElement, useId, useState } from "react";
+import { FieldSelect } from "@/components/field-select";
 import type { LangCode } from "@/lib/engine/languages";
 import type { FirstRunField } from "@/lib/first-run";
 import { type MessageKey, t } from "@/lib/i18n";
@@ -85,10 +86,8 @@ export function Profile({ lang, step, states, onSaved }: {
       {step === "place" && (
         <label className="dm-field" htmlFor={`${id}-state`}>
           <span className="label">{t(lang, "setState")}</span>
-          <select id={`${id}-state`} className="dm-input" name="state" value={state} onChange={(event) => setState(event.target.value)}>
-            <option value="" disabled />
-            {states.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-          </select>
+          <FieldSelect id={`${id}-state`} name="state" value={state} onValueChange={setState}
+            options={states.map((s) => ({ value: s.code, label: s.name }))} />
         </label>
       )}
       <label className="dm-field" htmlFor={`${id}-text`}>

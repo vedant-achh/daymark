@@ -5,6 +5,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Monogram } from "@/components/employer-chip";
+import { FieldSelect } from "@/components/field-select";
 import { EntrySheet, type EntryView } from "@/components/entry-sheet";
 import { LedgerRow, removedLine } from "@/components/ledger-row";
 import { getDb } from "@/lib/db/client";
@@ -178,12 +179,10 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
                 {filter.kind && <input type="hidden" name="kind" value={filter.kind} />}
                 <label className="dm-field">
                   <span className="label">{t(lang, "month")}</span>
-                  <select name="month" defaultValue={filter.month ?? ""} className="dm-input">
-                    <option value="">{t(lang, "allMonths")}</option>
-                    {months.map((month) => (
-                      <option key={month} value={month}>{monthName.format(Date.parse(`${month}-01T00:00:00Z`))}</option>
-                    ))}
-                  </select>
+                  <FieldSelect name="month" defaultValue={filter.month ?? ""} options={[
+                    { value: "", label: t(lang, "allMonths") },
+                    ...months.map((month) => ({ value: month, label: monthName.format(Date.parse(`${month}-01T00:00:00Z`)) })),
+                  ]} />
                 </label>
                 <label className="dm-field">
                   <span className="label">{t(lang, "search")}</span>
