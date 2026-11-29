@@ -10,6 +10,7 @@ import { Breakdown } from "@/components/breakdown";
 import { EmployerSheet, HandEntryButton } from "@/components/employer-sheet";
 import { Money } from "@/components/figures";
 import { HisaabButton } from "@/components/hisaab-button";
+import { CoworkersPanel } from "@/components/coworkers-panel";
 import { BackButton } from "@/components/navigation";
 import { SettlementCheck } from "@/components/settlement-check";
 import { settlementOf } from "@/lib/agent/say/settlement";
@@ -18,6 +19,7 @@ import { dateLabel } from "@/lib/engine/dates";
 import { rupees } from "@/lib/engine/money";
 import { balances, breakdownLines, daysOf } from "@/lib/engine/projections";
 import { t } from "@/lib/i18n";
+import { listCoworkers, MAX_COWORKERS } from "@/lib/record/coworkers";
 import { readRecord } from "@/lib/record/read";
 import { currentWorker } from "@/lib/session";
 
@@ -34,6 +36,8 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
   const balance = balances(record).byEmployer.find((b) => b.employerId === id);
   if (!employer || !balance) notFound();
   const platform = employer.kind === "platform";
+  // The board may phone someone who worked beside the worker, so a platform has none.
+  const coworkers = platform ? [] : await listCoworkers(db, worker.id, employer.id);
   const owed = balance.owedPaise;
   const { work: workLines, takenOff, owed: owedLine } = breakdownLines(balance, lang);
   const last = balance.lastPayment;
@@ -141,6 +145,7 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
             )}
           </dl>
         </section>
+        {!platform && <CoworkersPanel employerId={employer.id} rows={coworkers} lang={lang} canAdd={coworkers.length < MAX_COWORKERS} />}
         {settlement && check === "settlement" && (
           <SettlementCheck lang={lang} pack={pack} employer={{ id: employer.id, name: employer.name }}
             employers={record.employers.map((e) => ({ id: e.id, name: e.name }))} settlement={settlement} lastLine={lastLine} />

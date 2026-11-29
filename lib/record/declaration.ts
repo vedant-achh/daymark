@@ -3,6 +3,7 @@ import { declarationDocument, declarationReview, type Review, saidChecked } from
 import { todayIST } from "../engine/dates.ts";
 import type { Lang } from "../engine/types.ts";
 import { t } from "../i18n.ts";
+import { coworkersByEmployer } from "./coworkers.ts";
 import { saveDocument } from "./documents.ts";
 import { readPack } from "./pack-answers.ts";
 
@@ -13,9 +14,15 @@ export type DeclarationInput = { reviewHash: string; how: "tap" | "words"; said?
 // The review as the record stands now, and the warning to read to the worker (its `say`). Null when there's no review to
 // open: no pack, or the worker hasn't said no one will sign.
 export async function readDeclarationReview(db: Db, workerId: string, now: Date, lang: Lang): Promise<{ review: Review; say: string } | null> {
-  const seen = await readPack(db, workerId, now);
-  const review = seen && declarationReview(seen.view, seen.answers, todayIST(now), seen.pack.pack);
+  const { review } = await readReview(db, workerId, now);
   return review ? { review, say: t(lang, "declWarning") } : null;
+}
+
+// The pack and the review made from it, with each employer's co-workers read alongside.
+async function readReview(db: Db, workerId: string, now: Date) {
+  const [seen, coworkers] = await Promise.all([readPack(db, workerId, now), coworkersByEmployer(db, workerId)]);
+  const review = seen && declarationReview(seen.view, seen.answers, todayIST(now), seen.pack.pack, coworkers);
+  return { seen, review };
 }
 
 // Makes the Self Declaration once the worker has checked the review: a tap, or their own words with the button's words in
@@ -24,8 +31,7 @@ export async function readDeclarationReview(db: Db, workerId: string, now: Date,
 export async function makeDeclaration(db: Db, workerId: string, input: DeclarationInput, { now, lang }: { now: Date; lang: Lang }):
   Promise<{ ok: true; id: string } | { ok: false; reason: "changed"; review: Review }
     | { ok: false; reason: "not_open" | "not_checked" | "too_many_documents" }> {
-  const seen = await readPack(db, workerId, now);
-  const review = seen && declarationReview(seen.view, seen.answers, todayIST(now), seen.pack.pack);
+  const { seen, review } = await readReview(db, workerId, now);
   if (!seen || !review) return { ok: false, reason: "not_open" };
   if (review.reviewHash !== input.reviewHash) return { ok: false, reason: "changed", review };
   // A tap is a tap, and words come from the agent or the chat. A plain "yes" isn't the worker's own statement.

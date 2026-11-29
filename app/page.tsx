@@ -5,6 +5,7 @@ import { DayStrip } from "@/components/day-strip";
 import { DemoBanner } from "@/components/demo-banner";
 import { LedgerRow } from "@/components/ledger-row";
 import { OutboxBanner } from "@/components/outbox-sheet";
+import { WeeklyReminder } from "@/components/reminder-button";
 import { TopBar } from "@/components/top-bar";
 import { WaitingBanner } from "@/components/waiting-banner";
 import { getDb } from "@/lib/db/client";
@@ -79,6 +80,7 @@ export default async function Home(): Promise<ReactElement> {
             </ul>
           )}
         </section>
+        <WeeklyReminder lang={lang} />
       </main>
     </>
   );

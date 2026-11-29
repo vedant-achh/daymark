@@ -1,4 +1,6 @@
+import { version } from "../package.json";
 import type { DocBlock, DocModel, SourceTag } from "@/lib/engine/document";
+import { DocIntegrity } from "./doc-integrity";
 import { printText } from "@/lib/i18n/print";
 import type { Lang } from "@/lib/engine/types";
 
@@ -55,6 +57,7 @@ export function DocView({ model, lastReceipt }: { model: DocModel; lastReceipt: 
           {model.note && <p className="dm-doc-note">{model.note}</p>}
           {page.blocks.map((block, j) => <Block key={j} block={block} lang={page.lang} />)}
           {lastReceipt && <p className="dm-doc-receipt">{printText(page.lang, "printReceipt", { code: lastReceipt })}</p>}
+          {model.integrity && <DocIntegrity lang={page.lang} integrity={model.integrity} version={version} />}
           <p className="dm-doc-footer">{model.footer}</p>
         </article>
       ))}

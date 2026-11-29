@@ -1,6 +1,6 @@
 import { printText } from "../i18n/print.ts";
 import { todayIST } from "./dates.ts";
-import { type DocBlock, type DocDraft, receiptOf } from "./document.ts";
+import { type DocBlock, type DocDraft, integrityOf, receiptOf } from "./document.ts";
 import { receiptCode } from "./hash.ts";
 import { LOCALE } from "./languages.ts";
 import { rupees } from "./money.ts";
@@ -90,6 +90,6 @@ export function recordDocument(view: RecordView, now: Date, lang: Lang): DocDraf
     kind: "record", lang, title: p("printTitle"),
     coversFrom: began, coversTo: began === null ? null : today,
     lastReceipt: receiptOf(view),
-    model: { asOf: null, note: null, pages: [{ lang, heading: p("printTitle"), blocks }], footer: p("printFooter"), share },
+    model: { asOf: null, note: null, pages: [{ lang, heading: p("printTitle"), blocks }], footer: p("printFooter"), share, integrity: integrityOf(view) },
   };
 }

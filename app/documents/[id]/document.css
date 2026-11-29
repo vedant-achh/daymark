@@ -40,6 +40,10 @@ body:has(.dm-doc) .dm-screen { padding-block-end: max(var(--space-6), env(safe-a
 .dm-doc-sign p { border-block-end: 1px solid var(--ink-3); padding-block-start: var(--space-8); font-size: 14px; color: var(--ink-2); }
 .dm-doc-receipt { font-size: 15px; line-height: 1.47; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dm-doc-footer { font-size: 14px; line-height: 1.57; color: var(--ink-2); }
+.dm-doc-integrity { display: flex; flex-direction: column; gap: var(--space-1); font-size: 13px; line-height: 1.5; color: var(--ink-2);
+  overflow-wrap: anywhere; break-inside: avoid; }
+.dm-doc-integrity-title { font-size: 14px; font-weight: 600; }
+.dm-doc-integrity-hash { font-family: ui-monospace, monospace; }
 
 /* Save and Send, 8px apart, with the Save as PDF line under the first. */
 .dm-doc-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-4); max-inline-size: 210mm; }
