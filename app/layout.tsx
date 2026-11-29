@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { AgentSheet } from "@/components/agent/agent-sheet";
+import { DeletionBanner } from "@/components/deletion-banner";
 import { Dock } from "@/components/dock";
 import { MotionShell } from "@/components/motion-shell";
 import { OutboxSender } from "@/components/outbox-sender";
@@ -10,9 +11,10 @@ import { Toaster } from "@/components/ui/toast";
 import { getDb } from "@/lib/db/client";
 import { dirOf } from "@/lib/engine/languages";
 import { sha256Hex } from "@/lib/engine/hash";
-import { registeredStrings, screenLang } from "@/lib/i18n";
+import { registeredStrings, screenLang, t } from "@/lib/i18n";
 import "@/lib/i18n/all";
 import { PREFS_COOKIE, parsePrefs } from "@/lib/prefs";
+import { pendingDeletion } from "@/lib/record/privacy";
 import { listEmployers } from "@/lib/record/read";
 import { currentWorker } from "@/lib/session";
 import { fonts } from "./fonts";
@@ -35,7 +37,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await connection();
   const db = await getDb();
   const worker = await currentWorker(db);
-  const employers = await listEmployers(db, worker.id);
+  const [employers, pending] = await Promise.all([listEmployers(db, worker.id), pendingDeletion(db, worker.id)]);
+  // Whole days left, 7 on the first day. A read only: nothing here sweeps (S3).
+  const daysLeft = pending ? Math.max(1, Math.ceil((pending.deleteAfter.getTime() - new Date().getTime()) / 86_400_000)) : null;
   // Checked on every request, so setting the key and restarting is enough. The browser never sees the key itself.
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE.name)?.value);
   const hasKey = Boolean(process.env.ELEVENLABS_API_KEY);
@@ -46,7 +50,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <StringsProvider lang={worker.lang} table={registeredStrings(worker.lang)}>
           <OutboxSender mark={sha256Hex(worker.id).slice(0, 12)}>
             <MotionShell>
-              <div className="dm-screen">{children}</div>
+              <div className="dm-screen">
+                {daysLeft !== null && (
+                  <DeletionBanner words={{ left: t(worker.lang, "privBanner", { count: daysLeft }), stop: t(worker.lang, "privStop"),
+                    failed: t(worker.lang, "notSent") }} />
+                )}
+                {children}
+              </div>
               <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
               {hasKey && <AgentSheet worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} />}
             </MotionShell>

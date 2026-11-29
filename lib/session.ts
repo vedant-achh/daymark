@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import type { Db } from "./db/client.ts";
 import type { Worker } from "./engine/types.ts";
+import { pendingDeletion } from "./record/privacy.ts";
 import { getWorker, uuidShape } from "./record/read.ts";
 import { cookieSecret } from "./record/settings.ts";
 
@@ -32,7 +33,12 @@ async function signedWorker(db: Db, value: string): Promise<Worker | null> {
   const want = Buffer.from(await signature(db, id));
   const got = Buffer.from(sig);
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
-  return getWorker(db, id);
+  const worker = await getWorker(db, id);
+  if (!worker) return null;
+  // A worker whose 7 day wait has ended is gone as far as this request goes, though the sweep may not have run yet.
+  // It is a read, so a page past the date renders as gone without writing (S3).
+  const pending = await pendingDeletion(db, worker.id);
+  return pending && pending.deleteAfter.getTime() <= Date.now() ? null : worker;
 }
 
 // The worker the signed cookie names, or null for a missing, bad or unknown cookie. It never falls back to the demo

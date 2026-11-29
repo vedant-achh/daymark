@@ -1,6 +1,9 @@
+import { after } from "next/server";
+import { deleteConversations } from "@/lib/agent/eleven";
 import { getDb } from "@/lib/db/client";
 import { answerOf } from "@/lib/engine/answer";
 import { readJsonObject } from "@/lib/http";
+import { maybeSweep } from "@/lib/record/privacy";
 import { confirm } from "@/lib/record/record";
 import { currentWorker } from "@/lib/session";
 
@@ -16,5 +19,9 @@ export async function POST(request: Request) {
   const db = await getDb();
   const worker = await currentWorker(db);
   const { ok, ...rest } = await confirm(db, worker.id, { cardId, hash, answer }, { now });
+  // Accounts whose wait has ended go after the response, at most once a minute. Without a key there are no
+  // ElevenLabs conversations to reach, so the hook stays out.
+  after(() => maybeSweep(db, new Date(), process.env.ELEVENLABS_API_KEY ? { deleteConversations } : undefined)
+    .catch(() => console.error("maybeSweep: failed, reason sweep_failed")));
   return Response.json(rest, { status: ok ? 200 : 409 });
 }
