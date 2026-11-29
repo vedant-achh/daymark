@@ -25,12 +25,8 @@ function standing(lang: Lang, employer: Employer, balance: Balance): string {
 
 // The worker's employers, in Home's order, each with their other names, phone, site, what they owe and the last
 // payment, under the total all of them owe.
-// `?add=<name>` (the agent's prepare_employer sends it) opens the add sheet with the name filled; the sheet drops the param.
-// The name is trimmed and cut to 60 characters.
-export default async function Employers({ searchParams }: { searchParams: Promise<{ add?: string | string[] }> }): Promise<ReactElement> {
+export default async function Employers(): Promise<ReactElement> {
   await connection();
-  const { add } = await searchParams;
-  const addName = add === undefined ? undefined : [...(Array.isArray(add) ? add[0] ?? "" : add).trim()].slice(0, 60).join("");
   const db = await getDb();
   const worker = await currentWorker(db);
   const record = await readRecord(db, worker.id);
@@ -91,7 +87,7 @@ export default async function Employers({ searchParams }: { searchParams: Promis
           </>
         )}
         <div className="dm-self-start">
-          <EmployerSheet lang={lang} pack={pack} addName={addName} />
+          <EmployerSheet lang={lang} pack={pack} />
         </div>
       </main>
     </>

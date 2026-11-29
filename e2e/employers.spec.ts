@@ -226,3 +226,16 @@ test("/employers?add= with 100 characters fills the first 60, and an empty value
   await page.goto("/employers?add=");
   await expect(sheet.getByLabel("नाम", { exact: true })).toHaveValue("");
 });
+
+test("a second ?add= with the same name, by in-app navigation, opens the sheet again", async ({ page }) => {
+  await freshWorker(page, "ramesh");
+  await page.goto("/employers?add=" + encodeURIComponent("गुप्ता जी"));
+  const sheet = page.getByRole("dialog", { name: "ठेकेदार जोड़ें" });
+  const name = sheet.getByLabel("नाम", { exact: true });
+  await expect(name).toHaveValue("गुप्ता जी");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await page.evaluate((to) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(to),
+    "/employers?add=" + encodeURIComponent("गुप्ता जी"));
+  await expect(name).toHaveValue("गुप्ता जी");
+});

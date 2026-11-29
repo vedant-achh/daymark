@@ -3,6 +3,7 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
+import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
@@ -22,8 +23,10 @@ const fieldsOf = (employer?: Profile): Fields => ({
 
 // Adds an employer, or changes one: the name, other names, phone and site. Employers are profile data, not the record,
 // so सहेजें saves at once, with no card. Each opening starts from what is saved.
-// `addName` is the name a `?add=` link brought: the sheet opens with it filled, once, and the param leaves the URL.
-export function EmployerSheet({ lang, pack, employer, addName }: { lang: Lang; pack: PackId; employer?: Profile; addName?: string }) {
+// A `?add=<name>` link (the agent's prepare_employer sends one) opens the add sheet with the name filled, trimmed and cut
+// to 60 characters. The param is read from the URL, so each navigation to one opens the sheet once, even for a name
+// already used; it is dropped at once, so a reload doesn't open it again.
+export function EmployerSheet({ lang, pack, employer }: { lang: Lang; pack: PackId; employer?: Profile }) {
   const sheet = useSheet(employer ? "employer-edit" : "employer-add");
   const refresh = useRefresh();
   const id = useId();
@@ -34,19 +37,24 @@ export function EmployerSheet({ lang, pack, employer, addName }: { lang: Lang; p
   const noun = packs[pack].employerNoun[screenLang(lang)];
   const title = employer ? t(lang, "editEmployer") : t(lang, "addEmployer", { noun });
 
+  const add = useSearchParams().get("add");
   const { show } = sheet;
-  const opened = useRef<string>(undefined);
+  const handled = useRef(false);
   useEffect(() => {
-    if (addName === undefined || opened.current === addName) return;
-    opened.current = addName;
-    // Dropped in place, before the sheet pushes its own `?sheet=` entry, so a reload doesn't open it again.
+    if (add === null || employer) {
+      handled.current = false;
+      return;
+    }
+    // The URL can still show the param for a render after it is dropped, so one pass per appearance.
+    if (handled.current) return;
+    handled.current = true;
+    // Dropped in place, before the sheet pushes its own `?sheet=` entry.
     const url = new URL(window.location.href);
     url.searchParams.delete("add");
     window.history.replaceState(null, "", url);
-    setFields({ ...fieldsOf(), name: addName });
+    setFields({ ...fieldsOf(), name: [...add.trim()].slice(0, 60).join("") });
     show(null);
-  }, [addName, show]);
-
+  }, [add, employer, show]);
   const onOpenChange: Sheet["onOpenChange"] = (open, details) => {
     if (open) {
       setFields(fieldsOf(employer));
