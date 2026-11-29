@@ -10,7 +10,10 @@ export type Store = Pick<Storage, "getItem" | "setItem">;
 export type Kept = { clientKey: string; mark: string; input: CardInput; keptAt: string; problems?: Problem[] };
 
 export const STORAGE_KEY = "dm_outbox";
+// Each worker's own limit, since one phone can hold several workers' entries.
 export const MAX_KEPT = 50;
+// The stored value is { v, items }. A value in any other shape, such as an older one, reads as empty.
+const VERSION = 1;
 
 const isKept = (value: unknown): value is Kept => {
   if (typeof value !== "object" || value === null) return false;
@@ -23,8 +26,10 @@ const isKept = (value: unknown): value is Kept => {
 // Everything kept on this phone, whoever it belongs to. Unreadable storage reads as empty.
 function all(store: Store): Kept[] {
   try {
-    const parsed: unknown = JSON.parse(store.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(isKept) : [];
+    const raw = store.getItem(STORAGE_KEY);
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw) as { v?: unknown; items?: unknown } | null;
+    return parsed?.v === VERSION && Array.isArray(parsed.items) ? parsed.items.filter(isKept) : [];
   } catch {
     return [];
   }
@@ -32,7 +37,7 @@ function all(store: Store): Kept[] {
 
 function write(store: Store, items: Kept[]): boolean {
   try {
-    store.setItem(STORAGE_KEY, JSON.stringify(items));
+    store.setItem(STORAGE_KEY, JSON.stringify({ v: VERSION, items }));
     return true;
   } catch {
     return false;
@@ -45,10 +50,16 @@ export function keep(store: Store, mark: string, input: CardInput, now: Date, cl
   { ok: true; item: Kept } | { ok: false; reason: "full" | "no_storage" } {
   const items = all(store);
   const at = clientKey === undefined ? -1 : items.findIndex((i) => i.clientKey === clientKey && i.mark === mark);
-  if (at === -1 && items.length >= MAX_KEPT) return { ok: false, reason: "full" };
+  if (at === -1 && items.filter((i) => i.mark === mark).length >= MAX_KEPT) return { ok: false, reason: "full" };
   const item: Kept = { clientKey: clientKey ?? crypto.randomUUID(), mark, input, keptAt: now.toISOString() };
   const next = at === -1 ? [...items, item] : items.map((old, i) => (i === at ? item : old));
   return write(store, next) ? { ok: true, item } : { ok: false, reason: "no_storage" };
+}
+
+// Puts a removed item back exactly as it was, with its key, time and problems, unless its key is kept again already.
+export function restore(store: Store, item: Kept): void {
+  const items = all(store);
+  if (!items.some((i) => i.clientKey === item.clientKey)) write(store, [...items, item]);
 }
 
 // Only this worker's items, so a demo switch or a restore never sends one worker's entry as another's.

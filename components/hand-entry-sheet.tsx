@@ -16,7 +16,7 @@ import { problemLine, screenLang, t } from "@/lib/i18n";
 import { drop, keep } from "@/lib/outbox";
 import { packs } from "@/lib/packs";
 import type { Card } from "@/lib/record/record";
-import { outboxStore, useMark, useOnline } from "@/lib/use-outbox";
+import { announceKept, outboxStore, useMark, useOnline } from "@/lib/use-outbox";
 import { type Sheet, useRefresh } from "@/lib/use-sheet";
 import { CardFlow, type Closed, cards } from "./card-flow";
 import { Monogram } from "./employer-chip";
@@ -280,6 +280,11 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
     } else if (response?.status === 422) {
       // The record refused the card and says why: it changed since the preview, or 20 cards already wait.
       setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: response.data.problems ?? [] } }));
+    } else if (response === null) {
+      // The network went after the preview. Hand entry reads it as offline, so the entry can be kept on the phone, and
+      // the preview asks again at once to find out whether the network is back.
+      setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: [], failed: true, network: true } }));
+      setTries((n) => n + 1);
     } else {
       setNotMade(true);
     }
@@ -304,6 +309,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
     setPreviewed({ preview: null, usual: null });
     sheet.onOpenChange(false);
     toast.add({ title: t(lang, "keptOnPhone"), type: "saved" });
+    announceKept();
   };
 
   const cardClosed = (how: Closed, closed: Card) => {

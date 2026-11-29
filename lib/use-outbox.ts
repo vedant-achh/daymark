@@ -16,6 +16,16 @@ export const outboxStore: Store = {
   },
 };
 
+// Told after an entry is kept, so the sender tries at once when the browser thinks the network is up.
+const KEPT = "daymark:kept";
+export const announceKept = (): void => {
+  window.dispatchEvent(new Event(KEPT));
+};
+export const onKept = (run: () => void): (() => void) => {
+  window.addEventListener(KEPT, run);
+  return () => window.removeEventListener(KEPT, run);
+};
+
 // The worker's mark (the layout hashes the worker's id), which keeps one worker's items from another's.
 export const MarkContext = createContext<string | null>(null);
 export const useMark = (): string | null => useContext(MarkContext);
