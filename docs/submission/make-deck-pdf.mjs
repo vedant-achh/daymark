@@ -1,4 +1,4 @@
-// Renders docs/submission/deck.html to docs/submission/daymark-deck.pdf with the repo's Playwright Chromium.
+// Renders docs/submission/deck/deck.html to docs/submission/deck/daymark-deck.pdf with the repo's Playwright Chromium.
 // It fails if a web font didn't load, a slide overflows, or the page count differs from the slide count.
 // Usage: node docs/submission/make-deck-pdf.mjs [slideA] [slideB]
 // The optional slide numbers (1-based) are screenshotted into the system temp folder, to check the Devanagari shaping.
@@ -11,8 +11,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { chromium } = createRequire(join(repo, "package.json"))("@playwright/test");
 
-const html = join(repo, "docs/submission/deck.html");
-const pdf = join(repo, "docs/submission/daymark-deck.pdf");
+const html = join(repo, "docs/submission/deck/deck.html");
+const pdf = join(repo, "docs/submission/deck/daymark-deck.pdf");
 const shots = process.argv.slice(2).map(Number).filter(Boolean);
 
 const browser = await chromium.launch();
