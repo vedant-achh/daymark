@@ -1,3 +1,5 @@
+import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
+import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactElement } from "react";
 import { HelpList } from "@/components/help-list";
@@ -19,6 +21,10 @@ export default async function Help(): Promise<ReactElement> {
       </header>
       <main className="dm-home">
         <p className="body dm-2">{t(lang, "helpSay")}</p>
+        <Link href="/help/case" className="dm-btn dm-btn-secondary dm-btn-lg dm-btn-block dm-press">
+          <FileTextIcon className="dm-i" weight="bold" aria-hidden />
+          {t(lang, "caseMake")}
+        </Link>
         <HelpList rows={helpFor(state, null)} lang={lang} />
       </main>
     </>
