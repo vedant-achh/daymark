@@ -63,7 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 {children}
               </div>
               <Dock worker={{ lang: worker.lang, pack: worker.pack }} employers={employers} hasKey={hasKey} />
-              {hasKey && <AgentSheet worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} />}
+              {hasKey && <AgentSheet worker={{ name: worker.name, lang: worker.lang, demoSlug: worker.slug === "ramesh" || worker.slug === "selvi" ? worker.slug : null }} mark={mark} />}
             </MotionShell>
           </OutboxSender>
           <Toaster lang={worker.lang} />

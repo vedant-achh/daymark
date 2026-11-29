@@ -81,9 +81,26 @@ const post = (path: string, body: object) => fetch(path, { method: "POST", heade
 const PRE_LIVE: readonly Phase[] = ["starting", "disclosure", "mic", "mic_refused", "no_key", "limit", "offline"];
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+// Closing the agent's sheet is a history traversal (lib/use-sheet.ts), and a router.push sent in the same tick is undone by
+// it. So a screen opens only after the traversal has landed. Whichever of the popstate or the timer comes first runs `go`,
+// once. Shared by the agent and the answer cards' links, which both close the sheet before they open a screen.
+export function leaveSheet(sheet: Pick<ReturnType<typeof useSheet>, "open" | "onOpenChange">, go: () => void): void {
+  if (!sheet.open) return go();
+  let gone = false;
+  const once = () => {
+    if (gone) return;
+    gone = true;
+    window.removeEventListener("popstate", once);
+    setTimeout(go, 0);
+  };
+  window.addEventListener("popstate", once);
+  setTimeout(once, 1500); // no traversal came (the sheet was already closed): go anyway
+  sheet.onOpenChange(false);
+}
+
 // The whole conversation: tickets, mic, disclosure, the SDK's callbacks, the turns and the clocks. The sheet only draws
 // what this returns.
-export function useAgent(worker: Worker) {
+export function useAgent(worker: Worker, workerMark: string) {
   const sheet = useSheet("agent");
   const router = useRouter();
   const pathname = usePathname();
@@ -137,7 +154,8 @@ export function useAgent(worker: Worker) {
   const handoff = useRef("");
   const nextId = useRef(0);
   const [noisy, setNoisy] = useState(false);
-  const memory = `daymark:agent-chat:${worker.demoSlug ?? "me"}`;
+  // The chat is kept per worker, by the layout's mark, so a worker who takes over the browser never recalls another's chat.
+  const memory = `daymark:agent-chat:${workerMark}`;
 
   const dispatch = useCallback((event: TurnEvent) => {
     const next = step(turns.current ?? start(modeRef.current, READBACK_FALLBACK[modeRef.current]), event);
@@ -145,12 +163,10 @@ export function useAgent(worker: Worker) {
     setNoisy(noisyChip(next.slots.at(-1) ?? null, "voice") !== null);
   }, []);
   const phaseRef = useRef<Phase>("idle");
-  const openRef = useRef(false);
   const inputRef = useRef(input);
   const refreshRef = useRef(refresh);
   useEffect(() => {
     phaseRef.current = phaseState;
-    openRef.current = sheet.open;
     inputRef.current = input;
     refreshRef.current = refresh;
   });
@@ -164,27 +180,11 @@ export function useAgent(worker: Worker) {
       setMuted: (muted) => inputRef.current.setMuted(muted), onEnd: end });
   }, [dispatch]);
 
-  // Closing the URL-backed sheet is a history traversal (lib/use-sheet.ts), and a router.push sent in the same tick is
-  // undone by it. So a screen opens only after the traversal has landed.
-  const leaveSheet = useCallback((go: () => void) => {
-    if (!openRef.current) return go();
-    let gone = false;
-    const once = () => {
-      if (gone) return;
-      gone = true;
-      window.removeEventListener("popstate", once);
-      setTimeout(go, 0);
-    };
-    window.addEventListener("popstate", once);
-    setTimeout(once, 1500); // no traversal came (the sheet was already closed): go anyway
-    sheet.onOpenChange(false);
-  }, [sheet]);
-
   // A screen the agent opens waits while an answer card from the same turn is on show (lib/agent/hold.ts). The hold is made
-  // once and goes through the latest leaveSheet.
+  // once and goes through the latest sheet and router.
   const goRef = useRef<(path: string) => void>(() => {});
   useEffect(() => {
-    goRef.current = (path) => leaveSheet(() => router.push(path));
+    goRef.current = (path) => leaveSheet(sheet, () => router.push(path));
   });
   const holdRef = useRef<NavigationHold | null>(null);
   const hold = useCallback((): NavigationHold => (holdRef.current ??= navigationHold((path) => goRef.current(path))), []);
@@ -534,6 +534,7 @@ export function useAgent(worker: Worker) {
     try {
       res = await post("/api/agent/session", { mode: r.mode, ...(r.opts.procedures ? { procedures: r.opts.procedures } : {}) });
     } catch {
+      handoff.current = "";
       if (my === run.current) {
         if (navigator.onLine) finish("no_connect", my);
         else setPhaseState("offline");
@@ -554,12 +555,14 @@ export function useAgent(worker: Worker) {
       await post("/api/demo", { slug: worker.demoSlug }).catch(() => null);
       return getTicket(my, r, true);
     }
+    // The ticket failed, so the line carried over from the last session has no session to ride into.
+    handoff.current = "";
     if (res.status === 403 && reason.reason === "no_consent") {
       // Plan 03's consent step. Nothing connected, and hand entry carries on.
       run.current += 1;
       want.current = false;
       setPhaseState("idle");
-      leaveSheet(() => router.push("/privacy"));
+      leaveSheet(sheet, () => router.push("/privacy"));
     } else if (res.status === 429) {
       setLimit({ until: reason.until ?? null, mode: r.mode });
       setPhaseState("limit");
@@ -573,6 +576,8 @@ export function useAgent(worker: Worker) {
   const begin = (r: Request) => {
     run.current += 1;
     const my = run.current;
+    // The old run's finish() is skipped now that the run has moved on, so a screen it still holds opens here.
+    hold().turnEnded();
     try {
       controls.endSession();
     } catch {

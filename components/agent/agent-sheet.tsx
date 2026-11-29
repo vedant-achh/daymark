@@ -30,10 +30,10 @@ import { StreamText } from "./stream-text";
 import { type Chip, type Row, useAgent, type Worker } from "./use-agent";
 
 // The conversation the dock's Talk and Type open (spec 7.6). Mount it once, in the layout: openAgent(mode) starts it.
-export function AgentSheet({ worker }: { worker: Worker }) {
+export function AgentSheet({ worker, mark }: { worker: Worker; mark: string }) {
   return (
     <ConversationProvider>
-      <Sheet worker={worker} />
+      <Sheet worker={worker} mark={mark} />
     </ConversationProvider>
   );
 }
@@ -52,8 +52,8 @@ const ENDING_WORDS = {
 // "बात टूट गई" gets Reconnect, "Couldn't connect" gets Try again. The worker's own end and the agent's carry no notice.
 const QUIET_ENDINGS: readonly Ending[] = ["user", "agent"];
 
-function Sheet({ worker }: { worker: Worker }) {
-  const a = useAgent(worker);
+function Sheet({ worker, mark }: { worker: Worker; mark: string }) {
+  const a = useAgent(worker, mark);
   const { lang } = worker;
   const controls = useConversationControls();
   const read = useCallback(() => (a.speaking ? controls.getOutputVolume() : controls.getInputVolume()), [a.speaking, controls]);

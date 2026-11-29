@@ -4,10 +4,10 @@ import { balances } from "../../engine/projections.ts";
 import type { Lang, RecordView } from "../../engine/types.ts";
 import { screenLang, t } from "../../i18n.ts";
 
-// What get_balance tells the agent: a line to read out, with every amount in words, and the figures behind it.
-// `days` counts the days worked, a half day as one. `lastPayment` is the sentence about the last payment, or null.
-export type BalanceSay = { say: string; owedPaise: number; paidPaise: number; days: number; ratePaise: number | null;
-  lastPayment: string | null };
+// What get_balance tells the agent: a line to read out, with every amount in words, and the figures behind it. Amounts
+// the agent may restate are in rupees under a `_rupees` key. `days` counts the days worked, a half day as one.
+// `lastPayment` is the sentence about the last payment, or null.
+export type BalanceSay = { say: string; days: number; rate_rupees: number | null; lastPayment: string | null };
 
 // The balance of one employer, or of all of them when `employerId` is null. The caller has checked that the employer is
 // the worker's own. The rate is the engine's, from balances(), which is what the employer screen shows too.
@@ -24,20 +24,21 @@ export function balanceSay(view: RecordView, employerId: string | null, now: Dat
     ? t(lang, "agentLookLast", { when: whenPhrase(last.date, todayIST(now), screen, true), amount: spoken(last.amountPaise) })
     : null;
   const sum = (pick: (b: (typeof mine)[number]) => number) => mine.reduce((total, b) => total + pick(b), 0);
-  const figures = { paidPaise: sum((b) => b.paidPaise), days: sum((b) => b.fullDays + b.halfDays), lastPayment };
+  const figures = { days: sum((b) => b.fullDays + b.halfDays), lastPayment };
 
   if (employer?.kind === "platform") {
     const [b] = mine;
-    return { ...figures, say: t(lang, "agentLookPlatform", { name: employer.name, count: b?.platformDays ?? 0,
-      amount: spoken(b?.earnedPaise ?? 0) }), owedPaise: 0, days: b?.platformDays ?? 0, ratePaise: null, lastPayment: null };
+    return { say: t(lang, "agentLookPlatform", { name: employer.name, count: b?.platformDays ?? 0,
+      amount: spoken(b?.earnedPaise ?? 0) }), days: b?.platformDays ?? 0, rate_rupees: null, lastPayment: null };
   }
   const owedPaise = employer ? (mine[0]?.owedPaise ?? 0) : totalOwedPaise;
   const owedSay = employer
     ? t(lang, owedPaise > 0 ? "agentLookOwed" : owedPaise === 0 ? "agentLookSettled" : "agentLookMore",
       { name: employer.name, amount: spoken(Math.abs(owedPaise)) })
     : t(lang, owedPaise > 0 ? "agentLookAllOwed" : "agentLookAllSettled", { amount: spoken(owedPaise) });
-  return { ...figures, say: [owedSay, lastPayment].filter((s) => s !== null).join(" "), owedPaise,
-    ratePaise: employer ? (mine[0]?.ratePaise ?? null) : null };
+  const ratePaise = employer ? (mine[0]?.ratePaise ?? null) : null;
+  return { ...figures, say: [owedSay, lastPayment].filter((s) => s !== null).join(" "),
+    rate_rupees: ratePaise === null ? null : ratePaise / 100 };
 }
 
 const SETTLEMENT = "settlement";

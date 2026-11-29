@@ -30,12 +30,12 @@ export function parsedRight(calls: Array<{ name: string; params: unknown }>): bo
     if (!isPlainObject(call.params) || !Array.isArray(call.params.items)) return false;
     for (const item of call.params.items) {
       if (!isPlainObject(item) || item.employer_id !== "e1") return false;
-      if (item.kind === "advance" && item.amount === 500 && item.date === "2026-11-28") {
+      if (item.kind === "advance" && item.amount_rupees === 500 && item.date === "2026-11-28") {
         advances += 1;
         continue;
       }
       const part = blank(item.part) ? "full" : item.part;
-      if (item.kind !== "work" || item.rate !== 700 || typeof item.date !== "string"
+      if (item.kind !== "work" || item.rate_rupees !== 700 || typeof item.date !== "string"
         || (!blank(item.to) && typeof item.to !== "string") || (part !== "full" && part !== "half")) return false;
       const span = datesOf({ date: item.date, to: item.to });
       if (span.length === 0) return false;

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
+import { leaveSheet } from "@/components/agent/use-agent";
 import type { AnswerCard as Card, Receipt } from "@/lib/agent/answers";
 import { dirOf, languageOf } from "@/lib/engine/languages";
 import { parseRupees } from "@/lib/engine/money";
@@ -18,16 +19,7 @@ import { useSheet } from "@/lib/use-sheet";
 function useGo(): (path: string) => void {
   const sheet = useSheet("agent");
   const router = useRouter();
-  return (path) => {
-    if (!sheet.open) return router.push(path);
-    const once = () => {
-      window.removeEventListener("popstate", once);
-      setTimeout(() => router.push(path), 0);
-    };
-    window.addEventListener("popstate", once);
-    setTimeout(once, 1500); // no traversal came: go anyway
-    sheet.onOpenChange(false);
-  };
+  return (path) => leaveSheet(sheet, () => router.push(path));
 }
 
 function Go({ path, className, children }: { path: string; className: string; children: ReactNode }): ReactElement {
