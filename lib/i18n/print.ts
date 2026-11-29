@@ -1,3 +1,4 @@
+import type { Lang } from "../engine/types.ts";
 import type { Message } from "../i18n.ts";
 
 // The A4 page (plan 03 Task 1). The source tags, the receipt line and the footer go on every document.
@@ -7,7 +8,34 @@ export const hi = {
   printTagPortal: "पोर्टल पर भरें",
   printReceipt: "आखिरी रसीद: {code}",
   printNoEntries: "अभी कोई एंट्री नहीं",
-  printFooter: "यह आपका अपना रखा हुआ रिकॉर्ड है। इसे लेबर ऑफ़िस, हेल्पलाइन या बोर्ड को दिखा सकते हैं। इसे किसी सरकारी दफ़्तर ने न बनाया है, न जाँचा है।",
+  printFooter: "यह आपका अपना रखा हुआ रिकॉर्ड है। इसे लेबर ऑफ़िस, हेल्पलाइन या बोर्ड को दिखा सकते हैं। यह सरकारी दस्तावेज़ नहीं है।",
+  printTitle: "पूरा रिकॉर्ड",
+  printName: "नाम",
+  printBegan: "रिकॉर्ड शुरू हुआ",
+  printColDate: "तारीख",
+  printColWhat: "क्या",
+  printColEmployer: "किसके यहाँ",
+  printColAmount: "रकम",
+  printColReceipt: "रसीद",
+  printBalances: "हर जगह का हिसाब",
+  printColEarned: "कमाई",
+  printColSettled: "मिला या कटा",
+  printColOwed: "बाकी",
+  printOverpaid: "ज़्यादा मिले",
+  printFull: "पूरा दिन",
+  printHalf: "आधा दिन",
+  printPlatformDay: "काम का दिन",
+  printPayment: "पैसे मिले",
+  printAdvance: "एडवांस",
+  printDeduction: "कटौती",
+  printPerson: "{person} का {part}",
+  printShare: "पूरा रिकॉर्ड, {from} से {to}।",
+  printShareOwes: "{employer}: {amount} बाकी",
+  printShareNone: "पूरा रिकॉर्ड। अभी कोई एंट्री नहीं।",
+  printSave: "PDF सहेजें",
+  printSend: "भेजें",
+  printSaveHint: "Save as PDF चुनें, फिर Files से भेजें",
+  printCopied: "कॉपी हो गया, अब किसी को भी चिपकाकर भेजें",
 } satisfies Record<string, Message>;
 
 export const en: Record<keyof typeof hi, Message> = {
@@ -16,7 +44,34 @@ export const en: Record<keyof typeof hi, Message> = {
   printTagPortal: "Fill in on the portal",
   printReceipt: "Last receipt: {code}",
   printNoEntries: "No entries yet",
-  printFooter: "This is a record you kept yourself. You can show it to a labour office, a helpline or the board. No government office made it or checked it.",
+  printFooter: "This is a record you kept yourself. You can show it to a labour office, a helpline or the board. It is not a government document.",
+  printTitle: "Full record",
+  printName: "Name",
+  printBegan: "Record began",
+  printColDate: "Date",
+  printColWhat: "What",
+  printColEmployer: "Employer",
+  printColAmount: "Amount",
+  printColReceipt: "Receipt",
+  printBalances: "Balance with each employer",
+  printColEarned: "Earned",
+  printColSettled: "Received or deducted",
+  printColOwed: "Owed",
+  printOverpaid: "received extra",
+  printFull: "Full day",
+  printHalf: "Half day",
+  printPlatformDay: "Work day",
+  printPayment: "Received",
+  printAdvance: "Advance",
+  printDeduction: "Deduction",
+  printPerson: "{person}'s {part}",
+  printShare: "Full record, {from} to {to}.",
+  printShareOwes: "{employer}: {amount} owed",
+  printShareNone: "Full record. No entries yet.",
+  printSave: "Save PDF",
+  printSend: "Send",
+  printSaveHint: "Choose Save as PDF, then send it from Files",
+  printCopied: "Copied. Paste it to anyone to send it.",
 };
 
 export const ta: Record<keyof typeof hi, Message> = {
@@ -25,5 +80,41 @@ export const ta: Record<keyof typeof hi, Message> = {
   printTagPortal: "போர்ட்டலில் நிரப்புங்கள்",
   printReceipt: "கடைசி ரசீது: {code}",
   printNoEntries: "இன்னும் பதிவு எதுவும் இல்லை",
-  printFooter: "இது நீங்களே வைத்திருக்கும் பதிவேடு. இதைத் தொழிலாளர் அலுவலகம், உதவி எண் அல்லது வாரியத்திடம் காட்டலாம். இதை எந்த அரசு அலுவலகமும் உருவாக்கவோ சரிபார்க்கவோ இல்லை.",
+  printFooter: "இது நீங்களே வைத்திருக்கும் பதிவேடு. இதைத் தொழிலாளர் அலுவலகம், உதவி எண் அல்லது வாரியத்திடம் காட்டலாம். இது அரசு ஆவணம் அல்ல.",
+  printTitle: "முழுப் பதிவேடு",
+  printName: "பெயர்",
+  printBegan: "பதிவேடு தொடங்கிய நாள்",
+  printColDate: "தேதி",
+  printColWhat: "என்ன",
+  printColEmployer: "யாரிடம்",
+  printColAmount: "தொகை",
+  printColReceipt: "ரசீது",
+  printBalances: "ஒவ்வொருவரிடமும் கணக்கு",
+  printColEarned: "சம்பாத்தியம்",
+  printColSettled: "பெற்றது அல்லது பிடித்தது",
+  printColOwed: "நிலுவை",
+  printOverpaid: "கூடுதலாகப் பெற்றது",
+  printFull: "முழு நாள்",
+  printHalf: "அரை நாள்",
+  printPlatformDay: "வேலை நாள்",
+  printPayment: "பணம் பெற்றது",
+  printAdvance: "முன்பணம்",
+  printDeduction: "பிடித்தம்",
+  printPerson: "{person}: {part}",
+  printShare: "முழுப் பதிவேடு, {from} முதல் {to} வரை.",
+  printShareOwes: "{employer}: {amount} நிலுவை",
+  printShareNone: "முழுப் பதிவேடு. இன்னும் பதிவு எதுவும் இல்லை.",
+  printSave: "PDF சேமி",
+  printSend: "அனுப்பு",
+  printSaveHint: "Save as PDF தேர்ந்தெடுங்கள், பிறகு Files-இலிருந்து அனுப்புங்கள்",
+  printCopied: "நகலெடுக்கப்பட்டது, யாருக்கு வேண்டுமானாலும் ஒட்டி அனுப்புங்கள்",
 };
+
+// A document's own strings, in the language of the page it's written for. A page's language isn't always the screen's
+// (a Tamil worker's screens read in English for now), so this reads the file's table for that language directly.
+const tables = { hi, en, ta };
+export function printText(lang: Lang, key: keyof typeof hi, vars: Record<string, string> = {}): string {
+  const message = tables[lang][key];
+  const template = typeof message === "string" ? message : message.other;
+  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => vars[name] ?? placeholder);
+}
