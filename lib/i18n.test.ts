@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bannedIn } from "./engine/wording.ts";
 import { core, dayPart, type Message } from "./i18n.ts";
+import * as agent from "./i18n/agent.ts";
 import * as pack from "./i18n/board-pack.ts";
 import * as decl from "./i18n/declaration.ts";
 import * as docs from "./i18n/documents.ts";
@@ -12,7 +13,7 @@ import * as priv from "./i18n/privacy.ts";
 import * as sign from "./i18n/signers.ts";
 
 // Each feature file under its key prefix.
-const files = { print, pack, sign, decl, gig, docs, priv, gen };
+const files = { print, pack, sign, decl, gig, docs, priv, gen, agent };
 
 test("a co-worker's day names the person, as the read-back does; the worker's own day doesn't", () => {
   assert.equal(dayPart("hi", { part: "full", person: "राजू" }), "राजू का पूरा दिन");
@@ -73,3 +74,4 @@ test("no string uses a banned word", () => {
     }
   }
 });
+

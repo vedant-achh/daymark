@@ -1,5 +1,6 @@
 import type { Lang, Work } from "./engine/types.ts";
 import type { ProblemCode } from "./engine/validate.ts";
+import * as agent from "./i18n/agent.ts";
 import * as pack from "./i18n/board-pack.ts";
 import { ta as coreTa } from "./i18n/core-ta.ts";
 import * as decl from "./i18n/declaration.ts";
@@ -334,15 +335,15 @@ const en: Record<CoreKey, Message> = {
 
 // Every key: Phase 1's above, and each feature file's in lib/i18n, which starts with that file's prefix.
 export type MessageKey = CoreKey | keyof typeof print.hi | keyof typeof pack.hi | keyof typeof sign.hi
-  | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi;
+  | keyof typeof decl.hi | keyof typeof gig.hi | keyof typeof docs.hi | keyof typeof priv.hi | keyof typeof gen.hi | keyof typeof agent.hi;
 
 // Each screen language's whole table: Phase 1's strings, then every feature file's. Tamil has one only once
 // core-ta.ts holds Phase 1's strings in Tamil (plan 03 Task 5).
 const tables = {
-  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi },
-  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en },
+  hi: { ...hi, ...print.hi, ...pack.hi, ...sign.hi, ...decl.hi, ...gig.hi, ...docs.hi, ...priv.hi, ...gen.hi, ...agent.hi },
+  en: { ...en, ...print.en, ...pack.en, ...sign.en, ...decl.en, ...gig.en, ...docs.en, ...priv.en, ...gen.en, ...agent.en },
   ta: coreTa === null ? null
-    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta },
+    : { ...coreTa, ...print.ta, ...pack.ta, ...sign.ta, ...decl.ta, ...gig.ta, ...docs.ta, ...priv.ta, ...gen.ta, ...agent.ta },
 };
 
 // Phase 1's own tables, apart from the feature files', for the tests that check every table.
@@ -373,3 +374,4 @@ export function problemLine(lang: Lang, code: ProblemCode): string {
   const key: MessageKey = `problem_${code}`;
   return t(lang, key);
 }
+

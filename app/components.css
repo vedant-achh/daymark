@@ -203,3 +203,55 @@
     @starting-style { .dm-rise { transform: none; } }
   }
 }
+
+/* The AgentSheet (plan 02 Task 6). Only transform and opacity animate, and each animation has a reduced-motion version. */
+.dm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dm-agent { min-height: min(72dvh, 560px); }
+.dm-agent-head { display: flex; align-items: center; gap: var(--space-2); }
+.dm-agent-title { flex: 1; font-size: 18px; line-height: 26px; font-weight: 600; margin: 0; }
+.dm-agent-clock { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 14px; line-height: 21px; color: var(--ink-2); }
+.dm-agent-iconbtn { width: var(--target-min); height: var(--target-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-pill); background: var(--sunken); color: var(--ink); cursor: pointer; }
+.dm-agent-iconbtn[aria-pressed="true"] { background: var(--gap-soft); color: var(--gap); }
+.dm-agent-end { background: var(--gap-soft); color: var(--gap); }
+.dm-bars { display: flex; align-items: center; justify-content: center; gap: 6px; height: 56px; }
+.dm-bar { width: 6px; height: 56px; border-radius: 3px; background: var(--ink); transform: scaleY(var(--rest, 0.2)); transform-origin: center; }
+.dm-bars[data-state="still"] { --rest: 0.2; }
+.dm-bars[data-state="listening"] { --rest: 0.35; }
+.dm-bars[data-state="speaking"] { --rest: 0.6; background: none; }
+.dm-bars[data-state="speaking"] .dm-bar { background: var(--signal); }
+.dm-bars[data-state="off"] { --rest: 0.12; }
+.dm-bars[data-state="off"] .dm-bar { background: var(--hairline); }
+.dm-bars[data-state="thinking"] .dm-bar { animation: dm-sweep 1.4s var(--ease-in-out) infinite; animation-delay: calc(var(--i) * 70ms); }
+@keyframes dm-sweep { 0%, 100% { transform: scaleY(0.2); } 50% { transform: scaleY(0.6); } }
+.dm-agent-state { text-align: center; font-size: 16px; line-height: 24px; font-weight: 600; margin: 0; min-height: 24px; }
+.dm-agent-state[data-quiet] { color: var(--gap); }
+.dm-agent-log { flex: 1; min-height: 120px; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-3); }
+.dm-agent-row p { margin: 0; font-size: 16px; line-height: 24px; }
+.dm-agent-row[data-kind="user"] { align-self: flex-end; max-width: 85%; background: var(--sunken); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); }
+.dm-agent-row[data-interim] p { color: var(--ink-3); }
+.dm-agent-row[data-kind="card"], .dm-agent-row[data-kind="answer"] { background: var(--signal-soft); border-radius: var(--radius-s); padding: var(--space-3); }
+.dm-agent-who { display: block; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.dm-agent-cut { color: var(--ink-3); font-size: 13px; }
+.dm-agent-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dm-agent-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--sunken); font-size: 14px; line-height: 21px; color: var(--ink-2); }
+.dm-agent-chip[data-state="other"] { color: var(--ink-3); }
+.dm-agent-shimmer { animation: dm-pulse 1.2s var(--ease-in-out) infinite; }
+@keyframes dm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.dm-agent-writing { margin: 0; font-size: 14px; color: var(--ink-2); }
+.dm-agent-suggest { display: flex; flex-direction: column; gap: var(--space-2); }
+.dm-agent-controls { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.dm-agent-ended { display: flex; flex-direction: column; gap: var(--space-3); }
+.dm-agent-divider { margin: 0; text-align: center; font-size: 14px; line-height: 21px; color: var(--ink-2); border-block-start: 1px solid var(--hairline); padding-block-start: var(--space-3); }
+.dm-agent-composer { display: flex; gap: var(--space-2); }
+.dm-agent-input { flex: 1; min-width: 0; min-height: var(--target-min); font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--ink-3); border-radius: var(--radius-pill); padding: 0 var(--space-4); }
+.dm-agent-input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.dm-agent-send { padding: 0; width: var(--target-min); flex: none; }
+.dm-agent-steps { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); font-size: 16px; line-height: 24px; }
+.dm-agent-pill { position: fixed; inset-inline: var(--space-4); inset-block-end: calc(var(--dock-h) + env(safe-area-inset-bottom) + var(--space-2)); z-index: 12; max-width: 448px; margin-inline: auto; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow-sheet); border: 1px solid var(--hairline); }
+.dm-agent-pill-open { flex: 1; min-height: var(--target-min); display: flex; align-items: center; gap: var(--space-3); padding-inline: var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer; }
+.dm-agent-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--paid); animation: dm-pulse 1.4s var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .dm-bars[data-state="thinking"] .dm-bar { animation: none; transform: scaleY(0.3); }
+  .dm-agent-shimmer, .dm-agent-dot { animation: none; }
+}
+
