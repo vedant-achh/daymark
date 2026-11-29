@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 
 // Every sheet keeps its open state here, and history holds one entry per open sheet, `?sheet=<name>`, so Back closes
@@ -191,7 +191,11 @@ export function useSheet(name: string): Sheet {
 // The record changed: Home and the dock need a fresh server render.
 export function useRefresh(): () => void {
   const router = useRouter();
+  const onStart = usePathname() === "/start";
   return () => {
+    // The first run is its own screen and ends with a replace to Home, which renders fresh. A refresh here would be
+    // answered with /start's redirect Home (the record is no longer empty) and tear the run down before the restore code.
+    if (onStart) return;
     refresh = router.refresh;
     stale = true;
     if (!moving && !queued) router.refresh();

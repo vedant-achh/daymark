@@ -96,11 +96,15 @@ export function FirstRun({ lang, languages, notice, shown, states }: {
     say(target, false);
   };
 
+  // The run is over: Home, loaded whole. A soft replace keeps the layout from before the first entry (no employers for the
+  // dock, no name for the agent), and a refresh during the run would have been sent Home by /start and cut it short.
+  const goHome = () => window.location.replace("/");
+
   // The install offer, when there is one to make. A browser with nothing to offer goes straight Home.
   const offerInstall = () => {
     const offered = installWay(held.current);
     if (offered === "none") {
-      router.replace("/");
+      goHome();
       return;
     }
     setWay(offered);
@@ -212,7 +216,7 @@ export function FirstRun({ lang, languages, notice, shown, states }: {
       )}
       {step === "entry" && employer && <Entry lang={shown} pack={pack} employer={employer} onSaved={() => go("code")} />}
       {step === "code" && <Code lang={shown} onClosed={offerInstall} />}
-      {step === "install" && <Install lang={shown} way={way} held={held} onDone={() => router.replace("/")} />}
+      {step === "install" && <Install lang={shown} way={way} held={held} onDone={goHome} />}
     </div>
   );
 }
