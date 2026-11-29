@@ -13,7 +13,8 @@ export const ITEMS_PER_CALL: 1 | 8 = 8;
 export const FIRST_MESSAGE = "";
 // Whether the app reads each card back itself, rather than the agent.
 export const READBACK_FALLBACK: Record<Mode, boolean> = { voice: true, chat: true };
-export const VOICE_ID = "";
+// The spike's Hindi voice, proven on this account's plan.
+export const VOICE_ID = "4O1sYUnmtThcBoSBrri7";
 export const TTS_MODEL = "eleven_v4_turbo";
 // Characters the app reads aloud through ElevenLabs a day, across all workers. Past it the read-back uses the phone's voice.
 export const TTS_CHARS_PER_DAY = 20_000;
