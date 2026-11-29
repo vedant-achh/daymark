@@ -126,11 +126,11 @@
   .dm-chip-plain { padding-inline: var(--space-6); }
 
   /* DayStrip: one mark per day, grouped by week */
-  /* At 360px a card's four weeks (288px) and the board line's month (at most 325px) each fit on one row. On a narrower
-     screen the last week wraps rather than pushing the page sideways. */
+  /* A week is 74px (seven 8px marks, 3px apart). Weeks wrap onto the next row when the strip runs out of room, so a
+     month never pushes the page past 360px sideways. */
   .dm-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 10px var(--space-3); background: var(--sunken); border-radius: var(--radius-s); width: max-content; max-width: 100%; }
   .dm-week { display: flex; gap: 3px; }
-  .dm-day { width: 6px; height: 28px; border-radius: 3px; background: var(--hairline); }
+  .dm-day { width: 8px; height: 28px; border-radius: 4px; background: var(--ink-3); }
   .dm-day.w { background: var(--ink); }
   .dm-day.p { background: var(--paid); }
   .dm-day.t { background: transparent; box-shadow: inset 0 0 0 2px var(--signal); }

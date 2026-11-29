@@ -75,13 +75,14 @@ const hi = {
   addByHand: "हाथ से जोड़ें",
   close: "बंद करें",
   keyNotSet: "key not set", // in English everywhere, as the rules word it
-  noKey: "बात करने और टाइप करने के लिए ElevenLabs की key चाहिए, जो इस कॉपी में नहीं है। बाकी सब चलता है।",
+  trustLine: "Daymark इसे किसी को नहीं भेजता। किसे दिखाना है, यह आप तय करते हैं।",
+  noKey: "बात करने और टाइप करने के लिए ElevenLabs की key चाहिए, जो इस कॉपी में नहीं है। हाथ से जोड़ना और सारी स्क्रीन चलती हैं।",
   demo: "यह डेमो है",
   otherDemo: "दूसरा डेमो देखें",
   opening: "खुल रहा है…",
   demoFailed: "दूसरा डेमो नहीं खुला। फिर से दबाइए।",
   cardWaiting: { one: "एक कार्ड आपके ✓ का इंतज़ार कर रहा है", other: "{count} कार्ड आपके ✓ का इंतज़ार कर रहे हैं" },
-  boardLeft: "बोर्ड: {count} / {need} दिन, {left} बाकी",
+  boardLeft: "बोर्ड: {count} / {need} दिन, {left} दिन और",
   boardDone: "बोर्ड: {count} / {need} दिन, गिनती पूरी",
   boardZero: "हर लिखा हुआ दिन यहाँ गिना जाएगा।",
   platformDays: "प्लेटफ़ॉर्म दिन, इस साल: {count}",
@@ -237,7 +238,7 @@ const hi = {
   fyWindow: "इस वित्त वर्ष: {from} से {to}",
   platformNeed: "एक प्लेटफ़ॉर्म पर 90 दिन, या सब मिलाकर 120 दिन",
   total: "कुल",
-  nextYear: "यह गिनती अगले साल काम आएगी",
+  nextYear: "नियम पिछले वित्त वर्ष की गिनती देखता है",
   lastYear: "पिछले साल: {count} दिन",
 } satisfies Record<string, Message>;
 
@@ -287,6 +288,7 @@ const en: Record<CoreKey, Message> = {
   addByHand: "Add by hand",
   close: "Close",
   keyNotSet: "key not set",
+  trustLine: "Daymark doesn't send this to anyone. You decide who sees it.",
   noKey: "Talking and typing to Daymark need a key that isn't set in this copy. Everything else works.",
   demo: "This is a demo",
   otherDemo: "See the other demo",
@@ -444,7 +446,7 @@ const en: Record<CoreKey, Message> = {
   fyWindow: "This financial year: {from} to {to}",
   platformNeed: "90 days on one platform, or 120 across all of them",
   total: "Total",
-  nextYear: "This count is used next year",
+  nextYear: "The rule looks at last financial year's count",
   lastYear: { one: "Last year: {count} day", other: "Last year: {count} days" },
 };
 
