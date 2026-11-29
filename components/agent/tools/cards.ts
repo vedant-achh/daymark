@@ -11,8 +11,9 @@ const apiFor = (ctx: ToolContext): CardsApi => ({
   make: cards.make,
   confirm: async (kind, cardId, hash, answer) => {
     const confirm = confirmers[kind];
-    const reply = confirm ? await confirm(cardId, hash, answer) : null;
-    if (reply?.status === 200) toastSaved(ctx.lang, cardId);
+    const reply = confirm ? await confirm(cardId, hash, answer, { mode: ctx.mode, lang: ctx.lang }) : null;
+    // Only an entry has an Undo; the statement cards (form, declaration, consent, delete) don't.
+    if (reply?.status === 200 && kind === "entry") toastSaved(ctx.lang, cardId);
     return reply;
   },
   undo: cards.undo,
