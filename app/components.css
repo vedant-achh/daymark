@@ -295,8 +295,32 @@
 .dm-agent-pill { position: fixed; inset-inline: var(--space-4); inset-block-end: calc(var(--dock-h) + env(safe-area-inset-bottom) + var(--space-2)); z-index: 12; max-width: 448px; margin-inline: auto; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow-sheet); border: 1px solid var(--hairline); }
 .dm-agent-pill-open { flex: 1; min-height: var(--target-min); display: flex; align-items: center; gap: var(--space-3); padding-inline: var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer; }
 .dm-agent-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--paid); animation: dm-pulse 1.4s var(--ease-in-out) infinite; }
+/* The answer cards (plan 02 Task 9). A card fades and rises under its caption; the ring turns into place. */
+.dm-ans { display: flex; flex-direction: column; gap: var(--space-3); margin-block-start: var(--space-2); padding: var(--space-4); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-l); animation: dm-ans-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.dm-ans p, .dm-ans ul { margin: 0; }
+.dm-ans-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.dm-ans-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+.dm-ans-owed { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.dm-ans-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.dm-ans-receipts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dm-ans-code { display: inline-flex; align-items: center; min-height: var(--target-min); padding-inline: var(--space-3); border-radius: var(--radius-pill); background: var(--sunken); color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; text-decoration: none; }
+.dm-ans-how-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.dm-ans-sum { display: flex; align-items: center; justify-content: space-between; min-height: var(--target-min); font-weight: 600; cursor: pointer; list-style: none; }
+.dm-ans-sum::-webkit-details-marker { display: none; }
+.dm-ans-how[open] .dm-caret { transform: rotate(90deg); }
+.dm-ans-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dm-ans-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--target-min); color: var(--ink); text-decoration: none; }
+.dm-ans-count { display: flex; align-items: center; gap: var(--space-4); }
+.dm-ans-ring { width: 96px; height: 96px; flex: none; }
+.dm-ans-turn { width: 100%; height: 100%; animation: dm-ans-turn 480ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.dm-ans-turn svg { width: 100%; height: 100%; display: block; }
+.dm-ans-track, .dm-ans-arc { fill: none; stroke-width: 10; }
+.dm-ans-track { stroke: var(--sunken); }
+.dm-ans-arc { stroke: var(--signal); stroke-linecap: round; }
+@keyframes dm-ans-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes dm-ans-turn { from { transform: rotate(-120deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .dm-bars[data-state="thinking"] .dm-bar { animation: none; transform: scaleY(0.3); }
-  .dm-agent-shimmer, .dm-agent-dot { animation: none; }
+  .dm-agent-shimmer, .dm-agent-dot, .dm-ans, .dm-ans-turn { animation: none; }
 }
 
