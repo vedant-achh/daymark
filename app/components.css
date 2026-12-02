@@ -479,3 +479,9 @@
   .dm-foot .dm-preview { padding: var(--space-2) var(--space-3); gap: var(--space-1); }
   .dm-foot .readback { font-size: 1.0625rem; line-height: 1.45; }
 }
+
+/* A field scrolled into view (a tap, the keyboard's Next) lands above the pinned foot, not under it. */
+@layer components {
+  .dm-sheet-body:has(.dm-foot) { scroll-padding-block-end: 11rem; }
+  .dm-form-tight { padding-block-end: var(--space-4); }
+}
