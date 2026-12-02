@@ -85,11 +85,11 @@ test("Selvi, a platform day (Hindi, then English)", () => {
   assert.equal(back(day, selvi, "en").text, "Today, worked on Swiggy, earned ₹840. Shall I write it down?");
 });
 
-test("Tamil reads back in English until Phase 3", () => {
+test("Tamil reads back in Tamil, and says amounts as digits with the rupee word", () => {
   const card = back([{ kind: "platform_day", employer: { id: "p1" }, date: "2026-11-28", earned: 840 }], selvi, "ta");
-  assert.equal(card.text, "Today, worked on Swiggy, earned ₹840. Shall I write it down?");
-  assert.equal(card.say, "Today, worked on Swiggy, earned eight hundred forty rupees. Shall I write it down?");
-  assert.equal(sentence(ramesh.entries[0]!.body as BaseBody, inEnglish, now, "ta"), "On Saturday, 21 November, full day at Sharma ji's, ₹700");
+  assert.equal(card.text, "இன்று Swiggy-ல் வேலை, ₹840 வருமானம். எழுதட்டுமா?");
+  assert.equal(card.say, "இன்று Swiggy-ல் வேலை, 840 ரூபாய் வருமானம். எழுதட்டுமா?");
+  assert.match(sentence(ramesh.entries[0]!.body as BaseBody, inEnglish, now, "ta"), /^நவம்பர் 21, .+ Sharma ji-இடம் முழு நாள் வேலை, ₹700$/);
 });
 
 test("sentence of the saved 21 Nov entry", () => {

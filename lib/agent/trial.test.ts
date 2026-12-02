@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parsedRight, runCount, textBeforeTool, TRIAL_SAY } from "./trial.ts";
 
-const work = (date: string, more: object = {}) => ({ kind: "work", employer_id: "e1", date, rate: 700, ...more });
-const advance = { kind: "advance", employer_id: "e1", date: "2026-11-28", amount: 500 };
+const work = (date: string, more: object = {}) => ({ kind: "work", employer_id: "e1", date, rate_rupees: 700, ...more });
+const advance = { kind: "advance", employer_id: "e1", date: "2026-11-28", amount_rupees: 500 };
 const entry = (...items: object[]) => ({ name: "prepare_entry", params: { items } });
 const halfSaturday = work("2026-11-28", { part: "half" });
 
@@ -21,10 +21,10 @@ test("parsedRight refuses a full Saturday, an advance of 700 or another employer
   assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-28" }), advance)]), false);
   // The whole week full, and Saturday again as a half day.
   assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-28" }), halfSaturday, advance)]), false);
-  assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27" }), halfSaturday, { ...advance, amount: 700 })]), false);
+  assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27" }), halfSaturday, { ...advance, amount_rupees: 700 })]), false);
   assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27" }), { ...halfSaturday, employer_id: "e2" }, advance)]), false);
   assert.equal(parsedRight([entry(work("2026-11-23", { to: "2026-11-27" }),
-    { kind: "work", new_employer: "Sharma ji", date: "2026-11-28", part: "half", rate: 700 }, advance)]), false);
+    { kind: "work", new_employer: "Sharma ji", date: "2026-11-28", part: "half", rate_rupees: 700 }, advance)]), false);
 });
 
 test("parsedRight reads a blank or null to and part as absent, as the engine does", () => {

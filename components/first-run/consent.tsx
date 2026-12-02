@@ -22,7 +22,7 @@ export function Consent({ lang, plan, rowCount, active, on, phase, onToggle, onF
 }): ReactElement {
   const lines: { index: number; text: string }[][] = [];
   plan.words.forEach((word, index) => (lines[word.line] ??= []).push({ index, text: word.text }));
-  const problem = phase === "changed" ? t(lang, "privChanged") : phase === "busy" ? t(lang, "demoFull")
+  const problem = phase === "changed" ? t(lang, "privChanged") : phase === "busy" ? t(lang, "offDemoFull")
     : phase === "failed" ? t(lang, "notSent") : null;
   return (
     <div className="dm-stack">

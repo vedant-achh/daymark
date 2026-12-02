@@ -530,12 +530,17 @@ const MESSAGE_KEYS = (Object.keys(tables.hi) as MessageKey[]).filter((key) => !O
 const tableOf = (lang: LangCode): Batch | null =>
   lang === "hi" ? tables.hi : lang === "en" ? tables.en : lang === "ta" ? tables.ta : registered.get(lang) ?? null;
 
+// The keys a language still needs before it can show a whole screen; every key when it has no table at all.
+export function missingKeys(lang: LangCode): MessageKey[] {
+  const table = tableOf(lang);
+  return table === null ? [...MESSAGE_KEYS] : MESSAGE_KEYS.filter((key) => table[key] === undefined);
+}
+
 // True when a language has a string for every key, and so can show a whole screen without English in it.
 export function complete(lang: LangCode): boolean {
   let done = completeness.get(lang);
   if (done === undefined) {
-    const table = tableOf(lang);
-    done = table !== null && MESSAGE_KEYS.every((key) => table[key] !== undefined);
+    done = missingKeys(lang).length === 0;
     completeness.set(lang, done);
   }
   return done;

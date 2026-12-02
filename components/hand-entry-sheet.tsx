@@ -261,7 +261,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
   const [replacing, setReplacing] = useState<Card | null>(null);
   const [crossed, setCrossed] = useState(false);
   const [making, setMaking] = useState(false);
-  const [notMade, setNotMade] = useState<"notMade" | "demoFull" | null>(null);
+  const [notMade, setNotMade] = useState<"notMade" | "offDemoFull" | null>(null);
   const [alreadySaved, setAlreadySaved] = useState(false);
 
   const make = async () => {
@@ -292,7 +292,7 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
       setPreviewed((was) => ({ ...was, preview: { body, ok: false, problems: [], failed: true, network: true } }));
       setTries((n) => n + 1);
     } else {
-      setNotMade(response?.status === 503 ? "demoFull" : "notMade"); // 503 is a full demo (copies_full)
+      setNotMade(response?.status === 503 ? "offDemoFull" : "notMade"); // 503 is a full demo (copies_full)
     }
     setMaking(false);
   };

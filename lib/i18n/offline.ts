@@ -1,12 +1,12 @@
 import type { Message } from "../i18n.ts";
 
 // Plan 04's "offline" strings. Every key starts with "off".
-// offSaveWaits sits under a save button that is waiting for the network; demoFull is the line for a full demo (copies_full,
+// offSaveWaits sits under a save button that is waiting for the network; offDemoFull is the line for a full demo (copies_full,
 // and the first run's busy).
 export const hi = {
   offNoNet: "इंटरनेट नहीं है",
   offSaveWaits: "इंटरनेट आने तक सेव रुका है",
-  demoFull: "अभी बहुत लोग डेमो देख रहे हैं, थोड़ी देर बाद आएँ",
+  offDemoFull: "अभी बहुत लोग डेमो देख रहे हैं, थोड़ी देर बाद आएँ",
   // Photos on an entry. They stay in this phone's browser, so each offPhoto key is left out of what a language needs to
   // count as complete (OPTIONAL_KEYS in lib/i18n.ts) and reads in English until that language has it.
   offPhotoAdd: "फ़ोटो जोड़ें",
@@ -24,7 +24,7 @@ export const hi = {
 export const en: Record<keyof typeof hi, Message> = {
   offNoNet: "No internet",
   offSaveWaits: "Saving waits until the internet is back",
-  demoFull: "Many people are trying the demo right now. Please come back in a little while.",
+  offDemoFull: "Many people are trying the demo right now. Please come back in a little while.",
   offPhotoAdd: "Add a photo",
   offPhotoNote: "Photos stay only on this phone.",
   offPhotoTitle: "Photos",
@@ -41,7 +41,7 @@ export const en: Record<keyof typeof hi, Message> = {
 export const ta: Record<keyof typeof hi, Message> = {
   offNoNet: "இணைய இணைப்பு இல்லை",
   offSaveWaits: "இணையம் வரும் வரை சேமிப்பு காத்திருக்கும்",
-  demoFull: "இப்போது நிறைய பேர் டெமோவைப் பார்க்கிறார்கள். சிறிது நேரம் கழித்து வாருங்கள்.",
+  offDemoFull: "இப்போது நிறைய பேர் டெமோவைப் பார்க்கிறார்கள். சிறிது நேரம் கழித்து வாருங்கள்.",
   offPhotoAdd: "புகைப்படம் சேர்க்கவும்",
   offPhotoNote: "புகைப்படங்கள் இந்த போனில் மட்டுமே இருக்கும்.",
   offPhotoTitle: "புகைப்படங்கள்",

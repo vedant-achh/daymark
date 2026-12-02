@@ -7,10 +7,11 @@ const post = (type: string, body: string) =>
 const from = (headers: Record<string, string>) =>
   new Request("http://localhost:3000/api/documents", { method: "POST", headers });
 
-test("sameOrigin refuses another site's Origin and a cross-site fetch, and passes a request with no Origin", () => {
+test("sameOrigin refuses another site's Origin, a cross-site fetch and a request with no Origin, and passes its own", () => {
   assert.equal(sameOrigin(from({ origin: "https://evil.example", host: "localhost:3000" })), false);
   assert.equal(sameOrigin(from({ "sec-fetch-site": "cross-site" })), false);
-  assert.equal(sameOrigin(from({})), true);
+  // A browser always sends an Origin on a POST, so a request without one is a script (lib/http.ts).
+  assert.equal(sameOrigin(from({ host: "localhost:3000" })), false);
   assert.equal(sameOrigin(from({ origin: "http://localhost:3000", host: "localhost:3000" })), true);
 });
 

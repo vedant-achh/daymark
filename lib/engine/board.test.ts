@@ -20,9 +20,11 @@ test("boardLine: Home's line is the plain count out of 90, with no left count an
 });
 
 test("boardLine: on the gig pack it counts platform days in this financial year", () => {
-  assert.equal(boardLine(selvi, today), "Every day you record counts here.");
+  // Selvi reads in Tamil; this test is about the count, so it reads her record in English.
+  const inEnglish: RecordView = { ...selvi, worker: { ...selvi.worker, lang: "en" } };
+  assert.equal(boardLine(inEnglish, today), "Every day you record counts here.");
   const twoDays: RecordView = {
-    ...selvi,
+    ...inEnglish,
     entries: [
       entry(1, { kind: "platform_day", employerId: "p1", date: today }),
       entry(2, { kind: "platform_day", employerId: "p1", date: addDays(today, -1) }),

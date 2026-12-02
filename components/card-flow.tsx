@@ -205,7 +205,7 @@ export function CardFlow({ card, lang, employers, onClosed }: {
       setFailed(answered(response.data.problems));
     } else {
       // A 503 is the demo being full (copies_full), which waiting fixes and asking again right away doesn't.
-      setFailed(t(lang, response?.status === 503 ? "demoFull" : "notSaved"));
+      setFailed(t(lang, response?.status === 503 ? "offDemoFull" : "notSaved"));
     }
     busy.current = false;
     setPending(null);
@@ -222,7 +222,7 @@ export function CardFlow({ card, lang, employers, onClosed }: {
     setPending(null);
     if (response?.status === 200) close("crossed");
     else if (response?.status === 409) setFailed(answered(undefined));
-    else setFailed(t(lang, response?.status === 503 ? "demoFull" : "notSent"));
+    else setFailed(t(lang, response?.status === 503 ? "offDemoFull" : "notSent"));
   };
 
   const change = () => {

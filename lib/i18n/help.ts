@@ -25,7 +25,7 @@ export const en: Record<keyof typeof hi, Message> = {
   helpTitle: "Help",
   helpSay: "These numbers are for you. Tap one to call.",
   helpSayDistress: "If you feel low, talk to Tele-MANAS first. It's free, 24 hours.",
-  helpDoesNalsa: "NALSA helpline, free legal advice",
+  helpDoesNalsa: "NALSA helpline, free advice",
   helpDoesLabourline: "Help when your wages aren't paid",
   helpDoesEshram: "Questions about the e-Shram card and schemes",
   helpDoesTelemanas: "Talk to someone if you feel low. Free, 24 hours",
