@@ -29,6 +29,7 @@ export const hi = {
   pmWeekReceived: "{amount} मिले",
   pmShowEarlier: "पुरानी एंट्री दिखाएँ",
   pmShowing: "{total} में से {shown} एंट्री दिख रही हैं",
+  pmRepeat: "ऐसा ही एक पहले से लिखा है, दो बार तो नहीं?",
 };
 
 export const en: Record<keyof typeof hi, Message> = {
@@ -56,6 +57,7 @@ export const en: Record<keyof typeof hi, Message> = {
   pmWeekReceived: "{amount} received",
   pmShowEarlier: "Show earlier entries",
   pmShowing: "Showing {shown} of {total} entries",
+  pmRepeat: "One just like this is already written. Is it twice?",
 };
 
 export const ta: Record<keyof typeof hi, Message> = {
@@ -83,4 +85,5 @@ export const ta: Record<keyof typeof hi, Message> = {
   pmWeekReceived: "{amount} கிடைத்தது",
   pmShowEarlier: "பழைய பதிவுகளைக் காட்டு",
   pmShowing: "{total} பதிவுகளில் {shown} காட்டப்படுகிறது",
+  pmRepeat: "இதைப் போன்றது ஏற்கனவே எழுதப்பட்டுள்ளது. இரண்டு முறையா?",
 };

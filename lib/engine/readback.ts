@@ -28,6 +28,7 @@ type Line =
   | { kind: "reason"; reason: string }
   | { kind: "new_employer"; name: string; noun: { hi: string; en: string }; platform: boolean }
   | { kind: "unusual"; usualPaise: number }
+  | { kind: "repeat" }
   | { kind: "late"; days: number; change: boolean };
 
 function hindi(line: Line, s: Style): string {
@@ -40,6 +41,8 @@ function hindi(line: Line, s: Style): string {
       return line.platform ? `${line.name} नया ${line.noun.hi} है` : `${line.name} नए ${line.noun.hi} हैं`;
     case "unusual":
       return `ध्यान दें, आमतौर पर ${s.money(line.usualPaise)} होता है`;
+    case "repeat":
+      return "ध्यान दें, ऐसा ही एक पहले से लिखा है";
     case "late":
       return `यह ${s.count(line.days)} दिन बाद ${line.change ? "बदला" : "लिखा"} जा रहा है`;
     case "phrase": {
@@ -91,6 +94,8 @@ function english(line: Line, s: Style): string {
       return `${line.name} is a new ${line.noun.en}`;
     case "unusual":
       return `Please check, it's usually ${s.money(line.usualPaise)}`;
+    case "repeat":
+      return "Please check, one just like this is already written";
     case "late":
       return `You're ${line.change ? "changing" : "adding"} this ${s.count(line.days)} days later`;
     case "phrase": {
@@ -138,6 +143,8 @@ function tamil(line: Line, s: Style): string {
       return `${line.name} புதியது`;
     case "unusual":
       return `கவனிக்கவும், வழக்கமாக ${s.money(line.usualPaise)}`;
+    case "repeat":
+      return "கவனிக்கவும், இதைப் போன்றது ஏற்கனவே எழுதப்பட்டுள்ளது";
     case "late":
       return `இது ${s.count(line.days)} நாள் கழித்து ${line.change ? "மாற்றப்படுகிறது" : "எழுதப்படுகிறது"}`;
     case "phrase": {
@@ -184,6 +191,8 @@ function templated(t: ReadbackTemplates, line: Line, s: Style): string {
       return fill(t.newEmployer, { name: line.name });
     case "unusual":
       return fill(t.unusual, { money: s.money(line.usualPaise) });
+    case "repeat": // no template yet: English, and it holds no figure to confuse a yes
+      return "Please check, one just like this is already written";
     case "late":
       return fill(line.change ? t.lateChange : t.lateWrite, { n: s.count(line.days) });
     case "phrase": {
@@ -315,6 +324,7 @@ export function readBack(draft: Draft, view: RecordView, now: Date, lang: Lang):
       lines.push({ kind: "new_employer", name: newEmployer.name, noun: pack.employerNoun, platform: newEmployer.kind === "platform" });
     }
     for (const w of draft.warnings) if (w.code === "unusual_amount" && w.item === i) lines.push({ kind: "unusual", usualPaise: w.usualPaise });
+    for (const w of draft.warnings) if (w.code === "repeat" && w.item === i) lines.push({ kind: "repeat" });
   });
   const verb: Verb = draft.bodies[0]?.kind === "fix" ? "change" : draft.bodies[0]?.kind === "removal" ? "remove" : "write";
   for (const w of draft.warnings) if (w.code === "late") lines.push({ kind: "late", days: w.days, change: verb === "change" });

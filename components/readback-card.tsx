@@ -83,7 +83,8 @@ export function ReadbackCard({ card, lang, employers, Title = "p", children }: {
       {card.draft.warnings.map((warning, i) => (
         <p key={i} className="dm-note">
           <WarningCircleIcon className="dm-i" weight="fill" aria-hidden />
-          {warning.code === "late" ? t(lang, "lateLabel") : t(lang, "usually", { amount: rupees(warning.usualPaise) })}
+          {warning.code === "late" ? t(lang, "lateLabel") : warning.code === "repeat" ? t(lang, "pmRepeat")
+            : t(lang, "usually", { amount: rupees(warning.usualPaise) })}
         </p>
       ))}
       {children}

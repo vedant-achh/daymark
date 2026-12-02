@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { NEW_EMPLOYER, datesOf, metaProblems, validate } from "./validate.ts";
 import type { Draft, Problem } from "./validate.ts";
 import { entry, now, ramesh, selvi } from "./fixture.ts";
+import type { RecordView } from "./types.ts";
 
 function draftOf(items: unknown[], view = ramesh): Draft {
   const result = validate({ items }, view, now);
@@ -362,4 +363,14 @@ test("an item's dates are its date alone when to is absent or blank, else every 
   assert.deepEqual(datesOf({ date: "2026-11-23", to: null }), ["2026-11-23"]);
   assert.deepEqual(datesOf({ date: "2026-11-23", to: "  " }), ["2026-11-23"]);
   assert.deepEqual(datesOf({ date: "2026-11-23", to: "2026-11-25" }), ["2026-11-23", "2026-11-24", "2026-11-25"]);
+});
+
+test("a payment the record already has (same employer, day and amount) is saved only with a repeat warning, and a different amount is not", () => {
+  const view: RecordView = { ...ramesh, entries: [entry(2, { kind: "payment", employerId: "e1", date: "2026-11-27", amountPaise: 50000 })] };
+  const same = validate({ items: [{ kind: "payment", employer: { id: "e1" }, date: "2026-11-27", amount: 500 }] }, view, now);
+  assert.ok(same.ok && same.draft.warnings.some((w) => w.code === "repeat" && w.item === 0));
+  const other = validate({ items: [{ kind: "payment", employer: { id: "e1" }, date: "2026-11-27", amount: 400 }] }, view, now);
+  assert.ok(other.ok && !other.draft.warnings.some((w) => w.code === "repeat"));
+  const twice = validate({ items: [1, 2].map(() => ({ kind: "advance", employer: { id: "e1" }, date: "2026-11-27", amount: 300 })) }, ramesh, now);
+  assert.ok(twice.ok && twice.draft.warnings.filter((w) => w.code === "repeat").length === 1);
 });

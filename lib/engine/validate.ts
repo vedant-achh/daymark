@@ -16,7 +16,10 @@ export type BaseItem =
 export type ItemInput = BaseItem | { kind: "fix"; of: number; item: BaseItem } | { kind: "removal"; of: number; reason: string };
 export type CardInput = { items: ItemInput[] }; // hand entry sends one item; the agent may send several
 export const NEW_EMPLOYER = "new";
-export type Warning = { code: "unusual_amount"; item: number; usualPaise: number } | { code: "late"; days: number };
+export type Warning = { code: "unusual_amount"; item: number; usualPaise: number } | { code: "late"; days: number }
+  // A payment, advance or deduction like one already in the record (or earlier on this card): same employer, day, kind and amount.
+  // Only a warning, since two real payments can match.
+  | { code: "repeat"; item: number };
 export type Draft = { input: CardInput; bodies: EntryBody[]; newEmployer: { name: string; kind: EmployerKind } | null;
   remembered: Array<{ item: number; field: "rate" }>; warnings: Warning[] };
 export type ProblemCode = "bad_input" | "too_many_items" | "mixed_fix" | "date_invalid" | "future_date"
@@ -189,6 +192,9 @@ export function validate(input: unknown, view: RecordView, now: Date):
       if (kind === "payment" || kind === "advance" || kind === "deduction") {
         const amountPaise = readMoney(raw.amount, "amount");
         if (problems.length > before || employerId === null || date === null || amountPaise === null) return null;
+        // A repeat is a money entry in effect (a fix's own entry excepted) or an earlier item on this card that matches in full.
+        const same = (b: EntryBody) => b.kind === kind && b.employerId === employerId && b.date === date && b.amountPaise === amountPaise;
+        if (live.some((x) => x.seq !== replaced?.seq && same(x.body)) || bodies.some(same)) warnings.push({ code: "repeat", item: i });
         return [{ kind, employerId, date, amountPaise, ...noted }];
       }
       // A work or platform day covers one date or a range of them. A fix puts one body in place of one entry.

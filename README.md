@@ -24,9 +24,10 @@ Home opens as one of two demo workers: Ramesh (a mason in Delhi) or Selvi (a del
 - **Add by hand is compact.** Kind is one segmented row, employers are small chips, Today and Yesterday are one tap, and the card's words and the button are pinned at the foot. It scrolls about 60 px, down from about 1,400 px. This also fixes a CSS clash that gave every form label the agent card's large bold type.
 - **Faster pages.** The Devanagari font went from 709 KB to 251 KB (only Latin needs the width axis), the Log has about 36% fewer DOM nodes, and the agent's code is prefetched only when an agent exists and not on 2G or 3G. On an emulated cheap phone (4x CPU, 1.6 Mbps) the Log's blocked time fell from 684 ms to 324 ms. These are local measurements, not production ones.
 - **Eight languages are really complete.** Bengali, Marathi, Gujarati, Punjabi, Telugu, Kannada and Malayalam each lacked 100 strings and so showed English screens. They now have them (Claude's translation, unchecked), and a test fails if a full-screen language is incomplete or drops a placeholder.
+- **A repeated-payment warning.** A payment, advance or deduction that matches one already in the record (same employer, day, kind and amount), or one earlier on the same card, now carries a plain note on the card and in the read-back. It is only a warning, since two real payments can match. Hindi, English and Tamil have the words; other languages read the read-back line in English until translated.
 - **Tests repaired.** Seven failing unit tests were fixed (stale fixtures and one wording rule); the suite is 350 of 350.
 
-Not built yet: a "didn't work" day kind, a repeated-payment warning, photo fingerprints in the chain, employer disputes by date, an enforced CSP and web-vitals measurement. Full browser (e2e) runs still have about 25 older failures that predate this work.
+Not built yet: a "didn't work" day kind, photo fingerprints in the chain, employer disputes by date, an enforced CSP and web-vitals measurement. Full browser (e2e) runs still have about 25 older failures that predate this work.
 
 ## Contents
 
