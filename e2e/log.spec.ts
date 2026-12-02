@@ -21,8 +21,9 @@ async function saveTodayThenOpenLog(page: Page) {
 }
 
 // Today's row for that day, still in effect: the one without a fix or removal label.
+// Rows sit under their date's heading and no longer repeat the date, so today's rows are the list labelled by today's date.
 const todayInEffect = (page: Page, part: string) =>
-  page.getByRole("listitem").filter({ hasText: `आज, ${part}` }).filter({ hasNotText: "सुधारा" }).filter({ hasNotText: "हटाया" });
+  page.locator(`ul[aria-labelledby="day-${todayInIndia()}"] > li`).filter({ hasText: part }).filter({ hasNotText: "सुधारा" }).filter({ hasNotText: "हटाया" });
 
 // Opens today's row, then सुधारें, आधा दिन and आगे, and saves the fix's card.
 async function fixTodayToHalf(page: Page) {
@@ -138,7 +139,7 @@ test("fixing from the entry sheet", async ({ page }) => {
   await fixTodayToHalf(page);
   const old = page.getByRole("listitem").filter({ hasText: "सुधारा" });
   await expect(old).toHaveCount(1);
-  await expect(old.getByText("आज, पूरा दिन")).toHaveCSS("text-decoration-line", "line-through");
+  await expect(old.getByText("पूरा दिन")).toHaveCSS("text-decoration-line", "line-through");
   await expect(todayInEffect(page, "आधा दिन")).toHaveCount(1);
   await page.goto("/");
   await expect(page.getByRole("article", { name: "शर्मा जी" })).toContainText("₹4,050 बाकी");

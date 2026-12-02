@@ -7,6 +7,7 @@ import { DayStrip } from "@/components/day-strip";
 import { DemoBanner } from "@/components/demo-banner";
 import { LedgerRow } from "@/components/ledger-row";
 import { OutboxBanner } from "@/components/outbox-sheet";
+import { PendingSummary } from "@/components/pending-money";
 import { WeeklyReminder } from "@/components/reminder-button";
 import { TopBar } from "@/components/top-bar";
 import { WaitingBanner } from "@/components/waiting-banner";
@@ -14,6 +15,7 @@ import { balanceSay } from "@/lib/agent/say/balance";
 import { getDb } from "@/lib/db/client";
 import { boardLine, countsPlatformDays } from "@/lib/engine/board";
 import { addDays, mondayOf, todayIST } from "@/lib/engine/dates";
+import { pendingMoney, waitingTotals } from "@/lib/engine/pending";
 import { dayMarks, filterLog, monthMarks, orderedBalances } from "@/lib/engine/projections";
 import { screenLang, t } from "@/lib/i18n";
 import { packs } from "@/lib/packs";
@@ -50,6 +52,9 @@ export default async function Home(): Promise<ReactElement> {
   // Who owes money first, the most first, then the latest day worked for them; the employers screen lists them alike.
   const cards = orderedBalances(record);
   const recent = filterLog(record, {}).filter((row) => row.state === "in_effect").slice(0, 5);
+  // What is waiting in all, and how long each employer's oldest unpaid day has waited.
+  const totals = waitingTotals(record, today);
+  const longestName = totals.longest ? record.employers.find((e) => e.id === totals.longest?.employerId)?.name ?? null : null;
 
   return (
     <>
@@ -63,6 +68,7 @@ export default async function Home(): Promise<ReactElement> {
           <p className="body dm-strong">{boardLine(record, today)}</p>
           <DayStrip marks={monthMarks(record, month, today, { kind: counted })} today={today} lang={lang} span="month" />
         </section>
+        <PendingSummary lang={lang} totals={totals} longestName={longestName} />
         <div className="dm-stack">
           {cards.length === 0 ? (
             <p className="body dm-2">{t(lang, "firstEmployer", { noun: packs[worker.pack].employerNoun[screenLang(lang)] })}</p>
@@ -72,6 +78,7 @@ export default async function Home(): Promise<ReactElement> {
               return (
                 <BalanceCard key={employer.id} employer={employer} tint={tint} balance={balance}
                   marks={dayMarks(record, fourWeeks.from, fourWeeks.to, today, { employerId: employer.id })} today={today} lang={lang}
+                  waitingDays={pendingMoney(record, employer.id, today)?.oldestWaiting?.waitingDays}
                   hisaab={hisaab.get(employer.id)} say={aloud ? balanceSay(record, employer.id, now, lang).say : undefined} />
               );
             })

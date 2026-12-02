@@ -9,9 +9,11 @@ import { FieldSelect } from "@/components/field-select";
 import { EntrySheet, type EntryView } from "@/components/entry-sheet";
 import { LedgerRow, removedLine } from "@/components/ledger-row";
 import { getDb } from "@/lib/db/client";
-import { dateLabel, todayIST } from "@/lib/engine/dates";
+import { addDays, dateLabel, mondayOf, todayIST } from "@/lib/engine/dates";
+import { rupees } from "@/lib/engine/money";
+import { pendingMoney } from "@/lib/engine/pending";
 import { sha256Hex } from "@/lib/engine/hash";
-import { carried, filterLog, type LogFilter, type LogRow } from "@/lib/engine/projections";
+import { carried, dayPay, filterLog, type LogFilter, type LogRow } from "@/lib/engine/projections";
 import { sentence } from "@/lib/engine/readback";
 import type { BaseBody, Entry, RecordView } from "@/lib/engine/types";
 import { isStorable } from "@/lib/engine/validate";
@@ -22,6 +24,9 @@ import { currentWorker, recordOf } from "@/lib/session";
 type Params = Record<string, string | string[] | undefined>;
 
 const Q_MAX = 80;
+// A screen shows this many entries, then a button for earlier ones: a long record would otherwise be one very long page.
+const PAGE = 60;
+const MAX_LIMIT = 2000;
 const CONTROL = /[\p{Cc}\p{Bidi_Control}]/u;
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
@@ -39,13 +44,14 @@ function filterOf(params: Params, record: RecordView, kinds: BaseBody["kind"][],
   };
 }
 
-function hrefOf(f: LogFilter, entry?: number): string {
+function hrefOf(f: LogFilter, entry?: number, limit?: number): string {
   const params = new URLSearchParams();
   if (f.employerId) params.set("employer", f.employerId);
   if (f.kind) params.set("kind", f.kind);
   if (f.month) params.set("month", f.month);
   if (f.q) params.set("q", f.q);
   if (entry !== undefined) params.set("entry", String(entry));
+  if (limit !== undefined && limit > PAGE) params.set("limit", String(limit));
   const query = params.toString();
   return query === "" ? "/log" : `/log?${query}`;
 }
@@ -59,6 +65,30 @@ function byDate(rows: LogRow[]): { date: string; rows: LogRow[] }[] {
     else groups.push({ date: row.body.date, rows: [row] });
   }
   return groups;
+}
+
+// The dates grouped into the weeks they fall in (Monday first), newest week first, each with what it came to: the days
+// worked, what was earned and what came in. Only entries in effect count, so a fixed or removed one adds nothing.
+type Week = { monday: string; dates: { date: string; rows: LogRow[] }[]; days: number; earnedPaise: number; receivedPaise: number };
+function byWeek(rows: LogRow[]): Week[] {
+  const weeks: Week[] = [];
+  for (const group of byDate(rows)) {
+    const monday = mondayOf(group.date);
+    let week = weeks.at(-1);
+    if (week?.monday !== monday) {
+      week = { monday, dates: [], days: 0, earnedPaise: 0, receivedPaise: 0 };
+      weeks.push(week);
+    }
+    week.dates.push(group);
+    const live = group.rows.filter((r) => r.state === "in_effect").map((r) => r.body);
+    if (live.some((b) => b.kind === "work" && b.person === undefined || b.kind === "platform_day")) week.days += 1;
+    for (const b of live) {
+      if (b.kind === "work" && b.person === undefined) week.earnedPaise += dayPay(b) + (b.overtimePaise ?? 0);
+      else if (b.kind === "platform_day") week.earnedPaise += b.earnedPaise ?? 0;
+      else if (b.kind === "payment") week.receivedPaise += b.amountPaise;
+    }
+  }
+  return weeks;
 }
 
 // A filter in force: a chip or a kind with a tick, styled as a pressed chip. The address says which.
@@ -79,6 +109,19 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
   const months = [...new Set(all.map((row) => row.body.date.slice(0, 7)))].sort().reverse();
   const filter = filterOf(params, record, kinds, months);
   const rows = filterLog(record, filter);
+  // Only the newest entries are drawn, up to the end of a date; the button below asks for the next page.
+  const askedLimit = one(params.limit);
+  const limit = askedLimit !== undefined && /^\d{1,4}$/.test(askedLimit) ? Math.min(Math.max(Number(askedLimit), PAGE), MAX_LIMIT) : PAGE;
+  const shown: LogRow[] = [];
+  for (const group of byDate(rows)) {
+    if (shown.length >= limit) break;
+    shown.push(...group.rows);
+  }
+  // Which of each work day is paid, from the money laid against the days (lib/engine/pending.ts).
+  const dayState = new Map<number, { state: "paid" | "partly" | "unpaid"; waitingDays: number }>();
+  for (const employer of record.employers) {
+    for (const day of pendingMoney(record, employer.id, todayIST(new Date()))?.days ?? []) dayState.set(day.seq, day);
+  }
   const noun = packs[worker.pack].employerNoun[screen];
 
   // Tints follow the order employers were added, so each keeps its colour.
@@ -201,25 +244,52 @@ export default async function Log({ searchParams }: { searchParams: Promise<Para
             {rows.length === 0 ? (
               <p className="body dm-2">{t(lang, "noMatch")}</p>
             ) : (
-              byDate(rows).map((group) => (
-                <div key={group.date} className="dm-stack gap-2">
-                  {/* Outside the list, whose overflow would hold it. */}
-                  <h2 id={`day-${group.date}`} className="label dm-2 sticky top-[env(safe-area-inset-top)] z-[1] bg-canvas py-2">
-                    {dateLabel(group.date, screen)}
-                  </h2>
-                  <ul className="dm-list" aria-labelledby={`day-${group.date}`}>
-                    {group.rows.map((row) => {
-                      const { employer, tint } = employerOf(row.body.employerId);
-                      const opens = latest(row).entry.seq;
-                      return (
-                        <LedgerRow key={row.entry.seq} row={row} employer={employer} tint={tint} today={today} lang={lang}
-                          entry={{ seq: opens, href: hrefOf(filter, opens) }}
-                          photos={row.state === "in_effect" ? { mark, root: rootOf(row.entry) } : undefined} />
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))
+              <>
+                {byWeek(shown).map((week) => (
+                  <section key={week.monday} className="dm-stack gap-2" aria-labelledby={`week-${week.monday}`}>
+                    <div className="dm-stack gap-0">
+                      <h2 id={`week-${week.monday}`} className="title">
+                        {dateLabel(week.monday, screen)} {"\u2013"} {dateLabel(addDays(week.monday, 6), screen)}
+                      </h2>
+                      <p className="dm-tag">
+                        {[
+                          week.days > 0 ? t(lang, "pmWeekDays", { count: week.days }) : null,
+                          week.earnedPaise > 0 ? t(lang, "pmWeekEarned", { amount: rupees(week.earnedPaise) }) : null,
+                          week.receivedPaise > 0 ? t(lang, "pmWeekReceived", { amount: rupees(week.receivedPaise) }) : null,
+                        ].filter((part) => part !== null).join(" \u00b7 ")}
+                      </p>
+                    </div>
+                    {week.dates.map((group) => (
+                      <div key={group.date} className="dm-stack gap-2">
+                        {/* Outside the list, whose overflow would hold it. */}
+                        <h3 id={`day-${group.date}`} className="label dm-2 sticky top-[env(safe-area-inset-top)] z-[1] bg-canvas py-2">
+                          {dateLabel(group.date, screen)}
+                        </h3>
+                        <ul className="dm-list" aria-labelledby={`day-${group.date}`}>
+                          {group.rows.map((row) => {
+                            const { employer, tint } = employerOf(row.body.employerId);
+                            const opens = latest(row).entry.seq;
+                            return (
+                              <LedgerRow key={row.entry.seq} row={row} employer={employer} tint={tint} today={today} lang={lang} showDate={false}
+                                entry={{ seq: opens, href: hrefOf(filter, opens, limit) }}
+                                money={row.state === "in_effect" ? dayState.get(row.entry.seq) : undefined}
+                                photos={row.state === "in_effect" ? { mark, root: rootOf(row.entry) } : undefined} />
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ))}
+                  </section>
+                ))}
+                {shown.length < rows.length && (
+                  <div className="dm-stack">
+                    <p className="dm-tag">{t(lang, "pmShowing", { shown: shown.length, total: rows.length })}</p>
+                    <Link href={hrefOf(filter, undefined, limit + PAGE)} prefetch={false} scroll={false} className="dm-btn dm-btn-secondary dm-press dm-self-start">
+                      {t(lang, "pmShowEarlier")}
+                    </Link>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}

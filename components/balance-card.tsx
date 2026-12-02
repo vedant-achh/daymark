@@ -9,6 +9,7 @@ import { Amt } from "./amount";
 import { DayStrip } from "./day-strip";
 import { Monogram } from "./employer-chip";
 import { HisaabStatus } from "./hisaab-status";
+import { StateTag } from "./pending-money";
 
 // An amount in figures with its word beside it, as in "₹3,700 बाकी".
 function Figure({ paise, word }: { paise: number; word: string }) {
@@ -23,8 +24,9 @@ function Figure({ paise, word }: { paise: number; word: string }) {
 // what was earned there instead, because what's owed leaves earnings out.
 // `say` is the line the speaker button reads, built in code from the same numbers. The page leaves it out when the reader
 // turned read-aloud off in Settings.
-export function BalanceCard({ employer, tint, balance, marks, today, lang, hisaab, say }:
-  { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang; hisaab?: HisaabStatusValue; say?: string }) {
+export function BalanceCard({ employer, tint, balance, marks, today, lang, hisaab, say, waitingDays }:
+  { employer: Employer; tint: number; balance: Balance; marks: DayMark[]; today: string; lang: Lang; hisaab?: HisaabStatusValue; say?: string;
+    waitingDays?: number }) { // waitingDays: how long the oldest unpaid day has waited, when money is owed
   const id = `employer-${employer.id}`;
   const platform = employer.kind === "platform";
   const owed = balance.owedPaise;
@@ -59,6 +61,7 @@ export function BalanceCard({ employer, tint, balance, marks, today, lang, hisaa
       ) : (
         <Figure paise={-owed} word={t(lang, "moreThanOwed")} />
       )}
+      {owed > 0 && waitingDays !== undefined && <StateTag lang={lang} state="unpaid" waitingDays={waitingDays} />}
       <DayStrip marks={marks} today={today} lang={lang} span="weeks" />
       {hisaab && <HisaabStatus status={hisaab} lang={lang} />}
     </article>

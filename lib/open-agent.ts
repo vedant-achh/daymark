@@ -13,19 +13,22 @@ export const subscribeWanted = (listener: () => void): (() => void) => {
 export const agentWanted = (): boolean => wanted;
 
 // The sheet and use-agent (not the 3D orb) are fetched once the page is idle, so the first tap on Talk opens the sheet at
-// once instead of waiting on two chunks. They are static files, and nothing runs until a tap. A worker on Data Saver or a
-// 2G line keeps the old way: fetched on the tap.
+// once instead of waiting on two chunks. They are static files, and nothing runs until a tap. It only runs where there is an
+// agent to open (the Dock calls it when the server has the key), and a worker on Data Saver, 2G or 3G keeps the old way:
+// fetched on the tap, so the page's own bytes get the whole line first.
 type Connection = { saveData?: boolean; effectiveType?: string };
-if (typeof window !== "undefined") {
+let warmed = false;
+export function warmAgent(): void {
+  if (warmed || typeof window === "undefined") return;
+  warmed = true;
   const line = (navigator as Navigator & { connection?: Connection }).connection;
-  if (!line?.saveData && !/2g/.test(line?.effectiveType ?? "")) {
-    const warm = () => {
-      void import("@/components/agent/use-agent").catch(() => {});
-      void import("@/components/agent/agent-sheet").catch(() => {});
-    };
-    if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 4000 });
-    else setTimeout(warm, 2000);
-  }
+  if (line?.saveData || /^[23]g$|^slow-2g$/.test(line?.effectiveType ?? "")) return;
+  const warm = () => {
+    void import("@/components/agent/use-agent").catch(() => {});
+    void import("@/components/agent/agent-sheet").catch(() => {});
+  };
+  if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 4000 });
+  else setTimeout(warm, 2000);
 }
 
 export function openAgent(mode: Mode, opts: { procedures?: ProcedureName[]; context?: string } = {}): void {

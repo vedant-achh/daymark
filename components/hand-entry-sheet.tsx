@@ -1,12 +1,17 @@
 "use client";
 
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
+import { CoinsIcon } from "@phosphor-icons/react/dist/ssr/Coins";
+import { HammerIcon } from "@phosphor-icons/react/dist/ssr/Hammer";
+import { HandCoinsIcon } from "@phosphor-icons/react/dist/ssr/HandCoins";
+import { MinusCircleIcon } from "@phosphor-icons/react/dist/ssr/MinusCircle";
+import { MopedIcon } from "@phosphor-icons/react/dist/ssr/Moped";
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { type CSSProperties, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
-import { todayIST } from "@/lib/engine/dates";
+import { addDays, todayIST, whenPhrase } from "@/lib/engine/dates";
 import { parseRupees } from "@/lib/engine/money";
 import { carried } from "@/lib/engine/projections";
 import { asciiDigits } from "@/lib/engine/text";
@@ -59,6 +64,9 @@ const useToday = () => useSyncExternalStore(noSubscribe, () => todayIST(new Date
 
 const rupeesText = (paise: number) => (paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2));
 const textOf = (value: string | number | undefined) => (value === undefined ? "" : String(value));
+// Each kind's icon on the kind row, the same ones the Log uses for it.
+const KIND_ICONS = { work: HammerIcon, platform_day: MopedIcon, payment: HandCoinsIcon, advance: CoinsIcon, deduction: MinusCircleIcon };
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 // The place of a part of the form in its entrance, one after another.
 const order = (i: number) => ({ "--i": i }) as CSSProperties;
 
@@ -350,34 +358,37 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
         }}>
           <span className="dm-grab" aria-hidden="true" />
           <DrawerTitle className="title">{t(lang, crossed ? "whatsWrong" : "addByHand")}</DrawerTitle>
-          <div className="dm-form">
+          <div className="dm-form dm-form-tight">
             {form.of === null && (
               <fieldset className="dm-field dm-rise" style={order(0)}>
                 <legend className="label">{t(lang, "whatKind")}</legend>
-                <div className="dm-chips">
-                  {kinds.map((kind) => (
-                    <button key={kind} type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.kind === kind}
-                      onClick={() => set({ kind, employers: kind === "platform_day" ? form.employers : form.employers.slice(0, 1) })}>
-                      <Tick on={form.kind === kind} />
-                      {t(lang, `kind_${kind}`)}
-                    </button>
-                  ))}
+                <div className="dm-seg dm-seg-stack">
+                  {kinds.map((kind) => {
+                    const Icon = KIND_ICONS[kind];
+                    return (
+                      <button key={kind} type="button" aria-pressed={form.kind === kind} className="dm-press"
+                        onClick={() => set({ kind, employers: kind === "platform_day" ? form.employers : form.employers.slice(0, 1) })}>
+                        <Icon className="dm-i size-[22px]" weight={form.kind === kind ? "fill" : "bold"} aria-hidden />
+                        {t(lang, `kind_${kind}`)}
+                      </button>
+                    );
+                  })}
                 </div>
               </fieldset>
             )}
             <fieldset className="dm-field dm-rise" style={order(1)}>
               <legend className="label">{t(lang, "whichEmployer", { noun })}</legend>
-              {several && <p className="body dm-2">{t(lang, "gigPickSeveral")}</p>}
-              <div className="dm-chips">
+              {several && <p className="dm-tag">{t(lang, "gigPickSeveral")}</p>}
+              <div className="dm-chips dm-chips-tight">
                 {employers.map((employer, i) => (
-                  <button key={employer.id} type="button" className="dm-chip dm-press" aria-pressed={form.employers.includes(employer.id)}
+                  <button key={employer.id} type="button" className="dm-chip dm-chip-sm dm-press" aria-pressed={form.employers.includes(employer.id)}
                     onClick={() => pick(employer.id)}>
                     <Tick on={form.employers.includes(employer.id)} />
                     <Monogram name={employer.name} tint={(i % 6) + 1} />
                     {employer.name}
                   </button>
                 ))}
-                <button type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.employers.includes(NEW_EMPLOYER)}
+                <button type="button" className="dm-chip dm-chip-sm dm-chip-plain dm-press" aria-pressed={form.employers.includes(NEW_EMPLOYER)}
                   onClick={() => pick(NEW_EMPLOYER)}>
                   <Tick on={form.employers.includes(NEW_EMPLOYER)} />
                   <PlusIcon className="dm-i" weight="bold" aria-hidden />
@@ -394,60 +405,74 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
               <FieldProblem id={`${id}employer-problem`} code={problemAt("employer")} lang={lang} />
             </fieldset>
             <div className="dm-field dm-rise" style={order(2)}>
-              <label className="dm-field">
-                <span className="label">{t(lang, "date")}</span>
-                <input className="dm-input" type="date" max={today} value={form.date ?? today} {...described("date")}
+              <div className="dm-between">
+                <label className="label" htmlFor={`${id}date`}>{t(lang, "date")}</label>
+                {form.of === null && form.kind !== "payment" && form.kind !== "advance" && form.kind !== "deduction" && (
+                  <button type="button" role="switch" aria-checked={form.range} className="dm-chip dm-chip-sm dm-chip-plain dm-press"
+                    onClick={() => set({ range: !form.range, employers: form.range ? form.employers : form.employers.slice(0, 1) })}>
+                    <Tick on={form.range} />
+                    {t(lang, "severalDays")}
+                  </button>
+                )}
+              </div>
+              <div className="dm-quick">
+                {today !== "" && [0, 1].map((back) => {
+                  const day = addDays(today, -back);
+                  const on = (form.date ?? today) === day;
+                  return (
+                    <button key={back} type="button" className="dm-chip dm-chip-sm dm-chip-plain dm-press" aria-pressed={on}
+                      onClick={() => set({ date: back === 0 ? null : day })}>
+                      <Tick on={on} />
+                      {capital(whenPhrase(day, today, screenLang(lang), false))}
+                    </button>
+                  );
+                })}
+                <input id={`${id}date`} className="dm-input" type="date" max={today} value={form.date ?? today} {...described("date")}
                   onChange={(event) => set({ date: event.target.value || null })} />
-              </label>
+              </div>
               <FieldProblem id={`${id}date-problem`} code={problemAt("date")} lang={lang} />
-              {form.of === null && form.kind !== "payment" && form.kind !== "advance" && form.kind !== "deduction" && (
-                <button type="button" role="switch" aria-checked={form.range} className="dm-switchrow"
-                  onClick={() => set({ range: !form.range, employers: form.range ? form.employers : form.employers.slice(0, 1) })}>
-                  <span className="label">{t(lang, "severalDays")}</span>
-                  <span className="dm-switch" aria-hidden="true" />
-                </button>
-              )}
               {form.range && form.of === null && (
-                <>
-                  <label className="dm-field">
-                    <span className="label">{t(lang, "until")}</span>
-                    <input className="dm-input" type="date" min={form.date ?? today} max={today} value={form.to} {...described("to")}
-                      onChange={(event) => set({ to: event.target.value })} />
-                  </label>
+                <label className="dm-field">
+                  <span className="label">{t(lang, "until")}</span>
+                  <input className="dm-input" type="date" min={form.date ?? today} max={today} value={form.to} {...described("to")}
+                    onChange={(event) => set({ to: event.target.value })} />
                   <FieldProblem id={`${id}to-problem`} code={problemAt("to")} lang={lang} />
-                </>
+                </label>
               )}
             </div>
             {form.kind === "work" ? (
               <>
                 <fieldset className="dm-field dm-rise" style={order(3)}>
                   <legend className="label">{t(lang, "howMuch")}</legend>
-                  <div className="dm-chips">
+                  <div className="dm-seg">
                     {(["full", "half", "hours"] as const).map((part) => (
-                      <button key={part} type="button" className="dm-chip dm-chip-plain dm-press" aria-pressed={form.part === part}
-                        onClick={() => set({ part })}>
+                      <button key={part} type="button" className="dm-press" aria-pressed={form.part === part} onClick={() => set({ part })}>
                         <Tick on={form.part === part} />
                         {t(lang, part === "full" ? "fullDay" : part === "half" ? "halfDay" : "hours")}
                       </button>
                     ))}
                   </div>
-                  {form.part === "hours" && (
-                    <label className="dm-field">
-                      <span className="label">{t(lang, "howManyHours")}</span>
-                      <input className="dm-input" inputMode="decimal" autoComplete="off" value={form.hours} {...described("hours")}
-                        onChange={(event) => set({ hours: event.target.value })} />
-                    </label>
-                  )}
-                  <FieldProblem id={`${id}hours-problem`} code={problemAt("hours")} lang={lang} />
                 </fieldset>
-                <div className="dm-field dm-rise" style={order(4)}>
-                  <label className="dm-field">
-                    <span className="label">{t(lang, "rate")}</span>
-                    <input className="dm-input" inputMode="decimal" autoComplete="off" {...described("rate")}
-                      value={form.rate ?? (usualRate === null ? "" : rupeesText(usualRate))}
-                      onChange={(event) => set({ rate: event.target.value })} />
-                  </label>
-                  <FieldProblem id={`${id}rate-problem`} code={problemAt("rate")} lang={lang} />
+                <div className={`dm-rise ${form.part === "hours" ? "dm-row2" : ""}`} style={order(4)}>
+                  {form.part === "hours" && (
+                    <div className="dm-field">
+                      <label className="dm-field">
+                        <span className="label">{t(lang, "howManyHours")}</span>
+                        <input className="dm-input" inputMode="decimal" autoComplete="off" value={form.hours} {...described("hours")}
+                          onChange={(event) => set({ hours: event.target.value })} />
+                      </label>
+                      <FieldProblem id={`${id}hours-problem`} code={problemAt("hours")} lang={lang} />
+                    </div>
+                  )}
+                  <div className="dm-field">
+                    <label className="dm-field">
+                      <span className="label">{t(lang, "rate")}</span>
+                      <input className="dm-input" inputMode="decimal" autoComplete="off" {...described("rate")}
+                        value={form.rate ?? (usualRate === null ? "" : rupeesText(usualRate))}
+                        onChange={(event) => set({ rate: event.target.value })} />
+                    </label>
+                    <FieldProblem id={`${id}rate-problem`} code={problemAt("rate")} lang={lang} />
+                  </div>
                 </div>
               </>
             ) : form.kind === "platform_day" ? (
@@ -477,23 +502,24 @@ export function HandEntrySheet({ worker, employers, preset = {}, sheet }: {
                 <FieldProblem id={`${id}amount-problem`} code={problemAt("amount")} lang={lang} />
               </div>
             )}
-            <section className="dm-preview dm-rise" aria-label={t(lang, "previewLabel")} aria-live="polite" style={order(5)}>
-              <p className="label dm-2">{t(lang, "previewLabel")}</p>
+          </div>
+          {/* The card's words and the button stay at the foot, so the button is always in reach however long the form is. */}
+          <div className="dm-foot">
+            {/* Until there is something to show, the box is visible to a screen reader only, so it doesn't take room from the form. */}
+            <section className={offline || current !== null || elsewhere.length > 0 ? "dm-preview" : "sr-only"} aria-label={t(lang, "previewLabel")} aria-live="polite">
               {offline ? <p className="body dm-2">{t(lang, "offlinePreview")}</p>
                 : current?.ok ? <p className="readback" lang={lang}>{current.text}</p>
                 : current?.failed ? <p className="dm-problem" role="status">{t(lang, "previewFailed")}</p>
                 : <p className="body dm-2">{t(lang, problems.length > 0 ? "previewFix" : "previewEmpty")}</p>}
               {elsewhere.map((code) => <FieldProblem key={code} id={`${id}${code}`} code={code} lang={lang} />)}
             </section>
-            <div className="dm-field dm-rise" style={order(6)}>
-              <button type="submit" className="dm-btn dm-btn-primary dm-btn-lg dm-btn-block dm-press"
-                disabled={offline ? !canKeep : !ready || making}>
-                {offline ? t(lang, "keepOnPhone") : t(lang, making ? "making" : "next")}
-              </button>
-              {keepError !== null && <p className="dm-problem" role="alert">{t(lang, keepError === "full" ? "keepFull" : "keepFailed")}</p>}
-              {notMade !== null && <p className="dm-problem" role="alert">{t(lang, notMade)}</p>}
-              {alreadySaved && <p className="dm-problem" role="alert">{t(lang, "dayAlreadySaved")}</p>}
-            </div>
+            <button type="submit" className="dm-btn dm-btn-primary dm-btn-lg dm-btn-block dm-press"
+              disabled={offline ? !canKeep : !ready || making}>
+              {offline ? t(lang, "keepOnPhone") : t(lang, making ? "making" : "next")}
+            </button>
+            {keepError !== null && <p className="dm-problem" role="alert">{t(lang, keepError === "full" ? "keepFull" : "keepFailed")}</p>}
+            {notMade !== null && <p className="dm-problem" role="alert">{t(lang, notMade)}</p>}
+            {alreadySaved && <p className="dm-problem" role="alert">{t(lang, "dayAlreadySaved")}</p>}
           </div>
         </form>
       </DrawerContent>

@@ -20,8 +20,10 @@ import { StuckSheet } from "@/components/stuck-sheet";
 import { VouchSection } from "@/components/vouch-section";
 import { settlementOf } from "@/lib/agent/say/settlement";
 import { getDb } from "@/lib/db/client";
-import { dateLabel } from "@/lib/engine/dates";
+import { dateLabel, todayIST } from "@/lib/engine/dates";
 import { rupees } from "@/lib/engine/money";
+import { PendingDays, StateTag } from "@/components/pending-money";
+import { pendingMoney } from "@/lib/engine/pending";
 import { MASK } from "@/lib/mask";
 import { isSkill, MIN_WAGE, minWageCheck, minWageLines, skillLabel } from "@/lib/engine/min-wage";
 import { balances, breakdownLines, daysOf } from "@/lib/engine/projections";
@@ -60,6 +62,8 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
   // The check is for money owed. The panel opens from ?check=settlement (the agent's open_screen and the chip send it)
   // or from the button, which links there, so the URL holds the panel's state.
   const settlement = !platform ? settlementOf(record, employer.id, new Date(), lang) : null;
+  // The money laid against the days: which are unpaid and for how long, and which days each payment covered.
+  const pending = platform ? null : pendingMoney(record, employer.id, todayIST(new Date()));
   const hisaab = platform ? undefined : (await hisaabStatuses(db, worker.id)).get(employer.id);
   // The pay-is-stuck sheet, for an employer who owes money: the reminder is written from the record, and the one help line
   // names only bodies whose numbers an official .gov.in page gives (docs/research/domain-rules.md section 8).
@@ -177,8 +181,12 @@ export default async function EmployerScreen({ params, searchParams }: PageProps
               </div>
             )}
           </dl>
+          {pending && pending.oldestWaiting && owed > 0 && (
+            <StateTag lang={lang} state="unpaid" waitingDays={pending.oldestWaiting.waitingDays} />
+          )}
           {hisaab && <HisaabStatus status={hisaab} lang={lang} />}
         </section>
+        {pending && <PendingDays lang={lang} pending={pending} />}
         {mwState && !wage && (
           <section className="dm-card" aria-label={t(lang, "mwTitle")}>
             <SkillAsk employerId={employer.id} title={t(lang, "mwAskTitle")} note={t(lang, "mwAskNote")} failed={t(lang, "notSent")}

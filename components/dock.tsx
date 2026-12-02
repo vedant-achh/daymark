@@ -4,11 +4,11 @@ import { KeyboardIcon } from "@phosphor-icons/react/dist/ssr/Keyboard";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/ssr/Microphone";
 import { PlusCircleIcon } from "@phosphor-icons/react/dist/ssr/PlusCircle";
 import { usePathname } from "next/navigation";
-import { type MouseEvent, useRef } from "react";
+import { type MouseEvent, useEffect, useRef } from "react";
 import type { Employer, Worker } from "@/lib/engine/types";
 import { t } from "@/lib/i18n";
 import { useRendered, useSheet } from "@/lib/use-sheet";
-import { openAgent } from "@/lib/open-agent";
+import { openAgent, warmAgent } from "@/lib/open-agent";
 import { HandEntrySheet } from "./hand-entry-sheet";
 import { NoKeySheet } from "./no-key-sheet";
 
@@ -26,6 +26,10 @@ export function Dock({ worker, employers, hasKey }: { worker: Pick<Worker, "lang
   const keyOpener = useRef<HTMLElement | null>(null);
   // The layout makes the list anew on each server render, so this marks a refresh landing.
   useRendered(employers);
+  // With an agent to open, fetch its code once the page is idle, so the first Talk tap is quick.
+  useEffect(() => {
+    if (hasKey) warmAgent();
+  }, [hasKey]);
   const needsKey = (event: MouseEvent<HTMLButtonElement>, mode: "voice" | "chat") => {
     if (hasKey) return openAgent(mode);
     keyOpener.current = event.currentTarget;
