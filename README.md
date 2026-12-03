@@ -10,8 +10,6 @@ Built for the Scaler x Wispr Flow "India Runs on Voice" hackathon, Round 2.
 
 | | |
 |---|---|
-| Live app | https://daymark-jade-five.vercel.app |
-| Demo video | [OWNER TO ADD] |
 | Pitch deck (PDF) | [`docs/submission/deck/daymark-deck.pdf`](docs/submission/deck/daymark-deck.pdf) |
 | Run it yourself | `docker compose up`, then open http://localhost:3000. No keys needed. |
 
